@@ -932,6 +932,9 @@ class Whatsapp extends Page
     {
         $this->rescatarAtascados();
 
+        // Caché vencida y binlogs de MySQL: cada 6 horas, después de contestar.
+        \App\Services\Limpieza::siToca();
+
         // Órdenes confirmadas por el cliente: a la cola solas (una vez por minuto).
         $hizoAlgo = false;
         try { $hizoAlgo = $this->autoCola(); } catch (\Throwable $e) {

@@ -97,6 +97,13 @@ Route::middleware(['web', 'auth'])->group(function () {
     // Mandarles la plantilla de "ya llegó" de un solo botón.
     Route::get('/chat/avisar-agotados', [\App\Http\Controllers\AgotadosExportController::class, 'avisar'])->name('agotados.avisar');
     Route::post('/chat/avisar-agotados', [\App\Http\Controllers\AgotadosExportController::class, 'enviar'])->name('agotados.enviar');
+
+    // Qué ocupa el disco (MySQL y archivos). Con ?limpiar=1 limpia ya lo que
+    // se acumula solo (caché vencida, binlogs, sesiones viejas). Nada de clientes.
+    Route::get('/chat/espacio', function (\Illuminate\Http\Request $r) {
+        $hecho = $r->boolean('limpiar') ? \App\Services\Limpieza::correr() : null;
+        return response()->json(['limpieza' => $hecho] + \App\Services\Limpieza::espacio(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    })->name('chat.espacio');
 });
 
 // Fotos de paquetes (solo con sesión iniciada en el panel)
