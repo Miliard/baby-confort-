@@ -321,6 +321,31 @@ class WaConversacion extends Model
         return $this->nombrePropio() ? $this->telefonoLegible() : null;
     }
 
+    /**
+     * El globito de la lista: iniciales y un color fijo por cliente. WhatsApp
+     * no da la foto de perfil, así que va como en Gmail: "MR" para María
+     * Rodríguez; sin nombre, los dos primeros números.
+     */
+    public function iniciales(): string
+    {
+        $nom = $this->nombrePropio() ? (string) $this->alias : (string) $this->nombre;
+        $palabras = array_values(array_filter(preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\s]/u', ' ', $nom)))));
+        $palabras = array_values(array_filter($palabras, fn ($w) => mb_strlen($w) >= 2 || count($palabras) === 1));
+        if ($palabras) {
+            $ini = mb_substr($palabras[0], 0, 1) . (isset($palabras[1]) ? mb_substr($palabras[1], 0, 1) : mb_substr($palabras[0], 1, 1));
+            return mb_strtoupper($ini);
+        }
+        $d = preg_replace('/\D/', '', $this->telefonoLegible());
+        return $d !== '' ? substr($d, 0, 2) : '?';
+    }
+
+    /** El color del globito: siempre el mismo para el mismo número. */
+    public function colorAvatar(): string
+    {
+        $h = crc32((string) ($this->wa_id ?: $this->telefono ?: $this->id)) % 360;
+        return "hsl({$h}, 52%, 42%)";
+    }
+
     /** Si ese número ya está en la libreta, traemos sus datos. */
     public function cliente(): ?array
     {

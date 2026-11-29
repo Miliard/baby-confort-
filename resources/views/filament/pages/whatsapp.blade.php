@@ -333,6 +333,13 @@
              cursor:pointer;border-bottom:1px solid rgba(120,140,170,.14);display:block}
     .wa-item:hover{background:rgba(120,140,170,.10)}
     .wa-item.on{background:rgba(74,163,223,.14)}
+    /* El globito con iniciales a la izquierda de cada chat. */
+    .wa-item.wa-con-av{position:relative;padding-left:64px}
+    .wa-av{position:absolute;left:13px;top:11px;width:40px;height:40px;border-radius:50%;
+           background:var(--av,#64748b);color:#fff;font-weight:800;font-size:14.5px;letter-spacing:.02em;
+           display:flex;align-items:center;justify-content:center;user-select:none;
+           box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+    @media(max-width:900px){ .wa-item.wa-con-av{padding-left:60px} .wa-av{width:38px;height:38px;font-size:14px} }
     /* Tipografía un punto más grande, como la de Wasapi: base de 15 px.
        Buena parte de la sensación de "se ve chiquito" estaba acá. */
     .wa-nom{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:center}
@@ -1384,7 +1391,10 @@
                      role="button" tabindex="0"
                      x-on:keydown.enter.prevent="$wire.abrir({{ $c->id }})"
                      x-on:keydown.space.prevent="$wire.abrir({{ $c->id }})"
-                     class="wa-item {{ $abierta === $c->id ? 'on' : '' }}">
+                     class="wa-item wa-con-av {{ $abierta === $c->id ? 'on' : '' }}">
+
+                    {{-- El globito: iniciales y color fijo (WhatsApp no da la foto). --}}
+                    <span class="wa-av" style="--av:{{ $c->colorAvatar() }}" aria-hidden="true">{{ $c->iniciales() }}</span>
 
                     <span class="wa-hora">{{ $c->horaUltimo() }}</span>
 
