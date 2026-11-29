@@ -75,7 +75,9 @@ class ChatsExportController extends Controller
 
             $n = 0;
 
-            $q->chunk(100, function ($convs) use (&$n, $desde, $zona, $hayFichas, $completo) {
+            $nombres = \App\Models\User::pluck('name', 'id')->map(fn ($x) => trim(explode(' ', trim((string) $x))[0]))->all();
+
+            $q->chunk(100, function ($convs) use (&$n, $desde, $zona, $hayFichas, $completo, $nombres) {
                 foreach ($convs as $conv) {
                     $n++;
 
@@ -112,6 +114,9 @@ class ChatsExportController extends Controller
 
                     foreach ($msjs as $m) {
                         $quien = $m->direccion === 'entrante' ? 'CLIENTE' : ($m->automatico ? 'ASISTENTE' : 'TIENDA');
+                        // Quién del equipo lo mandó: "TIENDA·Delia". Sin usuario
+                        // (desde el teléfono) queda solo TIENDA.
+                        if ($quien === 'TIENDA' && $m->user_id && isset($nombres[$m->user_id])) $quien .= '·' . $nombres[$m->user_id];
 
                         $tipo = match ($m->tipo) {
                             'image' => ' (foto)', 'audio', 'voice' => ' (audio)', 'video' => ' (video)',

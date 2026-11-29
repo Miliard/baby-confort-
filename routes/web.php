@@ -104,6 +104,25 @@ Route::middleware(['web', 'auth'])->group(function () {
         $hecho = $r->boolean('limpiar') ? \App\Services\Limpieza::correr() : null;
         return response()->json(['limpieza' => $hecho] + \App\Services\Limpieza::espacio(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     })->name('chat.espacio');
+
+    // Cuántos mensajes mandó cada persona del equipo (los del teléfono no
+    // tienen usuario y salen como "desde el teléfono"). ?dias=7 por defecto.
+    Route::get('/chat/quien-contesta', function (\Illuminate\Http\Request $r) {
+        $dias = max(1, min(90, (int) $r->query('dias', 7)));
+        $desde = now()->subDays($dias);
+        $nombres = \App\Models\User::pluck('name', 'id');
+        $base = \App\Models\WaMensaje::where('direccion', 'saliente')->where('automatico', false)->where('created_at', '>=', $desde);
+        $porUsuario = (clone $base)->selectRaw('user_id, count(*) as n, count(distinct conversacion_id) as chats')
+            ->groupBy('user_id')->orderByDesc('n')->get()
+            ->map(fn ($x) => ['quien' => $x->user_id ? ($nombres[$x->user_id] ?? 'usuario ' . $x->user_id) : 'desde el teléfono / sin usuario',
+                              'mensajes' => (int) $x->n, 'chats' => (int) $x->chats])->values();
+        $porDia = (clone $base)->whereNotNull('user_id')
+            ->selectRaw("user_id, DATE(CONVERT_TZ(created_at, '+00:00', '-06:00')) as dia, count(*) as n")
+            ->groupBy('user_id', 'dia')->orderBy('dia')->get()
+            ->groupBy('dia')->map(fn ($g) => $g->mapWithKeys(fn ($x) => [($nombres[$x->user_id] ?? $x->user_id) => (int) $x->n]));
+        return response()->json(['ultimos_dias' => $dias, 'por_persona' => $porUsuario, 'por_dia' => $porDia],
+            200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    })->name('chat.quien');
 });
 
 // Fotos de paquetes (solo con sesión iniciada en el panel)
