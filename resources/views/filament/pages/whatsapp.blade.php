@@ -334,12 +334,13 @@
     .wa-item:hover{background:rgba(120,140,170,.10)}
     .wa-item.on{background:rgba(74,163,223,.14)}
     /* El globito con iniciales a la izquierda de cada chat. */
-    .wa-item.wa-con-av{position:relative;padding-left:64px}
-    .wa-av{position:absolute;left:13px;top:11px;width:40px;height:40px;border-radius:50%;
-           background:var(--av,#64748b);color:#fff;font-weight:800;font-size:14.5px;letter-spacing:.02em;
+    /* Chico (26 px) para que no le quite espacio al nombre y al mensaje. */
+    .wa-item.wa-con-av{position:relative;padding-left:44px}
+    .wa-av{position:absolute;left:10px;top:12px;width:26px;height:26px;border-radius:50%;
+           background:var(--av,#64748b);color:#fff;font-weight:800;font-size:10.5px;letter-spacing:0;
            display:flex;align-items:center;justify-content:center;user-select:none;
            box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-    @media(max-width:900px){ .wa-item.wa-con-av{padding-left:60px} .wa-av{width:38px;height:38px;font-size:14px} }
+    @media(max-width:900px){ .wa-item.wa-con-av{padding-left:42px} .wa-av{left:9px;width:25px;height:25px;font-size:10px} }
     /* Tipografía un punto más grande, como la de Wasapi: base de 15 px.
        Buena parte de la sensación de "se ve chiquito" estaba acá. */
     .wa-nom{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:center}
@@ -1280,9 +1281,13 @@
             {{-- Todas las conversaciones en un archivo, sin datos personales,
                  para analizarlas y mejorar el asistente. Se elige el período y
                  se descarga de una vez. --}}
-            <span x-data="{ dias: '60', completo: false }" style="display:inline-flex;gap:4px;align-items:center;margin-top:8px;flex-wrap:wrap">
+            <span x-data="{ dias: '2', completo: false }" style="display:inline-flex;gap:4px;align-items:center;margin-top:8px;flex-wrap:wrap">
                 <select x-model="dias" class="wa-fil" style="--c:#94a3b8;padding-right:4px"
                         aria-label="Período de los chats a descargar">
+                    <option value="1">Último día</option>
+                    <option value="2">2 días</option>
+                    <option value="3">3 días</option>
+                    <option value="7">7 días</option>
                     <option value="30">30 días</option>
                     <option value="60">60 días</option>
                     <option value="90">90 días</option>
