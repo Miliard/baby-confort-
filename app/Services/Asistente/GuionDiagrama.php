@@ -913,7 +913,7 @@ trait GuionDiagrama
 
         // "Sí, por favor, estaré a la espera" (de que entre lo agotado): no elige.
         if (preg_match('/\b(estare a la espera|quedo a la espera|estamos a la espera|a la espera|estare pendiente|estaremos pendientes|quedo pendiente|quedo atenta|quedo atento|espero su aviso|me avisa cuando|me avisan cuando|avisenme cuando|aviseme cuando)\b/', $n)) return true;
-        return (bool) preg_match('/\b((yo )?(le|les) (aviso|escribo|confirmo|digo)|lo (voy a )?pienso|lo pensare|voy a pensarlo|lo voy a pensar|despues (le|les) (escribo|aviso|confirmo)|mas tarde (le|les)|luego (le|les) (escribo|aviso)|si (lo|los|la|las) voy a querer|cualquier cosa (le|les) (aviso|escribo))\b/', $n);
+        return (bool) preg_match('/\b((yo )?(le|les) (aviso|escribo|confirmo|digo|avisaria|avisare|escribiria|escribire|confirmaria|confirmare)|lo (voy a )?pienso|lo pensare|voy a pensarlo|lo voy a pensar|despues (le|les) (escribo|aviso|confirmo)|mas tarde (le|les)|luego (le|les) (escribo|aviso)|si (lo|los|la|las) voy a querer|cualquier cosa (le|les) (aviso|escribo))\b/', $n);
     }
 
     /** "Me avisa cuando tenga", "estaré pendiente", "quedo a la espera". */
@@ -1022,6 +1022,36 @@ trait GuionDiagrama
                 . '( hay| tienen| tiene| les queda| les quedan| queda| quedan| nada mas| nomas| tienen nada mas)?$/', $n)
             || (bool) preg_match('/^(y |o )?(no )?(hay|tienen|tiene|tendran|les quedan?) (mas|otr[oa]s?|algun[oa]? otr[oa]|otra presentacion|otro tipo)( opciones?| presentaciones?| mas)?$/', $n)
             || (bool) preg_match('/^(es|seria|era) (la|el) unic[oa]( que (hay|tienen|tiene))?$/', $n);
+    }
+
+    /**
+     * "¿Este es calzoncito?", "Son tipo calzón", "¿es de cinta?": pregunta si
+     * la que citó (o la que ya eligió) es de ese tipo. Devuelve la respuesta,
+     * o null si no es esa pregunta o no se sabe de cuál habla.
+     */
+    private function dgEsDeTipo(string $texto, array $vistas): ?string
+    {
+        $n = Entender::normalizar($texto);
+        if (count(preg_split('/\s+/', $n)) > 7) return null;
+        if (preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo|hay|tiene|tienen|cuanto|precio)\b/', $n)) return null;
+        if (! preg_match('/^(y |pero |entonces |o sea )?((este|esta|ese|esa|estos|estas|esos|esas|el|la|los|las)( que (eleg|ped|escog)\w*)? )?(es |son |seria |serian |viene |vienen )?(de |tipo |de tipo |estilo )?(calzon|calzones|calzoncito|calzoncitos|calzonsito|calzonsitos|cinta|cintas|pegar|pants)\b/', $n)) return null;
+        if (! str_contains($texto, '?') && ! preg_match('/^(y |pero |entonces )?(son|es|este es|esta es|ese es|esa es|estos son|esos son)\b/', $n)) return null;
+
+        $id = (string) ($this->f->dato('citada') ?: '');
+        if ($id === '' && ($car = (array) $this->f->dato('carrito', []))) $id = (string) (end($car)['id'] ?? '');
+        if ($id === '' && count($vistas) === 1) $id = (string) $vistas[0]['id'];
+        if ($id === '') return null;
+        $s = ProductSize::with('product')->find($id);
+        if (! $s) return null;
+
+        $pregunta = preg_match('/calzon|pants/', $n) ? 'Calzoncito' : 'Cinta';
+        $real = $this->tipoDe((string) $s->product->name);
+        $nom = '*' . trim(preg_replace('/\s*\(.*$/u', '', (string) $s->product->name)) . '*';
+        $como = $real === 'Calzoncito' ? 'de calzoncito (se sube como calzón)' : 'de cinta (de pegar a los lados)';
+
+        return $pregunta === $real
+            ? 'Sí 😊 ' . $nom . ' es ' . $como . '.'
+            : 'No 😊 ' . $nom . ' es ' . $como . ', no de ' . mb_strtolower($pregunta) . '.';
     }
 
     /** Contesta "¿solo de ese?": sí, esa es la única de ese tipo en esa talla (y si hay del otro tipo, se ofrece). */
@@ -1565,6 +1595,12 @@ trait GuionDiagrama
         if ($tallas) {
             // Pide dos o más tallas: no se contesta nada, te lo pasa a vos.
             if (count($tallas) > 1) { $this->pasarAWil('pide varias tallas (' . implode(', ', $tallas) . ')', false); return; }
+            // "¿El XL para qué edad es?": se le contesta (va por peso) antes de las fotos.
+            $nEdad = Entender::normalizar($texto);
+            if (preg_match('/\b(para (que|cuanta) edad|que edad|de que edad|hasta (que|cuantos|cuantas) (edad|meses|anos|libras)|para cuantos (meses|anos)|cuantos meses|para (que|cuanto) peso|que peso|cuantas libras|hasta cuanto (peso|pesa))\b/', $nEdad)
+                && ($pl = $this->pesoDe($tallas[0])) !== '') {
+                $hola .= 'La talla *' . $this->bonita($tallas[0]) . '* va por peso: de *' . $pl . "* 😊 (la edad cambia mucho de un bebé a otro)\n\n";
+            }
             $this->dgConTalla($tallas[0], $hola . $this->dgNotaAlias($texto, $tallas[0]));
             return;
         }
@@ -1831,6 +1867,26 @@ trait GuionDiagrama
         $reciente = count((array) $f->dato('turnos', [])) - (int) $f->dato('pedido_en', -99) <= 1;
         $f->quitar('tipo_pedido', 'noche_pedido', 'producto_pedido', 'pedido_en');
 
+        // Las mismas tarjetas que se le acaban de mandar ("Talla S que vale"
+        // justo después de las de S, o lo que escribió mientras se mandaban):
+        // no se le reenvían las 5 otra vez; se le dicen los precios en un mensaje.
+        $clave = implode(',', array_map('mb_strtoupper', $tallas)) . '|' . $tipoPed . '|' . ($nochePed ? 1 : 0) . '|' . $prodPed;
+        if ($f->dato('mostrado') === $clave && (now()->timestamp - (int) $f->dato('mostrado_ts', 0)) < 900
+            && ($yaVio = (array) $f->dato('fotos_enviadas', []))) {
+            $lineas = [];
+            foreach ($yaVio as $e) {
+                $s = ProductSize::with('product')->find($e['id']);
+                if (! $s) continue;
+                $lineas[] = '• *Opción ' . $e['opcion'] . '*: ' . trim(preg_replace('/\s*\(.*$/u', '', (string) $s->product->name))
+                    . ((int) $s->unidades ? ' (' . (int) $s->unidades . ' unidades)' : '') . ': *$' . number_format((float) $s->price, 2) . '*';
+            }
+            if ($lineas) {
+                $f->poner('dpaso', 'opciones');
+                $this->texto(trim(trim($antes) . "\n\n" . 'Son las que le mandé arriba 👆 Talla *' . implode(', ', array_map(fn ($t) => $this->bonita($t), $tallas)) . "*:\n\n" . implode("\n", $lineas)));
+                return;
+            }
+        }
+
         foreach ($tallas as $t) {
             $primeraDeTalla = true;
             $lista = $this->presentaciones([$t], 'ambos');
@@ -1876,6 +1932,8 @@ trait GuionDiagrama
             }
         }
         $f->poner('fotos_enviadas', $enviadas);
+        $f->poner('mostrado', $clave);
+        $f->poner('mostrado_ts', now()->timestamp);
 
         // Después de las fotos, según lo que hay en esa talla:
         //  · de cinta Y de calzoncito → botones [Calzoncito] [Cinta]
@@ -1942,6 +2000,45 @@ trait GuionDiagrama
             if ($f->dato('sin_talla')) $this->marcarAgotado();
             $f->quitar('citada');
             return;
+        }
+
+        $n0 = Entender::normalizar($texto);
+
+        // "Me manda video de esto": los videos los tenés vos (TikTok). Antes se
+        // le preguntaba "¿de cuál le enviamos: opción 1 u opción 2?" y nada.
+        if (preg_match('/\bvideos?\b/', $n0)) {
+            $f->quitar('citada');
+            $this->pasarAWil('pide un video', false);
+            return;
+        }
+
+        // "Tengo duda con la talla porque en otros usa talla 7": se le
+        // mandaban las de otra talla. La duda de talla la resolvés vos.
+        if (preg_match('/\b(duda|dudas) (con|de|en|sobre|por) (la |su )?talla\b|\bno se (si|que|cual) talla\b|\ben otr[oa]s? (marcas? )?(usa|le queda|ocupa)\b/', $n0)) {
+            $f->quitar('citada');
+            $this->pasarAWil('tiene duda con la talla', false);
+            return;
+        }
+
+        // "¿Este es calzoncito?", "Son tipo calzón" (de la que eligió o citó):
+        // se le dice qué es ESA, en vez de mandarle las de calzoncito como si
+        // hubiera cambiado de idea.
+        if ($r = $this->dgEsDeTipo($texto, $vistas)) {
+            $f->quitar('citada');
+            $this->texto($r);
+            return;
+        }
+
+        // "¿Cuál es el mejor, el de cinta o el de pegar?", "no sé cuál me
+        // recomienda": se le explica, no se le reenvían las de cinta.
+        if (preg_match('/\b(cual (es )?(el |la )?(mejor|mas recomendable)|cual (me )?(recomienda|recomiendan|aconseja|sugiere)|que me (recomienda|aconseja|sugiere)|recomiendeme|cual (me )?conviene|cual seria (el |la )?mejor)\b/', $n0)) {
+            $f->quitar('citada');
+            $tipos = array_values(array_unique(array_map(fn ($v) => $this->tipoDe((string) $v['nombre']), $vistas)));
+            $opsR = $this->guionOpcionesVistas();
+            $txt = (count($tipos) > 1 && ! preg_match('/\b(noche|dia)\b/', $n0))
+                ? $this->dgExplicarTipos($tipos)
+                : ($this->dgTextoDiaNoche($opsR) ?? ($opsR ? $this->guionDiferenciaReglas($opsR) : ''));
+            if ($txt !== '') { $this->dgDecir($txt, 'opciones'); return; }
         }
 
         // Le ofrecimos el otro tipo ("En calzoncito sí tenemos… ¿se la
@@ -2679,9 +2776,11 @@ trait GuionDiagrama
         $f->poner('dpaso', $volver);
 
         // Había preguntado cuánto sería con el envío: ahora sí, el total.
+        // Sin haber elegido, solo la leyenda: "hasta donde da el precio del envío"
+        // (antes salía el total de cada opción con el envío sumado).
         if ($f->dato('pend_total')) {
             $f->quitar('pend_total');
-            if ($this->dgTotal($volver, '¡Gracias! 😊 ')) return;
+            if ((array) $f->dato('carrito', []) && $this->dgTotal($volver, '¡Gracias! 😊 ')) return;
         }
 
         // Ya dijo de dónde es: la leyenda del envío, y se espera lo que conteste.

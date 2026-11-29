@@ -279,7 +279,7 @@ class Entender
         $n = static::normalizar($texto);
         if ($n === '') return null;
 
-        if (preg_match('/\b(diferencias?|cual es mejor|cual me recomienda|cual recomienda|que diferencia|como son|en que se diferencian|que tienen de diferente|cual conviene)\b/', $n)) return 'diferencia';
+        if (preg_match('/\b(diferencias?|cual es (el |la )?mejor|cual me recomienda|cual recomienda|que me recomienda|que diferencia|como son|en que se diferencian|que tienen de diferente|cual conviene)\b/', $n)) return 'diferencia';
 
         // Dicho al revés: "los que NO son de calzoncito", "que no sean
         // calzón", "sin calzoncito" es querer de cinta (y al revés).

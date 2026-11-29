@@ -318,7 +318,7 @@ class Asistente
     public static function trabajar(int $convId, int $msgId): void
     {
         @ignore_user_abort(true);
-        @set_time_limit(120);
+        @set_time_limit(360);
 
         try {
             // Si el cliente manda tres mensajes seguidos, se contestan juntos.
@@ -332,8 +332,8 @@ class Asistente
 
             if ($hayOtro) return;   // el más nuevo contesta por todos
 
-            $candado = Cache::lock('asistente:conv:' . $convId, 90);
-            if (! $candado->get()) return;   // ya hay otro contestando este chat
+            $candado = Cache::lock('asistente:conv:' . $convId, 300);
+            if (! $candado->get()) return;   // ya hay otro contestando: ese lo lee al terminar
 
             try {
                 $conv = WaConversacion::find($convId);
@@ -341,6 +341,20 @@ class Asistente
 
                 static::$hablando = true;
                 static::turno($conv);
+
+                // Lo que escribió MIENTRAS se mandaban las tarjetas ("¿hacen envíos
+                // a Metapán?", "¿cuál me recomienda?") se quedaba sin contestar:
+                // su aviso llegó con el chat ocupado y se perdió. Al terminar, se lee.
+                for ($i = 0; $i < 3; $i++) {
+                    $f = AsistenteFicha::where('conversacion_id', $convId)->first();
+                    if (! $f || ! $f->activa()) break;
+                    $pend = WaMensaje::where('conversacion_id', $convId)
+                        ->where('direccion', 'entrante')
+                        ->where('id', '>', (int) $f->ultimo_mensaje_id)
+                        ->exists();
+                    if (! $pend) break;
+                    static::turno($conv->fresh());
+                }
             } finally {
                 static::$hablando = false;
                 $candado->release();
