@@ -79,11 +79,11 @@ class Interes
         if (preg_match('/orden de env[ií]o|nombre completo|direcci[oó]n exacta|total a pagar/iu', $crudo)) {
             return ['puntos' => 3, 'motivo' => 'pegó una orden de envío'];
         }
-        if (preg_match('/\b(colonia|col|barrio|canton|caserio|pasaje|residencial|urbanizacion|lotificacion|frente a|a la par de|contiguo a|a nombre de|mi nombre es|casa (n|#|numero)?\s*\d+)\b/', $n)
+        if (preg_match('/\b(colonia|col|barrio|canton|caserio|pasaje|residencial|urbanizacion|lotificacion|frente a|enfrente de|detras de|detras del|atras de|atras del|a la par de|contiguo a|cerca de|a nombre de|mi nombre es|casa (n|#|numero)?\s*\d+)\b/', $n)
             && mb_strlen($n) >= 15) {
             return ['puntos' => 3, 'motivo' => 'mandó sus datos'];
         }
-        if (preg_match('/\b(cuanto (sale|seria|serian|es|son|queda|me sale) (por |en )?todo|cuanto (seria|es|sale) (ya )?con (el )?envio|ya con (el )?envio|cuanto (seria|es) el total|cuanto pago en total)\b/', $n)) {
+        if (preg_match('/\b(cuanto (sale|seria|serian|es|son|queda|me sale) (por |en )?todo|cuanto (seria|es|sale) (ya )?con (el )?envio|ya con (el )?envio|cuanto (seria|es) el total|cuanto pago en total|con (el )?envio (que|q|cuanto) (cuesta|sale|seria|es|queda))\b/', $n)) {
             return ['puntos' => 3, 'motivo' => 'pregunta el total'];
         }
         if (Etiquetado::quierePedir($crudo)) {
