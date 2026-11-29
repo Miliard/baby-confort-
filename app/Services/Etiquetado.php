@@ -421,6 +421,15 @@ class Etiquetado
     {
         if (! $conv) return;
 
+        // Para el historial de etiquetas: qué mensaje la puso o la quitó.
+        \App\Models\WaConversacionEtiqueta::$motivo = ($delCliente ? 'cliente' : ($automatico ? 'mensaje automático' : 'tienda'))
+            . ' escribió: «' . \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', (string) $texto)), 110) . '»';
+
+        // "Para el sábado": se anota la fecha de entrega (la víspera, alerta).
+        if (! $automatico) {
+            try { static::anotarFecha($conv, $texto); } catch (\Throwable $e) {}
+        }
+
         try {
             if (static::llevaRastreo($texto)) {
                 static::marcarProcesada($conv);
@@ -464,7 +473,80 @@ class Etiquetado
             // Etiquetar es una comodidad. Que falle no puede costar un mensaje
             // ni tumbar el webhook.
             Log::warning('Etiquetado automático: ' . $e->getMessage());
+        } finally {
+            \App\Models\WaConversacionEtiqueta::$motivo = null;
         }
+    }
+
+    // ── Pedidos para otro día ───────────────────────────────────────────────
+
+    /**
+     * "Me lo manda para el sábado", "que le llegue el lunes", "lo puedo
+     * recibir el 5 de diciembre": la fecha en que lo quiere recibir. null si
+     * no dice una (o es pregunta: "¿entregan el sábado?"). Mañana no cuenta:
+     * eso es el flujo normal.
+     */
+    public static function fechaPedida(?string $texto, $ahora = null): ?\Carbon\Carbon
+    {
+        $t = mb_strtolower(trim((string) $texto));
+        if ($t === '' || mb_strlen($t) > 500 || str_contains($t, '?')) return null;
+        $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+        $t = preg_replace('/\s+/u', ' ', $t);
+        if (preg_match('/^(entregan|trabajan|hay|abren|atienden|reparten|llegan|hacen|tienen|el repartidor)\b/', $t)) return null;
+
+        $hoy = \Carbon\Carbon::parse($ahora ?: now())->timezone('America/El_Salvador')->startOfDay();
+
+        // Fecha con número: "el 5 de diciembre", "para el 12 de enero".
+        $meses = ['enero' => 1, 'febrero' => 2, 'marzo' => 3, 'abril' => 4, 'mayo' => 5, 'junio' => 6, 'julio' => 7,
+                  'agosto' => 8, 'septiembre' => 9, 'setiembre' => 9, 'octubre' => 10, 'noviembre' => 11, 'diciembre' => 12];
+        if (preg_match('/\b(para el|el|recib\w* el|llegue el|entreg\w* el)\s+(dia\s+)?(\d{1,2})\s+de\s+(' . implode('|', array_keys($meses)) . ')\b/', $t, $m)) {
+            try {
+                $f = \Carbon\Carbon::create((int) $hoy->year, $meses[$m[4]], (int) $m[3], 0, 0, 0, 'America/El_Salvador');
+                if ($f->lt($hoy)) $f->addYear();
+                return $f->diffInDays($hoy, true) >= 2 && $f->diffInDays($hoy, true) <= 45 ? $f : null;
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+
+        $d = '(lunes|martes|miercoles|jueves|viernes|sabado|domingo)';
+        $dia = null;
+        if (preg_match('/\b(llegue|llegara|lleguen|recib\w*|reciba|entreg\w*|tenerlo|tenerlos)\s+((por lo menos|a mas tardar|hasta|ya)\s+)?(el\s+|este\s+|para\s+el\s+)?(dia\s+)?' . $d . '\b/', $t, $m)) {
+            $dia = $m[6];
+        } elseif (preg_match('/\bpara\s+(el\s+|este\s+)?(dia\s+)?' . $d . '\b/', $t, $m)) {
+            $dia = $m[3];
+        }
+        if (! $dia) return null;
+        // "No estoy el sábado", "el sábado no puedo".
+        if (preg_match('/\bno\s+(\w+\s+){0,2}(el\s+)?' . $dia . '\b|\b' . $dia . '\s+no\b/', $t)) return null;
+
+        $num = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7][$dia];
+        $faltan = ($num - $hoy->dayOfWeekIso + 7) % 7;
+        if ($faltan === 0) $faltan = 7;
+        if ($faltan <= 1) return null;   // mañana: el flujo de siempre
+        return $hoy->copy()->addDays($faltan);
+    }
+
+    /** El día que hay que mandarlo para que llegue esa fecha (la víspera; si cae domingo, el sábado). */
+    public static function mandarEl(\Carbon\Carbon $entrega): \Carbon\Carbon
+    {
+        $m = $entrega->copy()->subDay();
+        if ($m->dayOfWeekIso === 7) $m->subDay();
+        return $m;
+    }
+
+    /** Si el mensaje dice para qué día lo quiere, queda anotado en el chat. */
+    public static function anotarFecha(WaConversacion $conv, ?string $texto): void
+    {
+        if (! WaConversacion::columnaExiste('wa_conversaciones', 'entregar_el')) return;
+        $f = static::fechaPedida($texto);
+        if (! $f) return;
+
+        $conv->forceFill([
+            'entregar_el'    => $f->toDateString(),
+            'entregar_nota'  => \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', (string) $texto)), 180),
+            'entregar_desde' => now(),
+        ])->save();
     }
 
     /**

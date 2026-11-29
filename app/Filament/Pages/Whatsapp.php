@@ -260,6 +260,104 @@ class Whatsapp extends Page
      * 🔥🔥🔥 con más de 5 minutos sin respuesta: aviso a cada uno que tenga el
      * panel abierto, una vez por mensaje, a cualquier hora.
      */
+    // ── 📅 Pedidos para otro día ────────────────────────────────────────────
+    //
+    // "Mándemelo para el sábado" deja anotada la fecha en el chat (lo hace
+    // Etiquetado al guardar el mensaje). Desde la víspera sale una alerta roja
+    // una vez al día hasta que se haga su guía o toques "✓ Ya salió".
+
+    public static function nombreDia(\Carbon\Carbon $f): string
+    {
+        $d = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado', 7 => 'domingo'][$f->dayOfWeekIso];
+        return $d . ' ' . $f->format('j/n');
+    }
+
+    /** Los chats con fecha de entrega anotada que hay que mandar hoy (o ya se pasó). */
+    public function entregasDeHoy(): array
+    {
+        if (! WaConversacion::columnaExiste('wa_conversaciones', 'entregar_el')) return [];
+        $hoy = now('America/El_Salvador')->startOfDay();
+        $r = [];
+        foreach (WaConversacion::whereNotNull('entregar_el')->where('entregar_el', '>=', $hoy->copy()->subDays(3)->toDateString())->limit(60)->get() as $c) {
+            $entrega = \Carbon\Carbon::parse($c->entregar_el, 'America/El_Salvador')->startOfDay();
+            // Ya tiene guía hecha después de que lo pidió: listo, se borra la fecha.
+            $tel8 = substr(preg_replace('/\D/', '', (string) $c->telefono), -8);
+            try {
+                if ($tel8 !== '' && $c->entregar_desde && \App\Models\GuiaBorrador::where('telefono', 'like', '%' . $tel8)
+                        ->where('created_at', '>=', $c->entregar_desde)->exists()) {
+                    $c->forceFill(['entregar_el' => null])->save();
+                    continue;
+                }
+            } catch (\Throwable $e) {}
+            $mandar = \App\Services\Etiquetado::mandarEl($entrega);
+            if ($mandar->gt($hoy)) continue;
+            $r[$c->id] = ['conv' => $c, 'entrega' => $entrega, 'mandar' => $mandar, 'tarde' => $mandar->lt($hoy)];
+        }
+        return $r;
+    }
+
+    private function avisarEntregas(): bool
+    {
+        $uid = (int) auth()->id();
+        if (! \Illuminate\Support\Facades\Cache::add('wa:entregas:tick:' . $uid, 1, 120)) return false;
+
+        $hizo = false;
+        $hoy = now('America/El_Salvador')->toDateString();
+        foreach ($this->entregasDeHoy() as $id => $e) {
+            if (! \Illuminate\Support\Facades\Cache::add('wa:entregas:avisado:' . $uid . ':' . $id . ':' . $hoy, 1, now()->addDay())) continue;
+            $c = $e['conv'];
+            Notification::make()
+                ->title(($e['tarde'] ? '⚠️ Se pasó el día de mandar el pedido de ' : '📅 Hoy hay que mandar el pedido de ') . $c->titulo())
+                ->body('Lo quiere recibir el ' . static::nombreDia($e['entrega']) . '.'
+                    . ($c->entregar_nota ? ' «' . \Illuminate\Support\Str::limit((string) $c->entregar_nota, 90) . '»' : ''))
+                ->danger()->persistent()
+                ->actions([
+                    \Filament\Notifications\Actions\Action::make('abrir')->label('Abrir chat')->button()
+                        ->url(static::getUrl(['chat' => $id])),
+                ])
+                ->send();
+            $hizo = true;
+        }
+        return $hizo;
+    }
+
+    /** "✓ Ya salió" / "✕ Quitar": se borra la fecha anotada del chat abierto. */
+    public function quitarEntrega(): void
+    {
+        $conv = $this->conversacion();
+        if (! $conv || ! WaConversacion::columnaExiste('wa_conversaciones', 'entregar_el')) return;
+        $conv->forceFill(['entregar_el' => null])->save();
+    }
+
+    /** Poner la fecha a mano desde el chat (por si no la agarró sola). */
+    public function ponerEntrega(string $fecha): void
+    {
+        $conv = $this->conversacion();
+        if (! $conv || ! WaConversacion::columnaExiste('wa_conversaciones', 'entregar_el')) return;
+        try { $f = \Carbon\Carbon::parse($fecha); } catch (\Throwable $e) { return; }
+        $conv->forceFill(['entregar_el' => $f->toDateString(), 'entregar_nota' => 'anotado a mano', 'entregar_desde' => now()])->save();
+    }
+
+    /** Historial de etiquetas del chat abierto: quién, qué y cuándo. */
+    public function historialEtiquetas(): array
+    {
+        $conv = $this->conversacion();
+        if (! $conv || ! WaConversacion::columnaExiste('wa_etiqueta_log')) return [];
+        $nombres = \App\Models\User::pluck('name', 'id');
+        $etqs = \App\Models\WaEtiqueta::pluck('nombre', 'id');
+        return \Illuminate\Support\Facades\DB::table('wa_etiqueta_log')->where('conversacion_id', $conv->id)
+            ->orderByDesc('id')->limit(40)->get()
+            ->map(fn ($x) => [
+                'cuando' => \Carbon\Carbon::parse($x->created_at)->timezone('America/El_Salvador')->format('d/m H:i'),
+                'accion' => $x->accion === 'puso' ? 'Se puso' : 'Se quitó',
+                'etiqueta' => $etqs[$x->etiqueta_id] ?? ('#' . $x->etiqueta_id),
+                'quien' => $x->user_id ? ($nombres[$x->user_id] ?? 'usuario ' . $x->user_id) : 'el sistema',
+                'motivo' => (string) $x->motivo,
+            ])->all();
+    }
+
+    public bool $verHistorial = false;
+
     private function avisarCalientes(): bool
     {
         $uid = (int) auth()->id();
@@ -943,6 +1041,10 @@ class Whatsapp extends Page
         // 🔥 Clientas por comprar que esperan hace más de 5 minutos.
         try { $hizoAlgo = $this->avisarCalientes() || $hizoAlgo; } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('calientes: ' . $e->getMessage());
+        }
+        // 📅 Pedidos para otro día: la víspera, la alerta de mandarlo.
+        try { $hizoAlgo = $this->avisarEntregas() || $hizoAlgo; } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('entregas por fecha: ' . $e->getMessage());
         }
 
         $nueva = $this->huellaActual();
@@ -4822,7 +4924,9 @@ class Whatsapp extends Page
         $g = [1 => ''];
 
         if ($ok && ! empty($this->lote['etiqueta'])) {
+            \App\Models\WaConversacionEtiqueta::$motivo = 'pasó a la cola con el botón 📥 del lote';
             try { $conv->etiquetas()->detach($this->lote['etiqueta']); } catch (\Throwable $e) {}
+            \App\Models\WaConversacionEtiqueta::$motivo = null;
         }
 
         $volver();

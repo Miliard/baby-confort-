@@ -406,6 +406,15 @@
                   border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;cursor:pointer;font-family:inherit}
     .wa-cal-listo:hover{background:rgba(249,115,22,.12)}
     .wa-quien{font-size:10.5px;color:#4aa3df;font-weight:700}
+    /* 📅 Pedido para otro día y 🕓 historial de etiquetas. */
+    .wa-entrega{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 10px 0;padding:8px 12px;
+                border-radius:10px;font-size:13px;line-height:1.4;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45)}
+    .wa-entrega.tarde{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.55)}
+    .wa-hist{margin:6px 10px 0;padding:8px 12px;border-radius:10px;font-size:12.5px;border:1px solid rgba(148,163,184,.35);
+             max-height:240px;overflow:auto}
+    .wa-hist-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+    .wa-hist-fila{display:flex;gap:10px;padding:4px 0;border-top:1px solid rgba(148,163,184,.18)}
+    .wa-hist-cuando{flex:none;opacity:.7;font-variant-numeric:tabular-nums}
 
     /* Una sola fila con todo. Si no entra, se desliza de derecha a izquierda
        en vez de partirse en varios renglones y comerse el chat. */
@@ -1401,6 +1410,7 @@
                                 aria-label="{{ $c->fijada() ? 'Soltar' : 'Fijar arriba' }} el chat de {{ $c->titulo() }}"
                                 title="{{ $c->fijada() ? 'Soltar este chat de arriba' : 'Fijar este chat arriba' }}"><span aria-hidden="true">📌</span></button>
                         {{ $c->titulo() }}
+                        @if(! empty($c->entregar_el))<span title="Pedido para el {{ \App\Filament\Pages\Whatsapp::nombreDia(\Carbon\Carbon::parse($c->entregar_el)) }}">📅</span>@endif
                         @if($c->sin_leer > 0)<span class="wa-pin">{{ $c->sin_leer }}</span>
                             {{-- Solo en la computadora: marcarlo leído sin entrar. --}}
                             <button type="button" class="wa-leido" wire:click.stop="marcarLeida({{ $c->id }})"
@@ -1618,8 +1628,46 @@
                             {{ $puesta ? '✓' : '+' }} {{ $e->nombre }}
                         </button>
                     @endforeach
+                    {{-- Quién puso o quitó cada etiqueta, y por qué. --}}
+                    <button type="button" class="wa-etq" style="--c:#94a3b8" wire:click="$toggle('verHistorial')"
+                            title="Historial de etiquetas de este chat">🕓 Historial</button>
                 @endif
             </div>
+
+            @if($verHistorial)
+                @php $hist = $this->historialEtiquetas(); @endphp
+                <div class="wa-hist">
+                    <div class="wa-hist-cab"><b>🕓 Historial de etiquetas</b>
+                        <button type="button" class="wa-mini" wire:click="$set('verHistorial', false)">Cerrar</button></div>
+                    @forelse($hist as $h)
+                        <div class="wa-hist-fila">
+                            <span class="wa-hist-cuando">{{ $h['cuando'] }}</span>
+                            <span><b>{{ $h['accion'] }} «{{ $h['etiqueta'] }}»</b> · {{ $h['quien'] }}
+                                @if($h['motivo'] !== '')<br><i>{{ $h['motivo'] }}</i>@endif</span>
+                        </div>
+                    @empty
+                        <div class="wa-hist-fila">Todavía no hay cambios anotados (se empezó a anotar el 29/11).</div>
+                    @endforelse
+                </div>
+            @endif
+
+            {{-- 📅 Pedido para otro día: cuándo lo quiere recibir y cuándo hay que mandarlo. --}}
+            @if(! empty($conv->entregar_el))
+                @php
+                    $fEnt = \Carbon\Carbon::parse($conv->entregar_el, 'America/El_Salvador');
+                    $fMan = \App\Services\Etiquetado::mandarEl($fEnt);
+                    $tardeEnt = $fMan->lt(now('America/El_Salvador')->startOfDay());
+                @endphp
+                <div class="wa-entrega {{ $tardeEnt ? 'tarde' : '' }}">
+                    <span>📅 Lo quiere recibir el <b>{{ \App\Filament\Pages\Whatsapp::nombreDia($fEnt) }}</b> · mandarlo el <b>{{ \App\Filament\Pages\Whatsapp::nombreDia($fMan) }}</b>
+                        @if($tardeEnt) · <b>¡se pasó!</b> @endif
+                        @if($conv->entregar_nota)<br><i>«{{ \Illuminate\Support\Str::limit($conv->entregar_nota, 110) }}»</i>@endif</span>
+                    <span style="display:flex;gap:6px;flex:none">
+                        <button type="button" class="wa-mini" wire:click="quitarEntrega" title="Ya se hizo su guía o ya salió">✓ Ya salió</button>
+                        <button type="button" class="wa-mini" wire:click="quitarEntrega" title="No es un pedido para esa fecha">✕ Quitar</button>
+                    </span>
+                </div>
+            @endif
 
             {{-- ═══ El asistente de ventas en este chat ═══
                  Solo aparece en los chats donde puede atender (mientras se

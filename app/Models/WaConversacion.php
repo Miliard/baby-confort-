@@ -77,7 +77,7 @@ class WaConversacion extends Model
             'wa_conversacion_etiqueta',
             'conversacion_id',
             'etiqueta_id'
-        );
+        )->using(WaConversacionEtiqueta::class);   // para el historial de etiquetas
     }
 
     public static function hayTabla(): bool
