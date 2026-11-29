@@ -2167,6 +2167,191 @@ class Whatsapp extends Page
         }
     }
 
+    /** Manda UNA presentación del catálogo (foto grande con precio y enlace). */
+    private function mandarUnaDelCatalogo(WaConversacion $conv, $s): array
+    {
+        $p = $s->product;
+        // Cada dato en su renglón y con aire entre bloques. Todo pegado
+        // el cliente no lo lee: se le va la vista y pregunta lo que ya
+        // estaba escrito.
+        $pie = '*' . trim((string) $p->name) . "*\n\n"
+            . '*Talla:* ' . trim((string) $s->size) . "\n";
+
+        if ((int) ($s->unidades ?? 0) > 0) {
+            $pie .= '*Contiene:* ' . (int) $s->unidades . " unidades\n";
+        }
+
+        $pie .= '*Precio:* $' . number_format((float) $s->price, 2) . "\n";
+
+        if ($s->combo_qty > 0 && $s->combo_price > 0) {
+            $pie .= '*Oferta:* ' . (int) $s->combo_qty . ' por $'
+                . number_format((float) $s->combo_price, 2) . "\n";
+        }
+
+        // El enlace a su página: la foto sirve para que mire, el enlace
+        // para que entre a la tienda y pida sin tener que escribir. Va con
+        // la talla adelantada para que le abra la que están hablando.
+        //
+        // urlencode y no rawurlencode: el primero manda los espacios como
+        // "+" y el segundo como "%20". Con tallas de varias palabras —"4 a
+        // 7 años"— el %20 llena el enlace de símbolos y en WhatsApp queda
+        // ilegible. PHP lee los dos igual del otro lado.
+        try {
+            $pie .= "\n*Miralo aqu\u{ED}:*\n"
+                . route('store.show', $p) . '?t=' . urlencode(trim((string) $s->size));
+        } catch (\Throwable $e) {
+            // Si la ruta cambiara, mejor mandar el producto sin enlace que
+            // no mandarlo.
+        }
+
+        $cierre = trim((string) config('whatsapp.pie_catalogo', ''));
+        if ($cierre !== '') $pie .= "\n\n" . $cierre;
+
+        /*
+         * Cada producto sale como MENSAJE CON SU ENLACE, no como foto.
+         *
+         * Mandado como foto, el cliente tocaba la imagen y WhatsApp la
+         * abría en grande — y ahí se quedaba: una foto en WhatsApp nunca
+         * lleva a una página. Mandado como texto con el enlace, WhatsApp
+         * arma la tarjeta con la foto del producto (la de esa talla, por
+         * el ?t=) y tocarla abre la página, donde puede pedir.
+         *
+         * UN producto por mensaje, y eso no es casualidad: WhatsApp arma
+         * una sola tarjeta por mensaje, la del primer enlace. Con dos
+         * productos en el mismo mensaje, el segundo se quedaba sin foto.
+         *
+         * Para volver a mandarlo como foto: WHATSAPP_CATALOGO_COMO_FOTO=true
+         * en Railway.
+         */
+        // Ahora va como FOTO grande, con los datos y el enlace abajo (Wil:
+        // la tarjetita del enlace se veía muy pequeña). El enlace sigue en
+        // el texto para que pueda entrar a la página. Si la foto no está
+        // en JPG/PNG se pasa a JPG; si no se puede, va como antes.
+        $absoluta = config('whatsapp.catalogo_como_foto', true)
+            ? \App\Services\FotoWhatsapp::url($this->fotoDe($s, $p), (int) $s->id)
+            : null;
+
+        if (! $absoluta) {
+            $m = WhatsappApi::enviarTexto($conv, $pie, auth()->id());
+        } else {
+            $m = WhatsappApi::enviarImagen($conv, $absoluta, $pie, auth()->id());
+        }
+
+        return ['ok' => $m->estado !== 'fallido', 'sinFoto' => ! $absoluta];
+    }
+
+    // ── Mandar el catálogo paso a paso, con barra de progreso ───────────────
+    //
+    // Antes era UNA sola petición que mandaba todo: mientras tanto la pantalla
+    // no decía nada y parecía trabada. Ahora el navegador pide los mensajes de
+    // uno en uno y la barra avanza con cada uno que de verdad salió.
+
+    /** Revisa y arma la lista de mensajes a mandar. [] si no se puede. */
+    public function catalogoPreparar(?string $talla = null, ?array $ids = null): array
+    {
+        // Con render: borra el "/m" del cuadro de texto y muestra que lo tomaste.
+        if ($talla !== null && $ids !== null) {
+            $validos = $this->presentacionesDe($talla)->pluck('id')->map(fn ($i) => (string) $i)->all();
+            $ids = array_values(array_intersect(array_map('strval', $ids), $validos));
+            if (! $ids) {
+                Notification::make()->title('Esa presentación ya no tiene existencia')->warning()->send();
+                return [];
+            }
+            $this->texto = '';
+            $this->tallaElegida = $talla;
+            $this->elegidas = $ids;
+        }
+
+        $conv = $this->conversacion();
+        if (! $conv) return [];
+
+        if (! $conv->ventanaAbierta()) {
+            Notification::make()
+                ->title('La ventana de 24 horas está cerrada')
+                ->body('Hay que esperar a que el cliente escriba de nuevo.')
+                ->warning()->send();
+            return [];
+        }
+
+        if (empty($this->elegidas)) {
+            Notification::make()->title('No marcaste ningún producto')->warning()->send();
+            return [];
+        }
+
+        if (! $conv->agente_id) $this->tomar();
+
+        try {
+            $filas = \App\Models\ProductSize::with('product')
+                ->whereIn('id', $this->elegidas)
+                ->get()
+                ->sortBy(fn ($s) => $s->product->orden ?? 0);
+        } catch (\Throwable $e) {
+            Notification::make()->title('No se pudo leer el inventario')->danger()->send();
+            return [];
+        }
+
+        $pasos = [];
+        foreach ($filas as $s) {
+            if (! $s->product) continue;
+            $nom = trim((string) preg_replace('/\s*\(.*$/u', '', (string) $s->product->name));
+            $pasos[] = ['id' => (string) $s->id, 'uso' => null, 'nombre' => $nom];
+            if ($this->conFotosUso) {
+                foreach ($this->fotosDeUso($s) as $u) {
+                    $pasos[] = ['id' => (string) $s->id, 'uso' => (string) $u, 'nombre' => 'foto puesta · ' . $nom];
+                }
+            }
+        }
+
+        if (! $pasos) {
+            Notification::make()->title('No quedó nada por mandar')->warning()->send();
+            return [];
+        }
+
+        return ['conv' => $conv->id, 'talla' => (string) ($this->tallaElegida ?: ''), 'pasos' => $pasos];
+    }
+
+    /** Un mensaje del catálogo. Devuelve si salió. */
+    public function catalogoPaso(int $convId, string $id, ?string $uso = null): array
+    {
+        $this->skipRender();
+
+        try {
+            $conv = WaConversacion::find($convId);
+            $s = \App\Models\ProductSize::with('product')->find($id);
+            if (! $conv || ! $s || ! $s->product) return ['ok' => false, 'sinFoto' => false];
+
+            if ($uso !== null && $uso !== '') {
+                // Solo fotos de uso de esa presentación, nada que venga de afuera.
+                if (! in_array($uso, $this->fotosDeUso($s), true)) return ['ok' => false, 'sinFoto' => false];
+                $m = WhatsappApi::enviarImagen($conv, $uso, null, auth()->id());
+                return ['ok' => $m->estado !== 'fallido', 'sinFoto' => false];
+            }
+
+            return $this->mandarUnaDelCatalogo($conv, $s);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Catálogo paso a paso: ' . $e->getMessage());
+            return ['ok' => false, 'sinFoto' => false];
+        }
+    }
+
+    /** Al terminar la barra: el aviso de cuántos salieron, y se cierra el catálogo. */
+    public function catalogoTerminar(int $mandados, int $fallados, int $sinFoto = 0, string $talla = ''): void
+    {
+        if ($fallados > 0) {
+            Notification::make()
+                ->title("Se mandaron {$mandados}, fallaron {$fallados}")
+                ->body('Mirá el chat: cada mensaje que falló dice por qué.')
+                ->warning()->duration(8000)->send();
+        } else {
+            $aviso = "Se mandaron {$mandados} " . ($mandados === 1 ? 'mensaje' : 'mensajes');
+            if ($talla !== '') $aviso .= " en talla {$talla}";
+            if ($sinFoto) $aviso .= " ({$sinFoto} sin foto, fueron como texto)";
+            Notification::make()->title($aviso)->success()->send();
+        }
+
+        $this->cerrarCatalogo();
+    }
+
     /**
      * Manda las presentaciones marcadas, con foto y precio.
      *
@@ -2215,77 +2400,10 @@ class Whatsapp extends Page
         $sinFoto  = [];
 
         foreach ($filas as $s) {
-            $p = $s->product;
-            if (! $p) continue;
-
-            // Cada dato en su renglón y con aire entre bloques. Todo pegado
-            // el cliente no lo lee: se le va la vista y pregunta lo que ya
-            // estaba escrito.
-            $pie = '*' . trim((string) $p->name) . "*\n\n"
-                . '*Talla:* ' . trim((string) $s->size) . "\n";
-
-            if ((int) ($s->unidades ?? 0) > 0) {
-                $pie .= '*Contiene:* ' . (int) $s->unidades . " unidades\n";
-            }
-
-            $pie .= '*Precio:* $' . number_format((float) $s->price, 2) . "\n";
-
-            if ($s->combo_qty > 0 && $s->combo_price > 0) {
-                $pie .= '*Oferta:* ' . (int) $s->combo_qty . ' por $'
-                    . number_format((float) $s->combo_price, 2) . "\n";
-            }
-
-            // El enlace a su página: la foto sirve para que mire, el enlace
-            // para que entre a la tienda y pida sin tener que escribir. Va con
-            // la talla adelantada para que le abra la que están hablando.
-            //
-            // urlencode y no rawurlencode: el primero manda los espacios como
-            // "+" y el segundo como "%20". Con tallas de varias palabras —"4 a
-            // 7 años"— el %20 llena el enlace de símbolos y en WhatsApp queda
-            // ilegible. PHP lee los dos igual del otro lado.
-            try {
-                $pie .= "\n*Miralo aqu\u{ED}:*\n"
-                    . route('store.show', $p) . '?t=' . urlencode(trim((string) $s->size));
-            } catch (\Throwable $e) {
-                // Si la ruta cambiara, mejor mandar el producto sin enlace que
-                // no mandarlo.
-            }
-
-            $cierre = trim((string) config('whatsapp.pie_catalogo', ''));
-            if ($cierre !== '') $pie .= "\n\n" . $cierre;
-
-            /*
-             * Cada producto sale como MENSAJE CON SU ENLACE, no como foto.
-             *
-             * Mandado como foto, el cliente tocaba la imagen y WhatsApp la
-             * abría en grande — y ahí se quedaba: una foto en WhatsApp nunca
-             * lleva a una página. Mandado como texto con el enlace, WhatsApp
-             * arma la tarjeta con la foto del producto (la de esa talla, por
-             * el ?t=) y tocarla abre la página, donde puede pedir.
-             *
-             * UN producto por mensaje, y eso no es casualidad: WhatsApp arma
-             * una sola tarjeta por mensaje, la del primer enlace. Con dos
-             * productos en el mismo mensaje, el segundo se quedaba sin foto.
-             *
-             * Para volver a mandarlo como foto: WHATSAPP_CATALOGO_COMO_FOTO=true
-             * en Railway.
-             */
-            // Ahora va como FOTO grande, con los datos y el enlace abajo (Wil:
-            // la tarjetita del enlace se veía muy pequeña). El enlace sigue en
-            // el texto para que pueda entrar a la página. Si la foto no está
-            // en JPG/PNG se pasa a JPG; si no se puede, va como antes.
-            $absoluta = config('whatsapp.catalogo_como_foto', true)
-                ? \App\Services\FotoWhatsapp::url($this->fotoDe($s, $p), (int) $s->id)
-                : null;
-
-            if (! $absoluta) {
-                $sinFoto[] = trim((string) $p->name);
-                $m = WhatsappApi::enviarTexto($conv, $pie, auth()->id());
-            } else {
-                $m = WhatsappApi::enviarImagen($conv, $absoluta, $pie, auth()->id());
-            }
-
-            $m->estado === 'fallido' ? $fallados++ : $mandados++;
+            if (! $s->product) continue;
+            $r = $this->mandarUnaDelCatalogo($conv, $s);
+            $r['ok'] ? $mandados++ : $fallados++;
+            if ($r['sinFoto']) $sinFoto[] = trim((string) $s->product->name);
 
             // Las fotos del producto ya puesto. Salen de la galería del
             // producto en el admin, después de la principal.

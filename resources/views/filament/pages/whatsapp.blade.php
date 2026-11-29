@@ -333,14 +333,6 @@
              cursor:pointer;border-bottom:1px solid rgba(120,140,170,.14);display:block}
     .wa-item:hover{background:rgba(120,140,170,.10)}
     .wa-item.on{background:rgba(74,163,223,.14)}
-    /* El globito con iniciales a la izquierda de cada chat. */
-    /* Chico (26 px) para que no le quite espacio al nombre y al mensaje. */
-    .wa-item.wa-con-av{position:relative;padding-left:44px}
-    .wa-av{position:absolute;left:10px;top:12px;width:26px;height:26px;border-radius:50%;
-           background:var(--av,#64748b);color:#fff;font-weight:800;font-size:10.5px;letter-spacing:0;
-           display:flex;align-items:center;justify-content:center;user-select:none;
-           box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-    @media(max-width:900px){ .wa-item.wa-con-av{padding-left:42px} .wa-av{left:9px;width:25px;height:25px;font-size:10px} }
     /* Tipografía un punto más grande, como la de Wasapi: base de 15 px.
        Buena parte de la sensación de "se ve chiquito" estaba acá. */
     .wa-nom{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:center}
@@ -1396,10 +1388,7 @@
                      role="button" tabindex="0"
                      x-on:keydown.enter.prevent="$wire.abrir({{ $c->id }})"
                      x-on:keydown.space.prevent="$wire.abrir({{ $c->id }})"
-                     class="wa-item wa-con-av {{ $abierta === $c->id ? 'on' : '' }}">
-
-                    {{-- El globito: iniciales y color fijo (WhatsApp no da la foto). --}}
-                    <span class="wa-av" style="--av:{{ $c->colorAvatar() }}" aria-hidden="true">{{ $c->iniciales() }}</span>
+                     class="wa-item {{ $abierta === $c->id ? 'on' : '' }}">
 
                     <span class="wa-hora">{{ $c->horaUltimo() }}</span>
 
@@ -1964,8 +1953,7 @@
                                  const t = this.catalogo[this.talla].talla;
                                  this.abierto = false;
                                  this.termino = '';
-                                 if (window.waAlMandar) window.waAlMandar();
-                                 $wire.mandarDeTalla(t, ids);
+                                 window.waMandarCatalogo($wire, t, ids);
                              },
                              get exacta() {
                                  const f = this.filtradas;
@@ -2915,7 +2903,7 @@
                 </label>
 
                 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-                    <x-filament::button wire:click="enviarElegidas" icon="heroicon-m-paper-airplane">
+                    <x-filament::button x-data x-on:click="window.waMandarCatalogo($wire)" icon="heroicon-m-paper-airplane">
                         Mandar {{ count($elegidas) + ($conFotosUso ? $usos : 0) }}
                         {{ (count($elegidas) + ($conFotosUso ? $usos : 0)) == 1 ? 'foto' : 'fotos' }}
                     </x-filament::button>
@@ -4198,6 +4186,79 @@
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') document.documentElement.classList.remove('wa--cajon');
         });
+    })();
+</script>
+
+{{-- Barra de progreso al mandar el catálogo: avanza con cada mensaje que de
+     verdad salió (el navegador los pide de uno en uno). Si va lento es que
+     está lento, no trabado. --}}
+<div wire:ignore x-data="{ on: false, h: 0, t: 0, mal: 0, det: '', fin: false }"
+     @wa-prog.window="Object.assign($data, $event.detail)"
+     x-show="on" x-cloak class="wa-prog" role="status" aria-live="polite">
+    <div class="wa-prog-cab">
+        <span x-text="fin ? (mal ? '⚠️ Terminó con fallas' : '✅ Catálogo enviado') : '📤 Enviando catálogo…'"></span>
+        <b x-text="h + ' de ' + t"></b>
+    </div>
+    <div class="wa-prog-barra"><i :class="mal ? 'mal' : ''" :style="'width:' + (t ? Math.round(h * 100 / t) : 0) + '%'"></i></div>
+    <div class="wa-prog-det" x-text="det"></div>
+</div>
+
+<style>
+    .wa-prog{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:9999;
+             width:min(420px,calc(100vw - 24px));background:var(--wa-panel,#fff);color:inherit;
+             border:1px solid rgba(148,163,184,.35);border-radius:14px;padding:11px 14px 10px;
+             box-shadow:0 10px 30px rgba(0,0,0,.18)}
+    html.dark .wa-prog{background:#1f2937}
+    .wa-prog-cab{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700;margin-bottom:7px}
+    .wa-prog-barra{height:9px;border-radius:99px;background:rgba(148,163,184,.25);overflow:hidden}
+    .wa-prog-barra i{display:block;height:100%;width:0;border-radius:99px;background:#25d366;transition:width .35s ease}
+    .wa-prog-barra i.mal{background:#f59e0b}
+    .wa-prog-det{font-size:12px;opacity:.75;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+
+<script>
+    /* Manda el catálogo de a un mensaje por vez y mueve la barra. Desde el
+       botón "Mandar" del catálogo (sin talla ni ids) o desde la barra "/"
+       (con la talla y las presentaciones elegidas). */
+    (function () {
+        var ocupado = false;
+        function avisar(d) { window.dispatchEvent(new CustomEvent('wa-prog', { detail: d })); }
+
+        window.waMandarCatalogo = async function (wire, talla, ids) {
+            if (ocupado || !wire) return;
+            ocupado = true;
+            try {
+                var r = await wire.catalogoPreparar(talla === undefined ? null : talla, ids === undefined ? null : ids);
+                if (!r || !r.pasos || !r.pasos.length) return;
+
+                var t = r.pasos.length, h = 0, mal = 0, sinFoto = 0;
+                avisar({ on: true, fin: false, h: 0, t: t, mal: 0, det: 'Preparando…' });
+                if (window.waAlMandar) window.waAlMandar();
+
+                for (var i = 0; i < t; i++) {
+                    var p = r.pasos[i];
+                    avisar({ det: (i + 1) + '. ' + p.nombre });
+                    try {
+                        var x = await wire.catalogoPaso(r.conv, p.id, p.uso);
+                        if (!x || !x.ok) mal++;
+                        if (x && x.sinFoto) sinFoto++;
+                    } catch (e) {
+                        mal++;
+                    }
+                    h++;
+                    avisar({ h: h, mal: mal });
+                }
+
+                avisar({ fin: true, det: mal ? (mal + ' no salieron: mirá el chat') : 'Listo' });
+                await wire.catalogoTerminar(t - mal, mal, sinFoto, r.talla || '');
+                if (window.waAlMandar) window.waAlMandar();
+                setTimeout(function () { avisar({ on: false }); }, 1800);
+            } catch (e) {
+                avisar({ on: false });
+            } finally {
+                ocupado = false;
+            }
+        };
     })();
 </script>
 
