@@ -232,10 +232,19 @@ class WhatsappWebhookController extends Controller
                         if ($dicho) {
                             $mensaje->texto = $dicho;
                             $texto = $dicho;
+                            $transcrito = true;
                         }
                     }
 
                     $mensaje->save();
+
+                    // El etiquetado corrió al guardar, cuando el audio todavía
+                    // decía "[audio]". Con el texto ya transcrito se vuelve a
+                    // mirar: "este me manda para el sábado" dicho en audio no
+                    // pasaba a Pedidos (Claribel, 25/11).
+                    if (! empty($transcrito)) {
+                        \App\Services\Etiquetado::alGuardarMensaje($conv, $dicho, true, false);
+                    }
                 }
             }
         } catch (\Throwable $e) {

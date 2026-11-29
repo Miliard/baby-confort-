@@ -174,6 +174,13 @@ class Etiquetado
         '/\b(aun|todavia|ya)\s+(no\s+)?(tienen|tiene|tendran|tendra|hay|ay|habra|habran|les\s+(llego|llegaron|vino|vinieron|entro|entraron)|le\s+(llego|vino|entro))\s+(de\s+)?(estos|esos|este|ese|estas|esas|los|las|el|la|del|pampers?|panpers?|panal\w*|calzon\w*|talla)\b(?!\s+(pedido|paquete\s+que|guia|envio))/',
         '/\b(ya\s+)?(hay|ay|habra|habran|tienen)\s+(de\s+)?(los|las|lo|el)\s+(que\s+)?(pido|compro|me\s+mandan|llevo)\s+siempre\b/',
         '/^(?!.*(cuanto|precio|\?)).*\b(un|una|dos|tres|cuatro|cinco|\d+)\s+(paquetes?|bolsas?|bolsitas?)\s+(de|del)\s/',
+
+        // Solo la cantidad, citando la tarjeta o después de verla: "2 paquetes",
+        // "un paquete por favor", "3 bolsas de esos". (Claudia, 28/11: citó el
+        // Magic XXXL, escribió "2 paquetes" y no pasó a Pedidos.)
+        '/^(?!.*(cuanto|precio|\?|tiene|tienen|hay|trae|traen|vienen|viene)).{0,12}\b(un|uno|una|dos|tres|cuatro|cinco|seis|\d+)\s+(paquetes?|paquetitos?|bolsas?|bolsitas?|fardos?)\b(\s+(por\s+favor|porfa|porfis|xfa|xfavor|nada\s+mas|de\s+(ese|este|esos|estos|esas|estas)|de\s+la\s+talla\s+\w+|talla\s+\w+|para\s+\w+(\s+\w+)?))*\W*$/',
+        // "Siempre talla XXXL", "igual la talla M": lo mismo de siempre.
+        '/^(siempre|igual|la\s+misma)\s+(la\s+|en\s+)?talla\s+(rn|s|m|l|g|xl|xg|xxl|xxg|xxxl|xxxg|\d)\b/',
     ];
 
     /**
@@ -236,7 +243,13 @@ class Etiquetado
         if (preg_match('/\bme\s+(ayuda|ayudas|regala|regalas|da|das|pasa|pasas|brinda|confirma|comparte|escribe|proporciona)\s+(con\s+)?(su|sus|tu|tus)\s+(nombre|nombres|direccion|datos)\b/', $t)
             || preg_match('/\b(ayudeme|ayudenme|ayudame|regaleme|regalame|deme|dame|paseme|pasame|digame|brindeme|confirmeme|escribame|mandeme|envieme)\s+(con\s+)?(su|sus|tu|tus)\s+(nombre|nombres|direccion|datos)\b/', $t)
             || preg_match('/\b(su|sus)\s+(nombre\s+(completo\s+)?y\s+(su\s+)?direccion|datos\s+para\s+(el\s+)?envio)\b/', $t)
-            || preg_match('/\bse\s+(lo|los|la|las)\s+(estaria|estariamos|estare|estaremos|voy\s+a\s+estar|vamos\s+a\s+estar)\s+(enviando|mandando|despachando)\b/', $t)) {
+            || preg_match('/\bse\s+(lo|los|la|las)\s+(estaria|estariamos|estare|estaremos|voy\s+a\s+estar|vamos\s+a\s+estar)\s+(enviando|mandando|despachando)\b/', $t)
+            // "Lo tendría que enviar el lunes", "puedo enviárselo el lunes",
+            // "yo lo mando viernes para que le llegue el sábado" (aunque venga
+            // pegado: "yiblo mando viernes").
+            || preg_match('/\b(se\s+)?(lo|los|la|las|le)\s+(tendria|tendriamos|tengo|tenemos)\s+que\s+(enviar|mandar|despachar)\b/', $t)
+            || preg_match('/\b(enviarselo|enviarselos|enviarsela|mandarselo|mandarselos|mandarsela|despacharselo)\s+(el\s+|este\s+|hoy|manana)?\s*(lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana)?\b/', $t)
+            || preg_match('/(lo|los|la|las)\s+(mando|envio|mandamos|enviamos|despacho)\s+(el\s+|este\s+)?(lunes|martes|miercoles|jueves|viernes|sabado|domingo|hoy|manana)\b/', $t)) {
             return true;
         }
 
