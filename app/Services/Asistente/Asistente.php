@@ -2851,7 +2851,8 @@ class Asistente
 
         if ($this->envioParaNuevo()) {
             // Que pregunte de dónde es (y el departamento si hay duda).
-            if (in_array($paso, ['municipio', 'muni_envio', 'muni_duda', 'confirmar_muni', 'depto'], true)) return false;
+            // San Miguel: también se le pregunta la colonia (la entrega es tuya).
+            if (in_array($paso, ['municipio', 'muni_envio', 'muni_duda', 'confirmar_muni', 'depto', 'colonia'], true)) return false;
 
             // La leyenda del envío o el total: se le dicen, sin "¿Le parece
             // bien?", con el cierre, y el chat pasa a Pedidos. Hasta acá llega.

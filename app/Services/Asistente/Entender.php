@@ -19,6 +19,9 @@ class Entender
         $t = preg_replace('/(?<=\d)[.,](?=\d)/u', '#', $t);
         $t = preg_replace('/[^a-z0-9#$\s]/u', ' ', $t);
         $t = str_replace('#', '.', $t);
+        // "emvio", "embio", "enbio": envío mal escrito (antes no se entendía y
+        // "¿cuánto cuesta el emvio?" recibía la lista de precios).
+        $t = preg_replace('/\b(emvio|embio|enbio)(s?)\b/u', 'envio$2', $t);
 
         return trim(preg_replace('/\s+/u', ' ', $t));
     }

@@ -1588,6 +1588,43 @@ trait GuionDiagrama
 
     private function dgTalla(string $texto, string $hola): void
     {
+        $nR = Entender::normalizar($texto);
+
+        // "De 37 a 64 libras", "de 13 a 24 libras": el rango de una talla tal
+        // cual. Antes se tomaba el número mayor (64 lb → 8 a 14 años, 24 lb → L).
+        if (preg_match('/\b(\d{1,3})\s*(a|-|y|hasta)\s*(\d{1,3})\s*(libras?|lbs?|lb)\b/', $nR, $rg)) {
+            foreach ((array) config('tallas_peso', []) as $tk => $rango) {
+                if (preg_match('/(\d+)\s*[–-]\s*(\d+)\s*lb/u', (string) $rango, $rr) && (int) $rr[1] === (int) $rg[1] && (int) $rr[2] === (int) $rg[3]) {
+                    $nombre = $tk;
+                    foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === mb_strtoupper($tk)) $nombre = $td;
+                    $this->dgAnotarTipo($texto);
+                    $this->dgConTalla($nombre, $hola);
+                    return;
+                }
+            }
+        }
+
+        // "4XL", "5XL": no existen. La más grande de bebé es la XXXL; después, la de niño.
+        if (preg_match('/\b(4\s*xl|5\s*xl|xxxxl|4\s*xg|xxxxg)\b/', $nR)) {
+            $this->dgDecir(trim($hola . 'Nuestra talla más grande de bebé es la *XXXL* (39–55 lb) 😊 Después sigue la de *4 a 7 años* (37–64 lb). ¿Cuánto pesa? Así le digo cuál le queda 😊'), 'talla');
+            return;
+        }
+
+        // "De 0 a 6 meses": quiere de recién nacido en adelante, no "6 meses".
+        if (preg_match('/\b(de\s+)?(0|o|cero)\s*(a|-|hasta)\s*(\d{1,2})\s*mes(es)?\b/', $nR)) {
+            $this->dgDecir(trim($hola . 'Para recién nacido es la talla *RN* (hasta unas 10 libras) y después sigue la *S* (9–18 lb) 😊 ¿Cuánto pesa su bebé? Así le mando la que le queda 😊'), 'talla');
+            return;
+        }
+
+        // Ya dijo el peso y después la edad ("70 libras… él tiene 4 años"):
+        // manda el peso; no se le vuelve a preguntar cuánto pesa.
+        if (! $this->dgTallas($texto) && ! Entender::peso($texto) && ($lbYa = $this->f->dato('peso_lb')) !== null
+            && $this->dgEdadEnMeses($nR) !== null && (array) $this->f->dato('fotos_enviadas', [])) {
+            $this->dgConPeso(['kg' => round((float) $lbYa * 0.4536, 2), 'dicho' => $lbYa . ' lb'],
+                trim($hola . 'Lo que manda es el peso 😊 Con ' . rtrim(rtrim(number_format((float) $lbYa, 1), '0'), '.') . ' libras, aunque tenga esa edad, le queda esta talla.') . "\n\n");
+            return;
+        }
+
         $this->dgAnotarTipo($texto);
         // "Mándeme 2 paquetes de … talla XL": los 2 se guardan para cuando elija.
         if (($c = $this->dgCantidadEn($texto) ?? Entender::cantidad($texto, true)) !== null && $this->dgTallas($texto)) $this->f->poner('cant_pend', $c);
@@ -1597,7 +1634,7 @@ trait GuionDiagrama
             if (count($tallas) > 1) { $this->pasarAWil('pide varias tallas (' . implode(', ', $tallas) . ')', false); return; }
             // "¿El XL para qué edad es?": se le contesta (va por peso) antes de las fotos.
             $nEdad = Entender::normalizar($texto);
-            if (preg_match('/\b(para (que|cuanta) edad|que edad|de que edad|hasta (que|cuantos|cuantas) (edad|meses|anos|libras)|para cuantos (meses|anos)|cuantos meses|para (que|cuanto) peso|que peso|cuantas libras|hasta cuanto (peso|pesa))\b/', $nEdad)
+            if (preg_match('/\b(para (que|cuanta) edad|que edad|de que edad|hasta (que|cuantos|cuantas) (edad|meses|anos|libras)|para cuantos (meses|anos)|cuantos meses|para (que|cuanto) peso|que peso|cuantas libras|hasta cuanto (peso|pesa)|(da|llega|aguanta|es|sirve) hasta (las |los )?\d+|hasta (las |los )?\d+ (libras|lb|lbs))\b/', $nEdad)
                 && ($pl = $this->pesoDe($tallas[0])) !== '') {
                 $hola .= 'La talla *' . $this->bonita($tallas[0]) . '* va por peso: de *' . $pl . "* 😊 (la edad cambia mucho de un bebé a otro)\n\n";
             }
@@ -1652,6 +1689,12 @@ trait GuionDiagrama
         if ($this->f->dato('conocido') && ! $this->f->dato('tallas_vistas')
             && preg_match('/^(\s*(hola|holi|ola|buenas|buenos|buena|buen|dias|dia|tardes|tarde|noches|noche|que tal|como esta|saludos|bendiciones)[\s,.!]*)+$/', Entender::normalizar($texto))) return;
 
+        // "¿Los Pampers son en forma de calzoncito?": se le contesta y se pide la talla.
+        if (in_array(Entender::tipo($texto), ['cinta', 'calzoncito'], true) && (str_contains($texto, '?') || preg_match('/^(los|las|son|es|tienen|hay|y)\b/', Entender::normalizar($texto))) && ! (array) $this->f->dato('fotos_enviadas', [])) {
+            $cual = Entender::tipo($texto) === 'calzoncito' ? 'calzoncito' : 'cinta (de pegar a los lados)';
+            $this->dgDecir(trim($hola . 'Sí 😊 Tenemos de calzoncito (tipo pants) y de cinta. ¿Qué talla usa su bebé o cuánto pesa? Así le mando las de ' . $cual . ' 😊'), 'talla');
+            return;
+        }
         // Primer mensaje (saludo, "información", "¿tiene pampers?"): se pide la talla.
         if ($hola !== '' || Entender::esSaludo($texto) || ! $this->f->dato('tallas_vistas')) { $this->dgPedirTalla($hola); return; }
 
@@ -1871,7 +1914,9 @@ trait GuionDiagrama
         // justo después de las de S, o lo que escribió mientras se mandaban):
         // no se le reenvían las 5 otra vez; se le dicen los precios en un mensaje.
         $clave = implode(',', array_map('mb_strtoupper', $tallas)) . '|' . $tipoPed . '|' . ($nochePed ? 1 : 0) . '|' . $prodPed;
-        if ($f->dato('mostrado') === $clave && (now()->timestamp - (int) $f->dato('mostrado_ts', 0)) < 900
+        $sinFiltro = $tipoPed === '' && ! $nochePed && $prodPed === '';
+        $mismaTalla = explode('|', (string) $f->dato('mostrado'))[0] === explode('|', $clave)[0];
+        if (($f->dato('mostrado') === $clave || ($sinFiltro && $mismaTalla)) && (now()->timestamp - (int) $f->dato('mostrado_ts', 0)) < 1800
             && ($yaVio = (array) $f->dato('fotos_enviadas', []))) {
             $lineas = [];
             foreach ($yaVio as $e) {
@@ -2026,6 +2071,25 @@ trait GuionDiagrama
         if ($r = $this->dgEsDeTipo($texto, $vistas)) {
             $f->quitar('citada');
             $this->texto($r);
+            return;
+        }
+
+        // "¿Esta le quedaría a un bebé de 2 meses?", "¿le sirve a mi niña?":
+        // PREGUNTA si le queda, no elige (antes se tomaba como que la quería).
+        if (preg_match('/\b(le|les)\s+(quedaria|quedarian|quedara|queda|quedan|serviria|servirian|sirve|sirven)\b|\bes\s+para\s+(un|una)\s+(bebe|nino|nina)\b/', $n0)
+            && ! preg_match('/\bno\s+(le|les)\s+(queda|quedan|sirve|sirven)\b|\b(quiero|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
+            $f->quitar('citada');
+            $t0 = (string) (((array) $f->dato('tallas', []))[0] ?? '');
+            $pl = $t0 !== '' ? $this->pesoDe($t0) : '';
+            $lb = $f->dato('peso_lb');
+            if ($t0 !== '' && $lb !== null) {
+                $txt = 'Sí 😊 Con ' . rtrim(rtrim(number_format((float) $lb, 1), '0'), '.') . ' libras le queda bien la talla *' . $this->bonita($t0) . '*' . ($pl !== '' ? ' (' . $pl . ')' : '') . '. Lo que manda es el peso, no la edad 😊';
+            } elseif ($t0 !== '') {
+                $txt = 'La talla *' . $this->bonita($t0) . '* es' . ($pl !== '' ? ' de *' . $pl . '*' : '') . ' 😊 Lo que manda es el peso: ¿cuánto pesa su bebé?';
+            } else {
+                $txt = 'Lo que manda es el peso 😊 ¿Cuánto pesa su bebé? Así le digo la talla que le queda.';
+            }
+            $this->dgDecir($txt, 'opciones');
             return;
         }
 
@@ -2298,6 +2362,9 @@ trait GuionDiagrama
 
         // Otra talla en vez de elegir.
         if ($t = $this->dgTallas($texto)) { $this->dgConTalla($t[0], ''); return; }
+
+        // "Y los de 37 a 64 libras": el rango de una talla (dgTalla lo reconoce).
+        if (preg_match('/\b\d{1,3}\s*(a|-|y|hasta)\s*\d{1,3}\s*(libras?|lbs?|lb)\b/', Entender::normalizar($texto))) { $this->dgTalla($texto, ''); return; }
 
         // Dice el peso viendo las fotos: si la talla que está viendo le queda,
         // se le confirma y sigue eligiendo; si no, se busca la que le queda.
