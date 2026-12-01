@@ -216,7 +216,8 @@ return [
         [10, 17, '*L*'],
         [18, 35, '*L* o *XL*'],
         [36, 47, '*XL* o *XXL*'],
-        [48, 200, '*XXL* o *XXXL*'],
+        [48, 95, '*XXL*, *XXXL* o *4 a 7 años*'],
+        [96, 200, '*8 a 14 años*'],
     ],
 
     // Productos que NO ofrece aunque tengan talla S, M, L… (el pañal de adulto

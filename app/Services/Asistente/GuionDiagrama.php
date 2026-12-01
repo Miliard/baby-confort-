@@ -720,6 +720,16 @@ trait GuionDiagrama
                 $this->pasarAWil('recién nacido: no hay talla RN', false);
                 return true;
             }
+            // 8 años o más: la talla de niño "8 a 14 años" (antes decía "XXL o
+            // XXXL", que a esa edad ya no le quedan).
+            if ($meses >= 96) {
+                $nino = null;
+                foreach ($this->tallasDisponibles() as $td) if (preg_match('/^8\s*a\s*14/u', mb_strtolower($td))) $nino = $td;
+                if ($nino) {
+                    $this->dgConTalla($nino, $hola . "Con {$edad} es la talla *" . $this->bonita($nino) . "* (60–126 lb) 😊 Si me dice cuánto pesa, se lo confirmo 👇\n\n");
+                    return true;
+                }
+            }
             // De las tallas de esa edad hay UNA sola: se le muestra esa (lo que
             // hacés vos: "lo más seguro es M"), y el peso la confirma.
             if ($pista) {
