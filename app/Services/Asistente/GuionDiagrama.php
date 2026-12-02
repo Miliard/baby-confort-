@@ -2526,6 +2526,13 @@ trait GuionDiagrama
      */
     private function dgTarjeta(ProductSize $s, int $nro, string $pre): void
     {
+        // La explicación ("Con 19 libras le queda la talla M 😊") va en su
+        // propio mensaje, ANTES de las fotos: pegada al pie de la primera foto
+        // el cliente no la veía.
+        if (trim($pre) !== '') {
+            $this->texto(trim($pre));
+            $pre = '';
+        }
         $this->tarjeta($s, $nro, $pre);
         $this->dgFotosDeUso($s);
     }
