@@ -1712,14 +1712,9 @@ trait GuionDiagrama
             return;
         }
         // Primer mensaje (saludo, "información", "¿tiene pampers?"): se pide la talla.
-        // "¿Cuáles son las promociones de diciembre?" (el anuncio): se le dicen
-        // las que hay y después se le pide la talla (antes solo se pedía la talla).
-        if (preg_match('/\b(promocion|promociones|promo|promos|oferta|ofertas)\b/', Entender::normalizar($texto)) && ! $this->f->dato('promos_dichas')) {
-            $this->f->poner('promos_dichas', true);
-            $this->texto(trim($hola . $this->rellenar('{promos}')));
-            $this->dgPedirTalla('');
-            return;
-        }
+        // "¿Cuáles son las promociones de diciembre?" es el texto del anuncio
+        // (sirve para saber de cuál viene): NO se contestan promociones, se
+        // empieza normal pidiendo la talla o el peso.
         if ($hola !== '' || Entender::esSaludo($texto) || ! $this->f->dato('tallas_vistas')) { $this->dgPedirTalla($hola); return; }
 
         if (Entender::esCortesia($texto)) return;
