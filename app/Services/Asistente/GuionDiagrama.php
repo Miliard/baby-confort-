@@ -2006,7 +2006,7 @@ trait GuionDiagrama
         $calzon = array_values(array_filter($ops, fn ($o) => $o['tipo'] === 'Calzoncito'));
 
         if ($cintas && $calzon) {
-            $this->texto('¿Cómo lo desea: de calzoncito o de cinta (de pegar a los lados)? 😊');
+            $this->texto('¿En cuál necesita la información: en cinta (de pegar a los lados) o en calzoncito? 😊');
             return;
         }
 
