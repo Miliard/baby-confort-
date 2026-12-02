@@ -720,6 +720,11 @@ trait GuionDiagrama
                 $this->pasarAWil('recién nacido: no hay talla RN', false);
                 return true;
             }
+            // 15 años o más: ya es pañal de adulto (lo atendés vos: cintura, AIWINA).
+            if ($meses >= 180) {
+                $this->pasarAWil('edad de adulto (' . intdiv($meses, 12) . ' años): pañal de adulto', false);
+                return true;
+            }
             // 8 años o más: la talla de niño "8 a 14 años" (antes decía "XXL o
             // XXXL", que a esa edad ya no le quedan).
             if ($meses >= 96) {
@@ -1332,7 +1337,8 @@ trait GuionDiagrama
     /** "Una talla más grande", "una talla antes", "la que sigue": la talla vecina de la que llevó. */
     private function dgTallaRelativa(string $n, string $talla): ?string
     {
-        $mas   = preg_match('/\b(una talla (mas|despues|arriba|mayor|siguiente)|talla mas grande|la (talla )?(que sigue|siguiente)|la otra talla mas grande|subir(le)? (de|una) talla|una mas grande)\b/', $n);
+        $mas   = preg_match('/\b(una talla (mas|despues|arriba|mayor|siguiente)|talla mas grande|la (talla )?(que sigue|siguiente)|la otra talla mas grande|subir(le)? (de|una) talla|una mas grande)\b/', $n)
+            || (preg_match('/\b(los|las|unos|unas)\s+(de\s+)?(talla\s+)?(mas|ms)\s+grandes?\b/', $n) && ! preg_match('/\b(paquetes?|bolsas?|fardos?|cajas?|unidades)\b/', $n));
         $menos = preg_match('/\b(una talla (antes|menos|abajo|menor|anterior|mas pequena|mas chica)|talla mas (pequena|chica)|la (talla )?anterior|bajar(le)? (de|una) talla|una mas (pequena|chica))\b/', $n);
         if (! $mas && ! $menos) return null;
 
@@ -1706,6 +1712,14 @@ trait GuionDiagrama
             return;
         }
         // Primer mensaje (saludo, "información", "¿tiene pampers?"): se pide la talla.
+        // "¿Cuáles son las promociones de diciembre?" (el anuncio): se le dicen
+        // las que hay y después se le pide la talla (antes solo se pedía la talla).
+        if (preg_match('/\b(promocion|promociones|promo|promos|oferta|ofertas)\b/', Entender::normalizar($texto)) && ! $this->f->dato('promos_dichas')) {
+            $this->f->poner('promos_dichas', true);
+            $this->texto(trim($hola . $this->rellenar('{promos}')));
+            $this->dgPedirTalla('');
+            return;
+        }
         if ($hola !== '' || Entender::esSaludo($texto) || ! $this->f->dato('tallas_vistas')) { $this->dgPedirTalla($hola); return; }
 
         if (Entender::esCortesia($texto)) return;
@@ -1800,6 +1814,14 @@ trait GuionDiagrama
         if ($p = Entender::peso($texto)) { $this->dgConPeso($p, $hola); return; }
         if (Entender::esCortesia($texto)) return;
         if ($this->dgSuelto($texto, 'peso')) return;
+        // "Mi bebé es algo grande", "es gordito": no sabe el peso. Una vez se le
+        // pide de otra forma (antes se pasaba a vos y se quedaba sin respuesta).
+        if (preg_match('/\b(es|esta|bien|muy|algo|bastante)\s+(grande|grandecit[oa]|grandote|gordit[oa]|gordo|gorda|grandesit[oa]|largo|larga|alto|alta)\b|\b(no se|no lo se|no se cuanto) (pesa|el peso)\b/', Entender::normalizar($texto))
+            && ! $this->f->dato('peso_reasked')) {
+            $this->f->poner('peso_reasked', true);
+            $this->dgDecir('Entiendo 😊 Para darle la talla exacta: ¿qué talla usa ahora (la que dice el paquete que está usando)? O si sabe más o menos cuánto pesa, también me sirve 😊', 'peso');
+            return;
+        }
         // Ya vio fotos y dice "de estos", "esos voy a querer": es elegir.
         if ((array) $this->f->dato('fotos_enviadas', []) && $this->dgEligeEste($texto)) { $this->f->poner('dpaso', 'opciones'); $this->dgOpciones($texto); return; }
         $this->dgNoEntendi('peso', '¿Cuánto pesa su bebé? Por ejemplo: *25 libras* 😊');
@@ -1820,6 +1842,12 @@ trait GuionDiagrama
     /** Del peso a la talla: si la que le queda hay, las presentaciones; si no, sugerir. */
     private function dgPorPeso(float $lb, string $hola): void
     {
+        // Más de 126 lb: ya no es talla de niño, es pañal de adulto (lo ves vos:
+        // cintura, AIWINA). Antes se despedía con "no hay su talla".
+        if ($lb > 126) {
+            $this->pasarAWil('pesa ' . rtrim(rtrim(number_format($lb, 1), '0'), '.') . ' lb: pañal de adulto', false);
+            return;
+        }
         $quedan = $this->dgTallasPorPeso($lb);
         $disp = array_map('mb_strtoupper', $this->tallasDisponibles());
         $hay = array_values(array_intersect($quedan, $disp));
@@ -2314,6 +2342,13 @@ trait GuionDiagrama
         if (in_array($tipo, ['cinta', 'calzoncito'], true)) $f->poner('dtipo', $tipo);
         elseif ($f->dato('dtipo') && ($quiereNoche || $quiereDia)) $tipo = (string) $f->dato('dtipo');
         if (in_array($tipo, ['cinta', 'calzoncito'], true) || $quiereNoche || $quiereDia) {
+            $tVer = array_map('mb_strtoupper', $this->dgTallasSinElegir() ?: (array) $f->dato('tallas', []));
+            if ($tipo === 'cinta' && count($tVer) === 1 && in_array($tVer[0], array_map('mb_strtoupper', (array) config('asistente.tallas_nino', [])), true)) {
+                $f->quitar('citada');
+                $this->dgDecir('La talla *' . $this->bonita($tVer[0]) . '* viene solo en calzoncito (tipo pants) 😊 No se fabrica de cinta.'
+                    . (preg_match('/^4/', $tVer[0]) ? ' Si lo necesita de pegar a los lados, la talla más grande en cinta es la *XXXL* (39–55 lb).' : ''), 'opciones');
+                return;
+            }
             if ($tipo === 'calzoncito' && array_map('mb_strtoupper', $this->dgTallasSinElegir() ?: (array) $f->dato('tallas', [])) === ['RN']) {
                 $f->quitar('citada');
                 $this->dgRNCalzoncito();
@@ -2431,7 +2466,12 @@ trait GuionDiagrama
                     return;
                 }
             }
-            $this->dgConPeso($p, '');
+            // La talla que estaba viendo no le queda con ese peso: se le dice por qué.
+            $prev = '';
+            if ($actual !== '' && ($plA = $this->pesoDe($actual)) !== '') {
+                $prev = 'La talla *' . $this->bonita($actual) . '* es de ' . $plA . ' 😊 ';
+            }
+            $this->dgConPeso($p, $prev);
             return;
         }
 

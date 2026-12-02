@@ -239,7 +239,12 @@ class Entender
             return ['kg' => round((float) $m[1] * 0.4536, 2), 'dicho' => $m[1] . ' lb'];
         }
 
-        if (preg_match('/' . $num . '\s*(kilos?|kgs?|kilogramos?|k)\b/', $n, $m)) {
+        // "3 quilos .30", "3 kilos 300": kilos con los gramos aparte.
+        if (preg_match('/\b(\d{1,2})\s*(kilos?|quilos?|qilos?|kgs?|kg)\s*(y\s*)?\.?(\d{2,3})\b(?!\s*(libras?|lbs?|lb))/', $n, $m)) {
+            $g = (int) $m[4]; $g = strlen($m[4]) === 2 ? $g * 10 : $g;
+            return ['kg' => round((int) $m[1] + $g / 1000, 2), 'dicho' => $m[1] . '.' . str_pad((string) $g, 3, '0', STR_PAD_LEFT) . ' kg'];
+        }
+        if (preg_match('/' . $num . '\s*(kilos?|quilos?|qilos?|kgs?|kilogramos?|k)\b/', $n, $m)) {
             return ['kg' => (float) $m[1], 'dicho' => $m[1] . ' kg'];
         }
 

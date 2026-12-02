@@ -347,7 +347,7 @@ return [
         [
             // "¿Llega mañana / hoy / el domingo?" no se contesta (caso 6).
             'palabras' => ['cuanto tarda', 'cuanto tardan', 'tiempo de entrega', 'cuantos dias', 'en cuanto tiempo', 'cuanto tiempo', 'dentro de cuanto', 'en cuantos dias', 'cuanto se tarda', 'cuanto demora', 'cuanto se demora', 'cuanto dura la entrega'],
-            'texto'    => 'La entrega es en {entrega} con Express El Salvador 🚚',
+            'texto'    => 'La entrega es en {entrega} 🚚',
         ],
         [
             'palabras' => ['promocion', 'promociones', 'promo', 'promos', 'oferta', 'ofertas', '3 x 25', '3x25', '3 por 25', 'combo'],
