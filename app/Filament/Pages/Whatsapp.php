@@ -607,8 +607,21 @@ class Whatsapp extends Page
         if (! WaConversacion::hayTabla()) return collect();
 
         try {
-            $convs = $this->consultaConversaciones()->with(['agente', 'etiquetas'])
-                ->orderByDesc('ultimo_mensaje_at')->limit($this->limiteLista)->get();
+            if ($this->soloSinLeer && ! $this->soloCalientes) {
+                // 🔵 No leídos: por orden de llegada. Arriba el que lleva más
+                // tiempo esperando (su primer mensaje sin contestar), abajo el
+                // más reciente. Sin fijadas arriba: el orden es el de la fila.
+                $convs = $this->consultaConversaciones(false)->with(['agente', 'etiquetas'])
+                    ->orderByRaw("COALESCE((SELECT MIN(m.created_at) FROM wa_mensajes m
+                        WHERE m.conversacion_id = wa_conversaciones.id AND m.direccion = 'entrante'
+                          AND m.id > COALESCE((SELECT MAX(s.id) FROM wa_mensajes s
+                                WHERE s.conversacion_id = wa_conversaciones.id AND s.direccion = 'saliente'), 0)),
+                        wa_conversaciones.ultimo_del_cliente_at, wa_conversaciones.ultimo_mensaje_at) ASC")
+                    ->limit($this->limiteLista)->get();
+            } else {
+                $convs = $this->consultaConversaciones()->with(['agente', 'etiquetas'])
+                    ->orderByDesc('ultimo_mensaje_at')->limit($this->limiteLista)->get();
+            }
         } catch (\Throwable $e) {
             return collect();
         }
