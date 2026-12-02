@@ -1904,6 +1904,38 @@ trait GuionDiagrama
     // 2 · Presentaciones, dudas y elección
     // ════════════════════════════════════════════════════════════════════════
 
+    /**
+     * Recién nacido en calzoncito: NO se fabrica (el calzoncito roza el ombligo
+     * mientras sana el cordón umbilical), así que no es "no tenemos por el
+     * momento" ni va a Agotados. Si ya pasa de 9 libras le queda la S, que sí
+     * viene en calzoncito; si no se sabe el peso, se le pregunta.
+     */
+    private function dgRNCalzoncito(string $antes = ''): void
+    {
+        $f = $this->f;
+        $antes = trim(str_replace('👇', '', $antes));
+        $f->quitar('sin_talla');
+        $exp = 'En recién nacido no se fabrica en calzoncito 😊 Es para cuidarle el ombligo mientras sana el cordón umbilical; por eso la talla *RN* viene solo en cinta (de pegar a los lados).';
+        $lb = $f->dato('peso_lb');
+        $hayS = in_array('S', array_map('mb_strtoupper', $this->tallasDisponibles()), true);
+
+        if ($lb !== null && (float) $lb >= 9 && $hayS) {
+            $f->poner('tipo_pedido', 'calzoncito');
+            $f->poner('pedido_en', count((array) $f->dato('turnos', [])));
+            $f->poner('tallas', ['S']);
+            $this->dgMostrar(trim($antes . ' ' . $exp) . "\n\nComo ya pesa " . rtrim(rtrim(number_format((float) $lb, 1), '0'), '.') . ' libras, le queda la talla *S*, que sí viene en calzoncito 👇');
+            return;
+        }
+        if ($lb !== null && (float) $lb < 9) {
+            $f->poner('tallas', ['RN']);
+            $this->dgMostrar(trim($antes . ' ' . $exp) . "\n\nCon " . rtrim(rtrim(number_format((float) $lb, 1), '0'), '.') . ' libras lo indicado es la *RN* en cinta 👇');
+            return;
+        }
+        $this->dgDecir(trim($antes . ' ' . $exp) . "\n\n" . ($hayS
+            ? 'Si su bebé ya pesa más de 9 libras, le queda la talla *S*, que sí viene en calzoncito 😊 ¿Cuánto pesa?'
+            : '¿Cuánto pesa su bebé? Así le digo la talla que le queda 😊'), 'peso');
+    }
+
     private function dgMostrar(string $antes): void
     {
         $f = $this->f;
@@ -1919,6 +1951,12 @@ trait GuionDiagrama
         // ¿Lo pidió en este mensaje o en el anterior? (si fue hace rato, no se le dice "eso no hay")
         $reciente = count((array) $f->dato('turnos', [])) - (int) $f->dato('pedido_en', -99) <= 1;
         $f->quitar('tipo_pedido', 'noche_pedido', 'producto_pedido', 'pedido_en');
+
+        // Recién nacido en calzoncito: no se fabrica (ver dgRNCalzoncito).
+        if ($tipoPed === 'calzoncito' && array_map('mb_strtoupper', $tallas) === ['RN']) {
+            $this->dgRNCalzoncito($antes);
+            return;
+        }
 
         // Las mismas tarjetas que se le acaban de mandar ("Talla S que vale"
         // justo después de las de S, o lo que escribió mientras se mandaban):
@@ -2276,6 +2314,11 @@ trait GuionDiagrama
         if (in_array($tipo, ['cinta', 'calzoncito'], true)) $f->poner('dtipo', $tipo);
         elseif ($f->dato('dtipo') && ($quiereNoche || $quiereDia)) $tipo = (string) $f->dato('dtipo');
         if (in_array($tipo, ['cinta', 'calzoncito'], true) || $quiereNoche || $quiereDia) {
+            if ($tipo === 'calzoncito' && array_map('mb_strtoupper', $this->dgTallasSinElegir() ?: (array) $f->dato('tallas', [])) === ['RN']) {
+                $f->quitar('citada');
+                $this->dgRNCalzoncito();
+                return;
+            }
             $sirven = array_values(array_filter($ops, function ($o) use ($tipo, $quiereNoche, $quiereDia) {
                 if (in_array($tipo, ['cinta', 'calzoncito'], true) && mb_strtolower($o['tipo']) !== $tipo) return false;
                 if ($quiereNoche && ! $o['noche']) return false;
