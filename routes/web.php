@@ -105,6 +105,12 @@ Route::middleware(['web', 'auth'])->group(function () {
         return response()->json(['limpieza' => $hecho] + \App\Services\Limpieza::espacio(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     })->name('chat.espacio');
 
+    // Pusher: firma para que el panel (con sesión) escuche los avisos en vivo.
+    Route::post('/chat/push-auth', function (\Illuminate\Http\Request $r) {
+        $f = \App\Services\PushEnVivo::firmar((string) $r->input('socket_id'), (string) $r->input('channel_name'));
+        return $f ? response()->json($f) : response()->json(['error' => 'no'], 403);
+    })->name('chat.pushauth');
+
     // Cuántos mensajes mandó cada persona del equipo (los del teléfono no
     // tienen usuario y salen como "desde el teléfono"). ?dias=7 por defecto.
     Route::get('/chat/quien-contesta', function (\Illuminate\Http\Request $r) {

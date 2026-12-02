@@ -1138,7 +1138,8 @@
      el navegador lo dibuja, y recién entonces se pide la llamada a Meta. Por
      eso el globo aparece al instante en vez de después de la espera. --}}
 <div class="bc-velo" wire:ignore onclick="document.documentElement.classList.remove('wa--cajon')"></div>
-<div class="wa {{ $abierta ? 'wa--abierta' : '' }}" wire:poll.3s="latir"
+@php $enVivo = \App\Services\PushEnVivo::activo(); @endphp
+<div class="wa {{ $abierta ? 'wa--abierta' : '' }}" @if($enVivo) wire:poll.30s="latir" @else wire:poll.3s="latir" @endif
      x-on:wa-despachar.window="$wire.despachar($event.detail.id)">
 
     {{-- ═══ IZQUIERDA: las conversaciones ═══ --}}
@@ -4301,5 +4302,39 @@
         };
     })();
 </script>
+
+@if(\App\Services\PushEnVivo::activo())
+{{-- ⚡ En vivo con Pusher: cuando entra o sale un mensaje, Pusher avisa y el
+     panel se actualiza al instante. La revisión cada 30 s queda de respaldo
+     (y para las alertas 🔥, la cola sola y los pedidos con fecha). --}}
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script>
+    (function () {
+        if (window.waPusher || typeof Pusher === 'undefined') return;
+        var token = document.querySelector('meta[name="csrf-token"]');
+        window.waPusher = new Pusher(@js(\App\Services\PushEnVivo::clave()), {
+            cluster: @js(\App\Services\PushEnVivo::cluster()),
+            channelAuthorization: {
+                endpoint: @js(route('chat.pushauth')),
+                headers: { 'X-CSRF-TOKEN': token ? token.content : '' }
+            }
+        });
+        var espera = null;
+        function refrescar() {
+            // Varios avisos seguidos (un catálogo son 6 mensajes) = una sola actualización.
+            clearTimeout(espera);
+            espera = setTimeout(function () {
+                var raiz = document.querySelector('.wa[wire\\:poll\\.30s]');
+                var comp = raiz ? raiz.closest('[wire\\:id]') : null;
+                if (comp && window.Livewire) {
+                    var c = window.Livewire.find(comp.getAttribute('wire:id'));
+                    if (c) c.call('latir');
+                }
+            }, 350);
+        }
+        window.waPusher.subscribe(@js(\App\Services\PushEnVivo::CANAL)).bind('mensaje', refrescar);
+    })();
+</script>
+@endif
 
 </x-filament-panels::page>

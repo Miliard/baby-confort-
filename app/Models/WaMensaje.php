@@ -29,6 +29,13 @@ class WaMensaje extends Model
      */
     protected static function booted(): void
     {
+        // Cambió la palomita (enviado → entregado → leído): también en vivo.
+        static::updated(function (WaMensaje $m) {
+            if ($m->wasChanged('estado') || $m->wasChanged('texto')) {
+                try { \App\Services\PushEnVivo::avisar('mensaje', ['conv' => (int) $m->conversacion_id]); } catch (\Throwable $e) {}
+            }
+        });
+
         static::created(function (WaMensaje $m) {
             // Lo que dice el asistente de ventas no etiqueta: un "Total a
             // pagar" a mitad del pedido mandaría el chat a Pedidos antes de
@@ -42,6 +49,12 @@ class WaMensaje extends Model
             } catch (\Throwable $e) {
                 // Guardar el mensaje es lo que no puede fallar. Lo demás es
                 // comodidad.
+            }
+
+            // El panel abierto se entera al instante (si Pusher está puesto).
+            try {
+                \App\Services\PushEnVivo::avisar('mensaje', ['conv' => (int) $m->conversacion_id]);
+            } catch (\Throwable $e) {
             }
 
             // Wil escribió en el chat (panel o teléfono): el asistente se
