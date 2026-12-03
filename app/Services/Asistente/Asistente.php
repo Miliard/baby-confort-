@@ -277,6 +277,24 @@ class Asistente
         // Con nombre puesto (San Miguel): lo atendés vos, aunque estuviera a medias.
         if (trim((string) ($conv->alias ?? '')) !== '' && ! ($f && $f->a_mano)) return false;
 
+        // Te lo pasó porque no entendió ("Presio", "En la marca"), pero ahora dice
+        // la talla o el peso y nadie del equipo escribió desde entonces: lo
+        // retoma donde iba. Antes "23 libras tiene mi niño" se quedaba sin respuesta.
+        try {
+            if ($f && $f->estado === 'wil' && str_starts_with((string) $f->motivo, 'no entendió')
+                && $f->updated_at && $f->updated_at->gt(now()->subHours(2))
+                && (Entender::tallas((string) $m->texto) || Entender::peso((string) $m->texto))
+                && ! WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
+                    ->where('automatico', false)->where('created_at', '>', $f->updated_at)->exists()) {
+                $f->estado = 'activo';
+                $f->motivo = null;
+                $f->save();
+                $rev = \App\Models\WaEtiqueta::porRol('asistente');
+                if ($rev) $conv->etiquetas()->detach($rev->id);
+            }
+        } catch (\Throwable $e) {
+        }
+
         if (! ($f && $f->activa()) && static::porQueNoEmpieza($conv, $f) !== null) return false;
 
         if ($idBoton) {

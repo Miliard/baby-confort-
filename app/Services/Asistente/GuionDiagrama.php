@@ -1608,9 +1608,10 @@ trait GuionDiagrama
 
         // "De 37 a 64 libras", "de 13 a 24 libras": el rango de una talla tal
         // cual. Antes se tomaba el número mayor (64 lb → 8 a 14 años, 24 lb → L).
-        if (preg_match('/\b(\d{1,3})\s*(a|-|y|hasta)\s*(\d{1,3})\s*(libras?|lbs?|lb)\b/', $nR, $rg)) {
+        if (preg_match('/\b(\d{1,3})\s*(a|-|y|hasta)\s*(\d{1,3})\s*(libras?|lbs?|lb|kilos?|quilos?|kgs?|kg)\b/', $nR, $rg)) {
+            $enKg = (bool) preg_match('/^(k|q)/', $rg[4]);
             foreach ((array) config('tallas_peso', []) as $tk => $rango) {
-                if (preg_match('/(\d+)\s*[–-]\s*(\d+)\s*lb/u', (string) $rango, $rr) && (int) $rr[1] === (int) $rg[1] && (int) $rr[2] === (int) $rg[3]) {
+                if (preg_match('/(\d+)\s*[–-]\s*(\d+)\s*' . ($enKg ? 'kg' : 'lb') . '/u', (string) $rango, $rr) && (int) $rr[1] === (int) $rg[1] && (int) $rr[2] === (int) $rg[3]) {
                     $nombre = $tk;
                     foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === mb_strtoupper($tk)) $nombre = $td;
                     $this->dgAnotarTipo($texto);
@@ -1996,6 +1997,11 @@ trait GuionDiagrama
                 $lineas[] = '• *Opción ' . $e['opcion'] . '*: ' . trim(preg_replace('/\s*\(.*$/u', '', (string) $s->product->name))
                     . ((int) $s->unidades ? ' (' . (int) $s->unidades . ' unidades)' : '') . ': *$' . number_format((float) $s->price, 2) . '*';
             }
+            // "Talla l" y "L" seguidos (o mientras se mandaban): no se le repite nada.
+            if ($lineas && (now()->timestamp - (int) $f->dato('mostrado_ts', 0)) < 120) {
+                $f->poner('dpaso', 'opciones');
+                return;
+            }
             if ($lineas) {
                 $f->poner('dpaso', 'opciones');
                 $this->texto(trim(trim($antes) . "\n\n" . 'Son las que le mandé arriba 👆 Talla *' . implode(', ', array_map(fn ($t) => $this->bonita($t), $tallas)) . "*:\n\n" . implode("\n", $lineas)));
@@ -2143,6 +2149,20 @@ trait GuionDiagrama
             $f->quitar('citada');
             $this->texto($r);
             return;
+        }
+
+        // "¿La opción 2 es como los Pampers, verdad?": pregunta cómo es, no la elige.
+        if (str_contains($texto, '?') && preg_match('/\bopcion\s*(\d)\b/', $n0, $on)
+            && preg_match('/\b(verdad|es como|son como|es igual|son iguales|parecid[oa]s?|como los pampers|como pampers|es de cinta|es de calzon\w*)\b/', $n0)) {
+            foreach ($this->guionOpcionesVistas() as $o) {
+                if ((int) $o['opcion'] !== (int) $on[1]) continue;
+                $f->quitar('citada');
+                $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
+                $this->dgDecir($o['tipo'] === 'Cinta'
+                    ? 'Sí 😊 La opción ' . $on[1] . ' (*' . $nom . '*) es de cinta, de pegar a los lados, como los pañales tradicionales.'
+                    : 'La opción ' . $on[1] . ' (*' . $nom . '*) es de calzoncito (tipo pants): se sube como calzón 😊', 'opciones');
+                return;
+            }
         }
 
         // "¿Esta le quedaría a un bebé de 2 meses?", "¿le sirve a mi niña?":
@@ -2447,7 +2467,7 @@ trait GuionDiagrama
         if ($t = $this->dgTallas($texto)) { $this->dgConTalla($t[0], ''); return; }
 
         // "Y los de 37 a 64 libras": el rango de una talla (dgTalla lo reconoce).
-        if (preg_match('/\b\d{1,3}\s*(a|-|y|hasta)\s*\d{1,3}\s*(libras?|lbs?|lb)\b/', Entender::normalizar($texto))) { $this->dgTalla($texto, ''); return; }
+        if (preg_match('/\b\d{1,3}\s*(a|-|y|hasta)\s*\d{1,3}\s*(libras?|lbs?|lb|kilos?|quilos?|kgs?|kg)\b/', Entender::normalizar($texto))) { $this->dgTalla($texto, ''); return; }
 
         // Dice el peso viendo las fotos: si la talla que está viendo le queda,
         // se le confirma y sigue eligiendo; si no, se busca la que le queda.
@@ -2456,6 +2476,7 @@ trait GuionDiagrama
             $actual = mb_strtoupper((string) (((array) $f->dato('tallas', []))[0] ?? ''));
             if ($lb > 25 || ! empty($p['kg'])) {
                 if ($actual !== '' && in_array($actual, $this->dgTallasPorPeso($lb), true)) {
+                    $f->poner('peso_lb', $lb);
                     $v = rtrim(rtrim(number_format($lb, 1), '0'), '.');
                     $this->dgDecir('Con ' . $v . ' libras le queda bien la talla *' . $this->bonita($actual) . '* 😊', 'opciones');
                     return;
@@ -2911,6 +2932,13 @@ trait GuionDiagrama
             if (! $m && $this->dgReiterarCobertura($texto, 'muni_envio')) return;
             if (! $m && ($this->dgTallas($texto) || Entender::peso($texto))) {
                 $f->quitar('volver_a', 'pend_texto');
+                $this->dgTalla($texto, '');
+                return;
+            }
+            // "¿Tiene tallas?", "para niño de un mes": todavía está en la talla.
+            if (! $m && ($this->dgEdadEnMeses(Entender::normalizar($texto)) !== null || preg_match('/\b(tallas?|tllas?|peso|pesa|libras?|kilos?)\b/', Entender::normalizar($texto)))) {
+                $f->quitar('volver_a', 'pend_texto');
+                $f->poner('dpaso', 'talla');
                 $this->dgTalla($texto, '');
                 return;
             }

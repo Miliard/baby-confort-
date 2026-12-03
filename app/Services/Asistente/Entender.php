@@ -22,6 +22,8 @@ class Entender
         // "emvio", "embio", "enbio": envío mal escrito (antes no se entendía y
         // "¿cuánto cuesta el emvio?" recibía la lista de precios).
         $t = preg_replace('/\b(emvio|embio|enbio)(s?)\b/u', 'envio$2', $t);
+        // "presio", "presios": precio mal escrito.
+        $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
 
         return trim(preg_replace('/\s+/u', ' ', $t));
     }
@@ -94,15 +96,15 @@ class Entender
         // se reconoció: si no, "extra grande" también sería "grande" (L).
         // Las marcadas con * no valen en modo estricto.
         $reglas = [
-            'RN'   => ['/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
+            'RN'   => ['/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\b(resien|recien|resi?en)\s*na[cs]\w*\b/', '/\b(resien|recien) nadid\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
             '8 A 14 AÑOS' => ['/\b8\s*(a|al|-)?\s*1[45]\b/', '/\bocho a (catorce|quince)\b/', '/\btalla especial\b/'],
             '4 A 7 AÑOS'  => ['/\b4\s*(a|al|-)?\s*7\b(?!\s*(\d|dias|horas))/', '/\bcuatro a siete\b/'],
             'XXXL' => ['/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
             'XXL'  => ['/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
             'XL'   => ['/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
-            'L'    => ['/\btalla (l|g|grande)\b/', '*/\bla (l|g)\b/'],
-            'M'    => ['/\btalla (m|mediana|mediano)\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/'],
-            'S'    => ['/\btalla (s|p|pequena|pequeno|chiquita|chica)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/'],
+            'L'    => ['/\btallas? (l|g|grande)\b/', '*/\bla (l|g)\b/'],
+            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/'],
+            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/'],
         ];
 
         // Sueltas, solo en mensajes cortos: "m", "l", "g", "grande".
@@ -233,7 +235,9 @@ class Entender
         $n = static::normalizar($texto);
         if ($n === '') return null;
 
-        $num = '(\d{1,3}(?:\.\d{1,2})?)';
+        // Hasta 3 decimales ("3.969 kilos") y sin agarrar el pedazo de después
+        // del punto (antes "3.969 kilos" se leía como 969 kilos).
+        $num = '(?<![\d.])(\d{1,3}(?:\.\d{1,3})?)';
 
         if (preg_match('/' . $num . '\s*(libras?|lbs?|lb|lbr|lbrs|librs)\b/', $n, $m)) {
             return ['kg' => round((float) $m[1] * 0.4536, 2), 'dicho' => $m[1] . ' lb'];
