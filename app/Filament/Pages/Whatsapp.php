@@ -1286,10 +1286,28 @@ class Whatsapp extends Page
     }
 
     /** Manda el mensaje que escribió el agente. */
+    /** ¿Este usuario puede mandar mensajes escritos? (lo apagás en Usuarios → "Sin botón de enviar"). */
+    public function puedeEnviar(): bool
+    {
+        try {
+            if (! WaConversacion::columnaExiste('users', 'sin_enviar')) return true;
+            return ! (bool) (auth()->user()?->sin_enviar ?? false);
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
     public function enviar(): void
     {
         $conv  = $this->conversacion();
         $texto = trim($this->texto);
+
+        // Sin botón de enviar: aunque llegue por otro lado, no sale nada escrito.
+        if ($texto !== '' && ! $this->puedeEnviar()) {
+            Notification::make()->title('Tu usuario no puede mandar mensajes escritos')
+                ->body('Usá el catálogo con /talla o pedile a Wil que lo conteste.')->warning()->send();
+            return;
+        }
 
         // Con el cuadro vacío no se manda nada... salvo que haya fotos de una
         // respuesta rápida esperando: esas salen solas, sin texto de pie.

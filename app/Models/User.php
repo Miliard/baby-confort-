@@ -19,6 +19,7 @@ class User extends Authenticatable implements FilamentUser
         'email',
         'password',
         'solo_chat',
+        'sin_enviar',
     ];
 
     protected $hidden = [

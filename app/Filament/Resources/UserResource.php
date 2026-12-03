@@ -53,6 +53,14 @@ class UserResource extends Resource
                     . 'No ve Cierre del día, remuneraciones ni productos. '
                     . 'Es lo que corresponde para los colaboradores.')
                 ->default(false),
+
+            Forms\Components\Toggle::make('sin_enviar')
+                ->label('🔒 Sin botón de enviar')
+                ->helperText('Encendido: en el chat no le aparece el botón Enviar (ni funciona el Enter), '
+                    . 'así no puede mandar mensajes escritos por él. Sigue pudiendo mandar el catálogo con /talla, '
+                    . 'ver los chats y trabajar las guías.')
+                ->default(false)
+                ->visible(fn () => \App\Models\WaConversacion::columnaExiste('users', 'sin_enviar')),
         ])->columns(1);
     }
 
@@ -74,6 +82,13 @@ class UserResource extends Resource
                     ->tooltip(fn (User $record) => $record->solo_chat
                         ? 'Solo entra al panel de mensajes'
                         : 'Entra a todo el admin'),
+
+                Tables\Columns\IconColumn::make('sin_enviar')
+                    ->label('Enviar')->boolean()
+                    ->trueIcon('heroicon-o-lock-closed')->falseIcon('heroicon-o-paper-airplane')
+                    ->trueColor('danger')->falseColor('success')
+                    ->tooltip(fn (User $record) => $record->sin_enviar ? 'Sin botón de enviar' : 'Puede enviar')
+                    ->visible(fn () => \App\Models\WaConversacion::columnaExiste('users', 'sin_enviar')),
 
                 Tables\Columns\TextColumn::make('created_at')->label('Creado')
                     ->date('d/m/Y')->color('gray')

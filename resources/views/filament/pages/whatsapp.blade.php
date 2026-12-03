@@ -2106,7 +2106,7 @@
                                           else mandarTalla(deTalla.map(p => p.id));
                                           return;
                                       }
-                                      if (! $event.shiftKey && window.innerWidth > 900) {
+                                      if (! $event.shiftKey && window.innerWidth > 900 && {{ $this->puedeEnviar() ? 'true' : 'false' }}) {
                                           $event.preventDefault();
                                           window.waAlMandar && window.waAlMandar();
                                           $wire.enviar();
@@ -2148,10 +2148,12 @@
                              queda en su lugar. Es el botón que más se toca, y se
                              perdía de vista justo cuando corrías la fila para
                              buscar una talla. Ver .wa-enviar-fijo en el CSS. --}}
+                        @if($this->puedeEnviar())
                         <x-filament::button size="sm" wire:click="enviar" icon="heroicon-m-paper-airplane"
                             class="wa-enviar-fijo">
                             Enviar
                         </x-filament::button>
+                        @endif
 
                         {{-- Acá iba "✨ Mejorar" (corregir con IA). Se quitó a pedido
                              de Wil. El método mejorar() sigue en Whatsapp.php. --}}
