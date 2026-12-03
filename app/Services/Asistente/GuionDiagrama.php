@@ -984,6 +984,8 @@ trait GuionDiagrama
         if (preg_match('/^y (de )?(este|esta|estos|estas|ese|esa|esos|esas)\b/', $n) && ! preg_match('/\b' . $fuerte . '\b/', $n)) return false;
         if (preg_match('/\b(puede|podria|pueden|podrian) (enviarme|mandarme|enviar|mandar|traerme)\b|\b(enviarme|mandarme|traerme) (un|una|\d|dos|tres) (paquete|paquetes|bolsa|bolsas)\b/', $n)) return true;
         if (preg_match('/^(si+ )?(estos|esos|estas|esas|este|ese|esta|esa)( mism[oa]s?)?( por favor| porfa| xfa)?$/', $n)) return true;
+        // "Quisiera este", "quiero esos", "me llevo esta".
+        if (preg_match('/\b(quiero|quisiera|deseo|necesito|ocupo|me llevo|me quedo con)\s+(este|esta|ese|esa|estos|esos|estas|esas)\b/', $n)) return true;
 
         return (bool) preg_match('/\b((esos|esas|estos|estas|este|ese|esta|esa) (voy a querer|quiero|envieme|mandeme|me manda|me envia|esta bien|me gusta|me gustan)'
             . '|(ok |si |bueno )?quiero (unos|unas|uno|una|dos|tres|\d)\b|de (esos|estos|esas|estas) (\d|dos|tres|cuatro)|me (los|lo|las|la) (envia|manda|envian|mandan)'
@@ -2168,7 +2170,9 @@ trait GuionDiagrama
         // "¿Esta le quedaría a un bebé de 2 meses?", "¿le sirve a mi niña?":
         // PREGUNTA si le queda, no elige (antes se tomaba como que la quería).
         if (preg_match('/\b(le|les)\s+(quedaria|quedarian|quedara|queda|quedan|serviria|servirian|sirve|sirven)\b|\bes\s+para\s+(un|una)\s+(bebe|nino|nina)\b/', $n0)
-            && ! preg_match('/\bno\s+(le|les)\s+(queda|quedan|sirve|sirven)\b|\b(quiero|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
+            // Que sea pregunta: "el que le queda bien es el G3" cuenta lo que usa, no pregunta.
+            && (str_contains($texto, '?') || preg_match('/\b(verdad|quedaria|quedarian|serviria|servirian|quedara)\b/', $n0))
+            && ! preg_match('/\bno\s+(le|les)\s+(queda|quedan|sirve|sirven)\b|\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
             $f->quitar('citada');
             $t0 = (string) (((array) $f->dato('tallas', []))[0] ?? '');
             $pl = $t0 !== '' ? $this->pesoDe($t0) : '';
@@ -2407,7 +2411,9 @@ trait GuionDiagrama
             // elección. Si solo dice el tipo ("calzoncito"), se le reenvían
             // las fotos de ese tipo y nada más: todavía no eligió.
             $explicito = $this->dgCantidadEn($texto) !== null || Entender::quiereComprar($texto) || (bool) $f->dato('cant_pend')
-                || (bool) preg_match('/^\s*(quiero|deme|mandeme|me manda|necesito|ocupo|lo quiero|los quiero)\b/u', $nn);
+                || (bool) preg_match('/^\s*(quiero|deme|mandeme|me manda|necesito|ocupo|lo quiero|los quiero)\b/u', $nn)
+                // "Y quisiera los calzoncitos de día": lo quiere, aunque no empiece con "quiero".
+                || (bool) preg_match('/\b(quisiera|quiero|deseo|me llevo)\s+(los|las|el|la|unos|unas)?\s*(de\s+)?(calzon\w*|cinta\w*|pants|de dia|de noche|magic|jumbo)/u', $nn);
 
             // Pidió varias tallas y en alguna no hay de ese tipo ("cinta" y en
             // M solo hay calzoncito): se le dice, en vez de callarlo.
