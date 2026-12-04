@@ -488,6 +488,65 @@ class WhatsappApi
         return $mensaje;
     }
 
+    /** Sube un archivo a WhatsApp (una vez) y devuelve su número para reenviarlo. */
+    public static function subirMedia(string $rutaLocal, string $mime): ?string
+    {
+        if (! static::configurado() || ! is_file($rutaLocal)) return null;
+        try {
+            $r = Http::withToken(static::token())->timeout(120)
+                ->attach('file', fopen($rutaLocal, 'r'), basename($rutaLocal), ['Content-Type' => $mime])
+                ->post(static::url('media'), ['messaging_product' => 'whatsapp', 'type' => $mime]);
+            if ($r->successful() && $r->json('id')) return (string) $r->json('id');
+            \Illuminate\Support\Facades\Log::warning('WhatsApp subir media: ' . mb_substr($r->body(), 0, 300));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('WhatsApp subir media: ' . $e->getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Manda un video ya subido (por su número): el video sale de los
+     * servidores de WhatsApp, no del nuestro.
+     */
+    public static function enviarVideo(
+        WaConversacion $conv,
+        string $mediaId,
+        ?string $pie = null,
+        ?int $userId = null,
+        bool $automatico = false,
+        ?string $urlParaPanel = null,
+    ): WaMensaje {
+        $mensaje = WaMensaje::create([
+            'conversacion_id' => $conv->id,
+            'direccion'  => 'saliente',
+            'tipo'       => 'video',
+            'texto'      => $pie,
+            'media_ruta' => $urlParaPanel,
+            'estado'     => 'enviando',
+            'user_id'    => $userId,
+            'automatico' => $automatico,
+        ]);
+
+        try {
+            $video = ['id' => $mediaId];
+            if (filled($pie)) $video['caption'] = $pie;
+            $r = static::http()->timeout(30)->post(static::url(), [
+                'messaging_product' => 'whatsapp',
+                'to'    => $conv->wa_id,
+                'type'  => 'video',
+                'video' => $video,
+            ]);
+            $r->successful()
+                ? $mensaje->update(['estado' => 'enviado', 'wa_message_id' => $r->json('messages.0.id')])
+                : $mensaje->update(['estado' => 'fallido', 'error' => mb_substr((string) $r->json('error.message', $r->body()), 0, 300)]);
+        } catch (\Throwable $e) {
+            $mensaje->update(['estado' => 'fallido', 'error' => mb_substr($e->getMessage(), 0, 300)]);
+        }
+
+        static::refrescarConversacion($conv, $pie ?: '🎬 Video', $mensaje->estado);
+        return $mensaje;
+    }
+
     /**
      * Deja la conversación con su último mensaje y la sube en la lista.
      *

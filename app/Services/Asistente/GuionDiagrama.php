@@ -2131,8 +2131,9 @@ trait GuionDiagrama
         // "Me manda video de esto": los videos los tenés vos (TikTok). Antes se
         // le preguntaba "¿de cuál le enviamos: opción 1 u opción 2?" y nada.
         if (preg_match('/\bvideos?\b/', $n0)) {
+            $hecho = $this->dgMandarVideos($vistas);
             $f->quitar('citada');
-            $this->pasarAWil('pide un video', false);
+            if (! $hecho) $this->pasarAWil('pide un video (ese producto no tiene video subido)', false);
             return;
         }
 
@@ -2697,12 +2698,57 @@ trait GuionDiagrama
             $s = ProductSize::with('product')->find($id);
             if ($s && $this->dgFotosDeUso($s)) { $mando = true; $productos++; }
         }
+        // Sin fotos de uso, pero con video: el video.
+        if (! $mando && $this->dgMandarVideos($vistas)) return true;
         // Pidió fotos y de eso no hay fotos de uso subidas: se las mandás vos.
         if (! $mando) {
             $this->pasarAWil('pide fotos de cómo queda puesto', false);
             return true;
         }
         return $mando;
+    }
+
+    /**
+     * 🎬 "¿Tiene video?", "mándeme video de esto": el video del producto del que
+     * habla (el que citó, el que eligió, o los que está viendo; máximo 2). Sale
+     * por su número de WhatsApp, sin cargar el servidor. Uno por producto y
+     * por chat. False si ninguno tiene video (te lo pasa a vos).
+     */
+    private function dgMandarVideos(array $vistas): bool
+    {
+        try {
+            if (! \App\Models\WaConversacion::columnaExiste('products', 'video_uso') || ! $this->conv->ventanaAbierta()) return false;
+            $f = $this->f;
+            $ids = [];
+            if ($c = $f->dato('citada')) $ids[] = (string) $c;
+            elseif ($car = (array) $f->dato('carrito', [])) $ids[] = (string) (end($car)['id'] ?? '');
+            else foreach ($vistas as $v) $ids[] = (string) $v['id'];
+
+            $productos = [];
+            foreach (array_filter($ids) as $id) {
+                $s = ProductSize::with('product')->find($id);
+                if ($s && $s->product && $s->product->tieneVideo()) $productos[$s->product->id] = $s->product;
+            }
+            if (! $productos) return false;
+
+            $ya = array_map('strval', (array) $f->dato('videos_enviados', []));
+            $nuevos = array_filter($productos, fn ($p) => ! in_array((string) $p->id, $ya, true));
+            if (! $nuevos) { $this->texto('Es el video que le mandé arriba 👆😊'); return true; }
+
+            $mando = false;
+            foreach (array_slice($nuevos, 0, 2, true) as $p) {
+                $mid = $p->videoMediaId();
+                if (! $mid) continue;
+                $nom = $this->nombreLimpio((string) $p->name);
+                \App\Services\WhatsappApi::enviarVideo($this->conv, $mid, 'Así quedan puestos los *' . $nom . '* 😊', null, true, $p->videoUrl());
+                $ya[] = (string) $p->id;
+                $mando = true;
+            }
+            $f->poner('videos_enviados', $ya);
+            return $mando;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /** La siguiente talla que pidió, o el municipio si ya no quedan. */

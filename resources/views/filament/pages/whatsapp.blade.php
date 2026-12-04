@@ -1788,6 +1788,7 @@
                             @else
                                 <i style="opacity:.7">🎙️ Nota de voz — no se pudo pasar a texto</i>
                             @endif
+                        @elseif($m->tipo === 'video' && $m->url())<video class="wa-video" controls preload="none" src="{{ $m->url() }}" style="max-width:260px;border-radius:10px;display:block"></video>
                         @elseif($m->url())<a href="{{ $m->url() }}" target="_blank" rel="noopener"><img src="{{ $m->url() }}" alt="Imagen del cliente" loading="lazy" decoding="async"></a>@elseif($m->tipo === 'image' && filled($m->media_id))<button type="button" class="wa-bajar" wire:click="bajarImagen({{ $m->id }})" wire:loading.attr="disabled">🖼️ Ver la imagen</button>@elseif($m->tipo !== 'text')<i style="opacity:.7">[{{ $m->tipo }}]</i>@endif
 
                         {{-- El texto va en su propio elemento y pegado a las llaves:
@@ -2051,6 +2052,14 @@
                                                 </span>
                                                 <b x-text="p.nombre"></b>
                                                 <span class="wa-rap-txt" x-text="'$' + p.precio + (p.unidades ? ' · ' + p.unidades + ' unidades' : '')"></span>
+                                            </button>
+                                        </template>
+                                        {{-- 🎬 El video de cómo queda, de los productos que lo tienen. --}}
+                                        <template x-for="p in deTalla.filter(x => x.video)" :key="'vid' + p.id">
+                                            <button type="button" class="wa-rap" x-on:click="abierto = false; termino = ''; $wire.mandarVideo(p.prod)" :title="'Video: ' + p.nombre">
+                                                <span class="wa-rap-foto wa-rap-sin">🎬</span>
+                                                <b x-text="'Video · ' + p.nombre"></b>
+                                                <span class="wa-rap-txt">Así queda puesto</span>
                                             </button>
                                         </template>
                                     </div>

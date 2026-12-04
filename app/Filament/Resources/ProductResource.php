@@ -112,6 +112,19 @@ class ProductResource extends Resource
                                 ->helperText('Si hay foto subida, se usa esa.'),
                         ]),
 
+                    Forms\Components\Section::make('🎬 Video de cómo queda')
+                        ->icon('heroicon-o-film')
+                        ->description('Un video corto (20–30 s) del pañal puesto. El asistente se lo manda a la clienta que pide video. MP4, máximo 16 MB.')
+                        ->collapsible()
+                        ->schema([
+                            Forms\Components\FileUpload::make('video_uso')->hiddenLabel()
+                                ->disk('public')->directory('videos')
+                                ->acceptedFileTypes(['video/mp4'])
+                                ->maxSize(16384)
+                                ->helperText('Si pesa más de 16 MB, grabalo en calidad normal (no 4K) o más corto.'),
+                        ])
+                        ->visible(fn () => \App\Models\WaConversacion::columnaExiste('products', 'video_uso')),
+
                     Forms\Components\Section::make('En la tienda')
                         ->icon('heroicon-o-eye')
                         ->schema([

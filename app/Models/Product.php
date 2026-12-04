@@ -12,7 +12,49 @@ class Product extends Model
     protected $fillable = [
         'orden', 'name', 'brand', 'categoria', 'description', 'image', 'image_upload',
         'gallery', 'features', 'made_in', 'badge', 'oferta', 'stock_warning', 'active',
+        'video_uso',
     ];
+
+    /** Si cambió el video, el número de WhatsApp del viejo ya no sirve. */
+    protected static function booted(): void
+    {
+        static::saving(function (Product $p) {
+            if ($p->isDirty('video_uso') && \App\Models\WaConversacion::columnaExiste('products', 'video_media_id')) {
+                $p->video_media_id = null;
+                $p->video_media_at = null;
+            }
+        });
+    }
+
+    public function tieneVideo(): bool
+    {
+        return filled($this->video_uso ?? null);
+    }
+
+    /** El video en el sitio (para verlo en el panel). */
+    public function videoUrl(): ?string
+    {
+        return $this->tieneVideo() ? url('/storage/' . ltrim((string) $this->video_uso, '/')) : null;
+    }
+
+    /**
+     * El número del video en WhatsApp. Si no lo tiene o ya tiene 25 días, lo
+     * sube (una vez) y lo guarda. null si no hay video o falló la subida.
+     */
+    public function videoMediaId(): ?string
+    {
+        if (! $this->tieneVideo()) return null;
+        $vigente = $this->video_media_id && $this->video_media_at
+            && \Carbon\Carbon::parse($this->video_media_at)->gt(now()->subDays(25));
+        if ($vigente) return (string) $this->video_media_id;
+
+        $ruta = storage_path('app/public/' . ltrim((string) $this->video_uso, '/'));
+        if (! is_file($ruta)) return null;
+        $id = \App\Services\WhatsappApi::subirMedia($ruta, 'video/mp4');
+        if (! $id) return null;
+        $this->forceFill(['video_media_id' => $id, 'video_media_at' => now()])->saveQuietly();
+        return $id;
+    }
 
     public const CATEGORIAS = [
         'bebe'        => 'Para bebé',
