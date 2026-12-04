@@ -2260,8 +2260,7 @@ class Whatsapp extends Page
                 'precio'   => number_format((float) $s->price, 2),
                 'unidades' => (int) ($s->unidades ?? 0),
                 'foto'     => $this->fotoDe($s, $s->product),
-                'prod'     => (int) $s->product->id,
-                'video'    => method_exists($s->product, 'tieneVideo') && $s->product->tieneVideo(),
+                'video'    => $s->tieneVideo(),
             ];
         }
 
@@ -2286,7 +2285,7 @@ class Whatsapp extends Page
     }
 
     /** 🎬 Manda el video de cómo queda de ese producto (sale de WhatsApp, no del servidor). */
-    public function mandarVideo(int $productoId): void
+    public function mandarVideo(int $tallaId): void
     {
         $conv = $this->conversacion();
         if (! $conv) return;
@@ -2294,15 +2293,16 @@ class Whatsapp extends Page
             Notification::make()->title('La ventana de 24 horas está cerrada')->warning()->send();
             return;
         }
-        $p = \App\Models\Product::find($productoId);
-        $mid = $p?->videoMediaId();
+        $t = \App\Models\ProductSize::with('product')->find($tallaId);
+        $p = $t?->product;
+        $mid = $t?->videoMediaId();
         if (! $p || ! $mid) {
             Notification::make()->title('Ese producto no tiene video (o no se pudo subir a WhatsApp)')->warning()->send();
             return;
         }
         if (! $conv->agente_id) $this->tomar();
         $nom = trim((string) preg_replace('/\s*\(.*$/u', '', (string) $p->name));
-        $m = WhatsappApi::enviarVideo($conv, $mid, 'Así quedan puestos los *' . $nom . '* 😊', auth()->id(), false, $p->videoUrl());
+        $m = WhatsappApi::enviarVideo($conv, $mid, 'Así quedan puestos los *' . $nom . '* 😊', auth()->id(), false, $t->videoUrl());
         $this->texto = '';
         Notification::make()->title($m->estado === 'fallido' ? 'No se pudo mandar el video' : '🎬 Video enviado')
             ->{$m->estado === 'fallido' ? 'danger' : 'success'}()->send();

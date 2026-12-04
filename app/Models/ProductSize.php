@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ProductSize extends Model
 {
-    protected $fillable = ['product_id', 'size', 'price', 'price_before', 'weight', 'unidades', 'details', 'image', 'image_upload', 'fotos_uso', 'quantity', 'combo_qty', 'combo_price'];
+    protected $fillable = ['product_id', 'size', 'price', 'price_before', 'weight', 'unidades', 'details', 'image', 'image_upload', 'fotos_uso', 'quantity', 'combo_qty', 'combo_price', 'video_uso'];
 
     protected $casts = [
         'price'       => 'decimal:2',
@@ -26,6 +26,60 @@ class ProductSize extends Model
      *
      * Solo se usan en el chat. La página no las muestra.
      */
+    protected static function booted(): void
+    {
+        static::saving(function (ProductSize $s) {
+            if ($s->isDirty('video_uso') && \App\Models\WaConversacion::columnaExiste('product_sizes', 'video_media_id')) {
+                $s->video_media_id = null;
+                $s->video_media_at = null;
+            }
+        });
+    }
+
+    /**
+     * 🎬 La talla que tiene el video de cómo queda: esta, o si no, otra del
+     * mismo producto (basta subirlo en una, como las fotos de uso).
+     */
+    public function videoFuente(): ?self
+    {
+        try {
+            if (! \App\Models\WaConversacion::columnaExiste('product_sizes', 'video_uso')) return null;
+            if (filled($this->video_uso ?? null)) return $this;
+            if (! $this->product_id) return null;
+            return static::where('product_id', $this->product_id)->where('id', '!=', $this->id)
+                ->whereNotNull('video_uso')->where('video_uso', '!=', '')->orderBy('id')->first();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    public function tieneVideo(): bool
+    {
+        return (bool) $this->videoFuente();
+    }
+
+    public function videoUrl(): ?string
+    {
+        $f = $this->videoFuente();
+        return $f ? url('/storage/' . ltrim((string) $f->video_uso, '/')) : null;
+    }
+
+    /** El número del video en WhatsApp (lo sube una vez; se renueva a los 25 días). */
+    public function videoMediaId(): ?string
+    {
+        $f = $this->videoFuente();
+        if (! $f) return null;
+        if ($f->video_media_id && $f->video_media_at && \Carbon\Carbon::parse($f->video_media_at)->gt(now()->subDays(25))) {
+            return (string) $f->video_media_id;
+        }
+        $ruta = storage_path('app/public/' . ltrim((string) $f->video_uso, '/'));
+        if (! is_file($ruta)) return null;
+        $id = \App\Services\WhatsappApi::subirMedia($ruta, 'video/mp4');
+        if (! $id) return null;
+        $f->forceFill(['video_media_id' => $id, 'video_media_at' => now()])->saveQuietly();
+        return $id;
+    }
+
     public function fotosUsoUrls(): array
     {
         $rutas = $this->fotos_uso;

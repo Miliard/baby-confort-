@@ -91,6 +91,12 @@ class SizesRelationManager extends RelationManager
                         ->disk('public')->directory('productos/uso')
                         ->maxSize(5120)->panelLayout('grid')
                         ->columnSpanFull(),
+                    Forms\Components\FileUpload::make('video_uso')
+                        ->label('🎬 Video de cómo queda — solo para WhatsApp (MP4, máx. 16 MB). Basta subirlo en una talla: sirve para todas las del producto.')
+                        ->disk('public')->directory('productos/videos')
+                        ->acceptedFileTypes(['video/mp4'])->maxSize(16384)
+                        ->columnSpanFull()
+                        ->visible(fn () => \App\Models\WaConversacion::columnaExiste('product_sizes', 'video_uso')),
                 ])->columns(['default' => 1, 'md' => 2]),
 
             Forms\Components\Section::make('Texto que ve el cliente al elegir esta talla')

@@ -2056,7 +2056,7 @@
                                         </template>
                                         {{-- 🎬 El video de cómo queda, de los productos que lo tienen. --}}
                                         <template x-for="p in deTalla.filter(x => x.video)" :key="'vid' + p.id">
-                                            <button type="button" class="wa-rap" x-on:click="abierto = false; termino = ''; $wire.mandarVideo(p.prod)" :title="'Video: ' + p.nombre">
+                                            <button type="button" class="wa-rap" x-on:click="abierto = false; termino = ''; $wire.mandarVideo(parseInt(p.id))" :title="'Video: ' + p.nombre">
                                                 <span class="wa-rap-foto wa-rap-sin">🎬</span>
                                                 <b x-text="'Video · ' + p.nombre"></b>
                                                 <span class="wa-rap-txt">Así queda puesto</span>

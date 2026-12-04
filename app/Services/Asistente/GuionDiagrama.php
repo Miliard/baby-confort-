@@ -2650,13 +2650,13 @@ trait GuionDiagrama
     {
         try {
             $p = $s->product;
-            if (! $p || ! method_exists($p, 'tieneVideo') || ! $p->tieneVideo()) return false;
+            if (! $p || ! $s->tieneVideo()) return false;
             if (! $this->clienteNuevo() || ! $this->conv->ventanaAbierta()) return false;
             $ya = array_map('strval', (array) $this->f->dato('videos_enviados', []));
             if (in_array((string) $p->id, $ya, true)) return true;   // ya lo vio: tampoco las fotos
-            $mid = $p->videoMediaId();
+            $mid = $s->videoMediaId();
             if (! $mid) return false;
-            \App\Services\WhatsappApi::enviarVideo($this->conv, $mid, 'Así quedan puestos los *' . $this->nombreLimpio((string) $p->name) . '* 😊', null, true, $p->videoUrl());
+            \App\Services\WhatsappApi::enviarVideo($this->conv, $mid, 'Así quedan puestos los *' . $this->nombreLimpio((string) $p->name) . '* 😊', null, true, $s->videoUrl());
             $ya[] = (string) $p->id;
             $this->f->poner('videos_enviados', $ya);
             return true;
@@ -2746,24 +2746,25 @@ trait GuionDiagrama
             elseif ($car = (array) $f->dato('carrito', [])) $ids[] = (string) (end($car)['id'] ?? '');
             else foreach ($vistas as $v) $ids[] = (string) $v['id'];
 
-            $productos = [];
+            // Una por producto: la presentación que tiene (o hereda) el video.
+            $tallas = [];
             foreach (array_filter($ids) as $id) {
                 $s = ProductSize::with('product')->find($id);
-                if ($s && $s->product && $s->product->tieneVideo()) $productos[$s->product->id] = $s->product;
+                if ($s && $s->product && $s->tieneVideo()) $tallas[$s->product_id] = $s;
             }
-            if (! $productos) return false;
+            if (! $tallas) return false;
 
             $ya = array_map('strval', (array) $f->dato('videos_enviados', []));
-            $nuevos = array_filter($productos, fn ($p) => ! in_array((string) $p->id, $ya, true));
-            if (! $nuevos) { $this->texto('Es el video que le mandé arriba 👆😊'); return true; }
+            $nuevas = array_filter($tallas, fn ($s) => ! in_array((string) $s->product_id, $ya, true));
+            if (! $nuevas) { $this->texto('Es el video que le mandé arriba 👆😊'); return true; }
 
             $mando = false;
-            foreach (array_slice($nuevos, 0, 2, true) as $p) {
-                $mid = $p->videoMediaId();
+            foreach (array_slice($nuevas, 0, 2, true) as $s) {
+                $mid = $s->videoMediaId();
                 if (! $mid) continue;
-                $nom = $this->nombreLimpio((string) $p->name);
-                \App\Services\WhatsappApi::enviarVideo($this->conv, $mid, 'Así quedan puestos los *' . $nom . '* 😊', null, true, $p->videoUrl());
-                $ya[] = (string) $p->id;
+                $nom = $this->nombreLimpio((string) $s->product->name);
+                \App\Services\WhatsappApi::enviarVideo($this->conv, $mid, 'Así quedan puestos los *' . $nom . '* 😊', null, true, $s->videoUrl());
+                $ya[] = (string) $s->product_id;
                 $mando = true;
             }
             $f->poner('videos_enviados', $ya);
