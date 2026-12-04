@@ -169,19 +169,17 @@
                     <div class="mb-3 rounded-xl border border-primary-300 bg-primary-50/60 p-3 dark:border-primary-500/50 dark:bg-primary-500/10">
                         @if($hayApi)
                             {{-- Lo principal: crear las órdenes directo en Express, sin Excel. --}}
-                            <x-filament::button wire:click="enviarAExpress" size="lg" icon="heroicon-m-paper-airplane"
-                                wire:loading.attr="disabled" wire:target="enviarAExpress"
-                                wire:confirm="¿Crear {{ $nPorSalir }} {{ $nPorSalir === 1 ? 'orden' : 'órdenes' }} en Express?&#10;&#10;Total a cobrar: ${{ $totalCobrar }}&#10;&#10;Se crean de verdad en Express. Revise que los datos estén bien."
+                            @php $msgExpress = '¿Crear ' . $nPorSalir . ' ' . ($nPorSalir === 1 ? 'orden' : 'órdenes') . " en Express?\n\nTotal a cobrar: $" . $totalCobrar . "\n\nSe crean de verdad en Express. Revise que los datos estén bien."; @endphp
+                            <x-filament::button size="lg" icon="heroicon-m-paper-airplane"
+                                x-data x-on:click="if (confirm({{ \Illuminate\Support\Js::from($msgExpress) }})) window.bcExpress($wire, false)"
                                 class="w-full justify-center">
-                                <span wire:loading.remove wire:target="enviarAExpress">📤 Enviar {{ $nPorSalir }} a Express</span>
-                                <span wire:loading wire:target="enviarAExpress">Creando órdenes en Express…</span>
+                                📤 Enviar {{ $nPorSalir }} a Express
                             </x-filament::button>
 
                             <div class="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
                                 @if($nPorSalir > 1)
                                     <button type="button" class="font-semibold text-primary-600 hover:underline"
-                                        wire:click="enviarAExpress(true)"
-                                        wire:confirm="¿Crear SOLO la primera orden en Express, para probar?">
+                                        x-data x-on:click="if (confirm('¿Crear SOLO la primera orden en Express, para probar?')) window.bcExpress($wire, true)">
                                         Enviar solo 1 de prueba
                                     </button>
                                 @endif
@@ -399,6 +397,23 @@
             @include('filament.partials.subir-fotos')
         </div>
 
+    </div>
+
+    {{-- Barra de progreso: al agregar una guía y al mandar a Express. Avanza
+         con cada paso real (la guía guardada, cada orden que Express aceptó). --}}
+    <div wire:ignore x-data="{ on: false, h: 0, t: 0, mal: 0, tit: '', det: '', fin: false }"
+         @bc-prog.window="Object.assign($data, $event.detail)"
+         x-show="on" x-cloak role="status" aria-live="polite"
+         style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;width:min(440px,calc(100vw - 24px));background:#fff;color:#111;border:1px solid rgba(148,163,184,.4);border-radius:14px;padding:11px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.2)">
+        <div style="display:flex;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700;margin-bottom:7px">
+            <span x-text="tit"></span>
+            <b x-show="t > 1" x-text="h + ' de ' + t"></b>
+        </div>
+        <div style="height:9px;border-radius:99px;background:rgba(148,163,184,.25);overflow:hidden">
+            <i style="display:block;height:100%;border-radius:99px;transition:width .35s ease"
+               :style="'width:' + (t ? Math.round(h * 100 / t) : 0) + '%;background:' + (mal ? '#f59e0b' : '#22c55e')"></i>
+        </div>
+        <div style="font-size:12px;opacity:.75;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" x-text="det"></div>
     </div>
 </x-filament-panels::page>
 
@@ -1229,4 +1244,73 @@
         }
     })();
     </script>
+@endpush
+
+@push('scripts')
+<script>
+    (function () {
+        function avisar(d) { window.dispatchEvent(new CustomEvent('bc-prog', { detail: d })); }
+        var ocupado = false;
+
+        // 📤 A Express de a una: la barra avanza con cada orden que Express aceptó.
+        window.bcExpress = async function (wire, soloUna) {
+            if (ocupado) return;
+            ocupado = true;
+            try {
+                avisar({ on: true, fin: false, tit: '📤 Preparando el envío a Express…', h: 0, t: 1, mal: 0, det: 'Revisando las guías' });
+                var r = await wire.expressPreparar(!!soloUna);
+                if (!r || !r.guias || !r.guias.length) { avisar({ on: false }); return; }
+                var t = r.guias.length, h = 0, creadas = 0, problema = null;
+                avisar({ tit: '📤 Creando órdenes en Express…', h: 0, t: t, det: '' });
+                for (var i = 0; i < t; i++) {
+                    var g = r.guias[i];
+                    avisar({ det: (i + 1) + '. ' + g.nombre });
+                    var x = null;
+                    try { x = await wire.expressUna(g.id, r.lote); } catch (e) { x = { ok: false, error: 'Se cortó la conexión' }; }
+                    h++;
+                    if (!x || !x.ok) { problema = g.nombre + ': ' + ((x && x.error) || 'error'); avisar({ h: h, mal: 1 }); break; }
+                    creadas++;
+                    if (x.cobroMal) { problema = '⚠️ ' + g.nombre + ': ' + x.cobroMal + ' Se detuvo el envío.'; avisar({ h: h, mal: 1 }); break; }
+                    avisar({ h: h });
+                }
+                avisar({ fin: true, tit: problema ? '⚠️ Se detuvo: ' + creadas + ' creadas' : '✅ ' + creadas + ' creadas en Express',
+                         det: problema ? problema : 'Lote ' + r.lote });
+                await wire.expressTerminar(r.lote, creadas, problema);
+                setTimeout(function () { avisar({ on: false }); }, problema ? 6000 : 2500);
+            } catch (e) {
+                avisar({ on: false });
+            } finally {
+                ocupado = false;
+            }
+        };
+
+        // ➕ Agregar a la lista: los pasos reales de la petición (se manda →
+        // el servidor la guarda → vuelve la lista al día).
+        document.addEventListener('livewire:init', function () {
+            Livewire.hook('commit', function ({ commit, respond, succeed, fail }) {
+                var calls = (commit && commit.calls) || [];
+                if (!calls.some(function (c) { return c.method === 'agregar'; })) return;
+                avisar({ on: true, fin: false, mal: 0, tit: '💾 Guardando la guía…', h: 1, t: 4, det: 'Enviando los datos' });
+                var lento = setTimeout(function () { avisar({ det: 'El servidor está guardando la guía, el cliente y el rastreo…', h: 2 }); }, 400);
+                respond(function () { clearTimeout(lento); avisar({ h: 3, det: 'Guardada. Actualizando la lista…' }); });
+                succeed(function (r) {
+                    var ds = (r && r.effects && r.effects.dispatches) || [];
+                    var ok = ds.some(function (d) { return d.name === 'guia-guardada'; });
+                    if (ok) {
+                        avisar({ h: 4, fin: true, tit: '✅ Guardada en la lista', det: '' });
+                        setTimeout(function () { avisar({ on: false }); }, 1200);
+                    } else {
+                        // Faltaba un dato o pidió confirmar: lo dice el aviso de arriba.
+                        avisar({ on: false });
+                    }
+                });
+                fail(function () {
+                    clearTimeout(lento);
+                    avisar({ mal: 1, tit: '⚠️ No se pudo guardar', det: 'Revisá la conexión y tocá Agregar otra vez.' });
+                    setTimeout(function () { avisar({ on: false }); }, 4000);
+                });
+            });
+        });
+    })();
+</script>
 @endpush

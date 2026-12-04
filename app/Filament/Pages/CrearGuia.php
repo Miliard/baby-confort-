@@ -766,6 +766,7 @@ class CrearGuia extends Page implements HasForms
         $this->form->fill();
 
         Notification::make()->title('✅ Guardada (' . count($this->lista) . ' en la lista)')->success()->send();
+        $this->dispatch('guia-guardada');   // para la barra de progreso
     }
 
     /** Vuelve a leer la lista desde la base. */
@@ -1002,6 +1003,84 @@ class CrearGuia extends Page implements HasForms
         if ($enviadas) {
             Notification::make()
                 ->title('📤 ' . count($enviadas) . (count($enviadas) === 1 ? ' guía creada' : ' guías creadas') . ' en Express (lote ' . $lote . ')')
+                ->body('Ya tienen número de guía y seguimiento. Descargue las etiquetas en Express para imprimir.')
+                ->success()->persistent()->send();
+        }
+        if ($problema) {
+            Notification::make()->title('Express no aceptó una guía')->body($problema)->danger()->persistent()->send();
+        }
+    }
+
+    // ── 📤 A Express de a una, con barra de progreso ──────────────────────
+    //
+    // Antes era una sola petición que mandaba todo: la pantalla no decía nada
+    // y parecía trabada. Ahora el navegador manda las guías de una en una y la
+    // barra avanza con cada una que Express de verdad aceptó.
+
+    /** Revisa y arma la lista de guías a mandar. [] si no hay o falta algo. */
+    public function expressPreparar(bool $soloUna = false): array
+    {
+        if (! \App\Services\ExpressApi::configurada()) {
+            Notification::make()->title('Falta la key de Express (TNT_API_KEY) en Railway')->danger()->send();
+            return [];
+        }
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('guias_borrador', 'guia')) {
+            Notification::make()->title('Falta actualizar la base de datos (migración). Vuelva a desplegar.')->danger()->send();
+            return [];
+        }
+
+        $pendientes = \App\Models\GuiaBorrador::whereNull('lote')->whereNull('guia')->whereNull('express_at')
+            ->orderBy('id')->get();
+        if ($pendientes->isEmpty()) {
+            Notification::make()->title('No hay guías esperando para enviar')->warning()->send();
+            return [];
+        }
+
+        $malas = $pendientes->filter(fn ($g) => \App\Services\RevisarGuia::tieneError($g->aFila()));
+        $pendientes = $pendientes->reject(fn ($g) => \App\Services\RevisarGuia::tieneError($g->aFila()))->values();
+        if ($malas->isNotEmpty()) {
+            Notification::make()
+                ->title('⚠️ ' . $malas->count() . ($malas->count() === 1 ? ' guía no sale' : ' guías no salen') . ': '
+                    . $malas->map(fn ($g) => $g->nombre ?: 'sin nombre')->take(4)->implode(' · '))
+                ->body('Tienen datos en rojo. Corregilas con el lápiz y volvé a tocar Enviar.')
+                ->warning()->persistent()->send();
+        }
+        if ($pendientes->isEmpty()) return [];
+        if ($soloUna) $pendientes = $pendientes->take(1);
+
+        $lote = \App\Models\GuiaBorrador::proximoNumero();
+        // Lo que ya está en Express (por si un envío anterior se cortó): una
+        // sola consulta para todo el lote.
+        \Illuminate\Support\Facades\Cache::put('express:yaEstan:' . $lote, \App\Services\ExpressApi::ordenesNuestras(), 1800);
+
+        return [
+            'lote'  => $lote,
+            'guias' => $pendientes->map(fn ($g) => ['id' => (int) $g->id, 'nombre' => (string) ($g->nombre ?: 'Sin nombre')])->all(),
+        ];
+    }
+
+    /** Manda UNA guía a Express. */
+    public function expressUna(int $id, int $lote): array
+    {
+        $this->skipRender();
+        try {
+            $g = \App\Models\GuiaBorrador::find($id);
+            if (! $g) return ['ok' => false, 'error' => 'Esa guía ya no está en la lista'];
+            $r = \App\Services\ExpressEnvio::enviarUna($g, $lote, (array) \Illuminate\Support\Facades\Cache::get('express:yaEstan:' . $lote, []));
+            return ['ok' => (bool) $r['ok'], 'error' => $r['error'] ?? null, 'cobroMal' => $r['cobroMal'] ?? null];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => mb_substr($e->getMessage(), 0, 200)];
+        }
+    }
+
+    /** Al terminar la barra: el aviso y la lista al día. */
+    public function expressTerminar(int $lote, int $creadas, ?string $problema = null): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('express:yaEstan:' . $lote);
+        $this->recargarLista();
+        if ($creadas > 0) {
+            Notification::make()
+                ->title('📤 ' . $creadas . ($creadas === 1 ? ' guía creada' : ' guías creadas') . ' en Express (lote ' . $lote . ')')
                 ->body('Ya tienen número de guía y seguimiento. Descargue las etiquetas en Express para imprimir.')
                 ->success()->persistent()->send();
         }
