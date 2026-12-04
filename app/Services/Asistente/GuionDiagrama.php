@@ -2640,7 +2640,29 @@ trait GuionDiagrama
             $pre = '';
         }
         $this->tarjeta($s, $nro, $pre);
-        $this->dgFotosDeUso($s);
+        // Debajo de la tarjeta: el video de cómo queda (si el producto lo tiene),
+        // y si no, las fotos de uso. Solo a clientes nuevos, una vez por producto.
+        if (! $this->dgVideoDeTarjeta($s)) $this->dgFotosDeUso($s);
+    }
+
+    /** 🎬 El video del producto debajo de su tarjeta (cliente nuevo, una vez por producto). */
+    private function dgVideoDeTarjeta(ProductSize $s): bool
+    {
+        try {
+            $p = $s->product;
+            if (! $p || ! method_exists($p, 'tieneVideo') || ! $p->tieneVideo()) return false;
+            if (! $this->clienteNuevo() || ! $this->conv->ventanaAbierta()) return false;
+            $ya = array_map('strval', (array) $this->f->dato('videos_enviados', []));
+            if (in_array((string) $p->id, $ya, true)) return true;   // ya lo vio: tampoco las fotos
+            $mid = $p->videoMediaId();
+            if (! $mid) return false;
+            \App\Services\WhatsappApi::enviarVideo($this->conv, $mid, 'Así quedan puestos los *' . $this->nombreLimpio((string) $p->name) . '* 😊', null, true, $p->videoUrl());
+            $ya[] = (string) $p->id;
+            $this->f->poner('videos_enviados', $ya);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
