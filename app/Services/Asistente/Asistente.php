@@ -3183,7 +3183,30 @@ class Asistente
         // solo acepta JPG y PNG; con otra cosa, va como antes.
         $foto = config('asistente.presentacion_como_foto', true) ? $this->fotoDe($s) : null;
 
-        if ($foto) {
+        // 🎬 Si la presentación tiene video (cliente nuevo, primera vez de ese
+        // producto en el chat): la tarjeta va como VIDEO con los mismos datos
+        // abajo, en vez de la foto. Un solo mensaje por producto, no foto + video.
+        $video = null;
+        try {
+            if ($this->clienteNuevo() && $s->tieneVideo()
+                && ! in_array((string) $s->product_id, array_map('strval', (array) $this->f->dato('videos_enviados', [])), true)) {
+                $video = $s->videoMediaId();
+            }
+        } catch (\Throwable $e) {
+            $video = null;
+        }
+
+        if ($video) {
+            $m = WhatsappApi::enviarVideo($this->conv, $video, $pie, null, true, $s->videoUrl());
+            if ($m && $m->estado !== 'fallido') {
+                $this->esperarEntrega((int) $m->id);
+                $ya = (array) $this->f->dato('videos_enviados', []);
+                $ya[] = (string) $s->product_id;
+                $this->f->poner('videos_enviados', $ya);
+            } elseif ($foto) {
+                $m = WhatsappApi::enviarImagen($this->conv, $foto, $pie, null, true);
+            }
+        } elseif ($foto) {
             $m = WhatsappApi::enviarImagen($this->conv, $foto, $pie, null, true);
 
             // WhatsApp tarda en bajar la foto de nuestro sitio, y mientras
