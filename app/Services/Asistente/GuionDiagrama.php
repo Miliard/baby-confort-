@@ -637,8 +637,22 @@ trait GuionDiagrama
         // "Me avisa cuando tenga", "estaré pendiente", "a la espera": queda en
         // Agotados y se le confirma. No hace falta pasártelo.
         if (in_array($paso, ['talla', 'peso', 'opciones', 'sugerencia'], true) && $this->dgPideAviso($n)) {
+            // Solo si se le dijo que algo no hay. Si no ("gracias, quedo
+            // pendiente" después de preguntar precios), es despedirse.
+            if (! $f->dato('sin_talla') && ! $f->dato('agotado_dicho')) {
+                $this->texto('Con gusto 😊 Aquí estamos para cuando guste.');
+                return true;
+            }
             $this->marcarAgotado();
             $this->texto('Con gusto 😊 Apenas entre le avisamos por aquí.');
+            return true;
+        }
+
+        // "¿Me envía los precios en general?", "la lista de precios": el catálogo
+        // completo de la tienda (se filtra por talla o peso), y la talla.
+        if (in_array($paso, ['talla', 'peso'], true)
+            && preg_match('/\b(precios? en general|precios generales|todos los precios|lista de precios|lista de los precios|catalogo|catalago|todas las tallas y precios)\b/', $n)) {
+            $this->dgDecir("Con gusto 😊 Aquí está todo el catálogo con sus precios; se puede filtrar por talla o por peso:\nhttps://www.baby-confort.shop/\n\nSi me dice la talla o el peso de su bebé, le paso aquí las opciones 👶", $paso);
             return true;
         }
 
@@ -1581,6 +1595,22 @@ trait GuionDiagrama
     /** Las tallas que hay, con sus libras, escritas (sin botones). */
     private function dgPedirTalla(string $hola): void
     {
+        // Ya se le mandó el saludo con la tabla en las últimas 24 h (vuelve a
+        // tocar el anuncio): no se le repite entero, solo la pregunta.
+        if (! $this->f->dato('tallas_vistas')) {
+            try {
+                $ya = \App\Models\WaMensaje::where('conversacion_id', $this->conv->id)->where('direccion', 'saliente')
+                    ->where('created_at', '>=', now()->subDay())
+                    ->where('texto', 'like', '%Como cada talla tiene un precio diferente%')->exists();
+                if ($ya) {
+                    $this->f->poner('tallas_vistas', true);
+                    $this->dgDecir(trim($hola . '¿Para qué talla o peso necesita la información? 😊'), 'talla');
+                    return;
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+
         // Primera vez: la imagen con la tabla de tallas (si está puesta), con la
         // pregunta de pie. Si no hay imagen, la lista escrita de siempre.
         if (! $this->f->dato('tallas_vistas') && ($img = $this->dgImagenTallas())) {
@@ -2166,6 +2196,63 @@ trait GuionDiagrama
                     : 'La opción ' . $on[1] . ' (*' . $nom . '*) es de calzoncito (tipo pants): se sube como calzón 😊', 'opciones');
                 return;
             }
+        }
+
+        // "Número 3 usa mi bebé", "usa la talla 4": habla de la TALLA (otra marca),
+        // no de la opción 3. Antes se tomaba como que eligió la opción 3.
+        if (preg_match('/\b(numero|talla|etapa|n)\s*(\d)\b/', $n0, $nt0) && preg_match('/\b(usa|ocupa|utiliza|uso|ocupo|le queda|es la|es el|seria)\b/', $n0)
+            && ! preg_match('/\bopcion\b/', $n0)) {
+            $tNum = (string) (config('asistente.tallas_numericas', [])[(int) $nt0[2]] ?? '');
+            $tAct = mb_strtoupper((string) (((array) $f->dato('tallas', []))[0] ?? ''));
+            if ($tNum !== '') {
+                $f->quitar('citada');
+                if (mb_strtoupper($tNum) === $tAct) {
+                    $this->dgDecir('La talla *' . $nt0[2] . '* es la misma que la *' . $this->bonita($tNum) . '* 😊 Son las que le mandé arriba 👆', 'opciones');
+                } else {
+                    $this->dgAnotarTipo($texto);
+                    $this->dgConTalla($tNum, 'La talla *' . $nt0[2] . '* es la misma que la *' . $this->bonita($tNum) . "* 😊\n\n");
+                }
+                return;
+            }
+        }
+
+        // "¿Estos son los de 23 dólares, verdad?", "la que trae 96, ¿qué precio?":
+        // pregunta cuál es, por el precio o las unidades. Se le dice, no se elige.
+        if ((str_contains($texto, '?') || preg_match('/\b(verdad|cual es el precio|que precio|cuanto (cuesta|vale))\b/', $n0))
+            && (preg_match('/(?:\$\s*(\d{1,3})|\b(\d{1,3})\s*(?:dolares|dolar|usd)\b)/', $texto . ' ' . $n0, $pm)
+                || preg_match('/\b(?:trae|traen|de|con)\s+(\d{2,3})\b(?!\s*(libras?|lbs?|kilos?|meses|anos))/', $n0, $um))) {
+            $precio = isset($pm) && $pm ? (int) (($pm[1] ?? '') !== '' ? $pm[1] : ($pm[2] ?? 0)) : 0;
+            $unid = isset($um) && $um ? (int) $um[1] : 0;
+            $hallados = [];
+            foreach ($vistas as $v) {
+                if (($precio && (int) round($v['precio']) === $precio) || ($unid && (int) $v['unidades'] === $unid)) $hallados[] = $v;
+            }
+            if ($hallados) {
+                $f->quitar('citada');
+                $ops = $this->guionOpcionesVistas();
+                $lin = [];
+                foreach ($hallados as $h) {
+                    $nro = '';
+                    foreach ($ops as $o) if ($this->dgIdDeOpcion($o['opcion']) === (string) $h['id']) $nro = 'Opción ' . $o['opcion'] . ': ';
+                    $lin[] = '• ' . $nro . '*' . trim(preg_replace('/\s*\(.*$/u', '', $h['nombre'])) . '* (' . $this->tipoDe($h['nombre']) . ')'
+                        . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '') . ': *$' . number_format($h['precio'], 2) . '*';
+                }
+                $this->dgDecir((count($lin) === 1 ? 'Es esta 😊' : 'Son estas 😊') . "\n" . implode("\n", $lin), 'opciones');
+                return;
+            }
+        }
+
+        // "Bríndeme información de ambas", "de las dos": de cinta y de
+        // calzoncito. Se le resume todo en un mensaje (antes te lo pasaba).
+        if (preg_match('/\b(ambas|ambos|las dos|los dos|de todas|de todos|las 2|los 2)\b/', $n0)
+            && preg_match('/\b(informacion|info|precio|precios|brinde|brindeme|deme|digame|mande|muestre|ver|saber)\b/', $n0) && $vistas) {
+            $f->quitar('citada');
+            $lin = [];
+            foreach ($this->guionOpcionesVistas() as $o) {
+                $lin[] = '• *Opción ' . $o['opcion'] . '* (' . $o['tipo'] . '): ' . trim(preg_replace('/\s*\(.*$/u', '', $o['nombre']))
+                    . (! empty($o['unidades']) ? ', ' . $o['unidades'] . ' unidades' : '') . ': *$' . number_format((float) $o['precio'], 2) . '*';
+            }
+            if ($lin) { $this->dgDecir("Con gusto 😊 Estas son todas las de su talla:\n" . implode("\n", $lin), 'opciones'); return; }
         }
 
         // "¿Esta le quedaría a un bebé de 2 meses?", "¿le sirve a mi niña?":
