@@ -942,6 +942,8 @@ trait GuionDiagrama
 
         // "Sí, por favor, estaré a la espera" (de que entre lo agotado): no elige.
         if (preg_match('/\b(estare a la espera|quedo a la espera|estamos a la espera|a la espera|estare pendiente|estaremos pendientes|quedo pendiente|quedo atenta|quedo atento|espero su aviso|me avisa cuando|me avisan cuando|avisenme cuando|aviseme cuando)\b/', $n)) return true;
+        // "Ok, yo le voy avisar", "le voy a escribir", "después le confirmo".
+        if (preg_match('/\b(le|les)\s+(voy|vamos)\s+(a\s+)?(avisar|escribir|confirmar|decir|hablar|mandar mensaje)\b/', $n)) return true;
         return (bool) preg_match('/\b((yo )?(le|les) (aviso|escribo|confirmo|digo|avisaria|avisare|escribiria|escribire|confirmaria|confirmare)|lo (voy a )?pienso|lo pensare|voy a pensarlo|lo voy a pensar|despues (le|les) (escribo|aviso|confirmo)|mas tarde (le|les)|luego (le|les) (escribo|aviso)|si (lo|los|la|las) voy a querer|cualquier cosa (le|les) (aviso|escribo))\b/', $n);
     }
 

@@ -91,7 +91,7 @@ class Interes
         }
 
         // ── 0 (antes que lo tibio: "ok gracias, estaré pendiente") ─────────
-        if (preg_match('/\b(estare pendiente|estamos pendientes|lo voy a pensar|lo pienso|despues le (escribo|aviso|confirmo)|luego le (escribo|aviso)|mas tarde le|le aviso|le avisaria|le avisare|le confirmo|yo le aviso|semana que viene|yo le escribo|otro dia|la otra semana|por ahora no|no gracias)\b/', $n)
+        if (preg_match('/\b(estare pendiente|estamos pendientes|lo voy a pensar|lo pienso|despues le (escribo|aviso|confirmo)|luego le (escribo|aviso)|mas tarde le|le aviso|le voy a avisar|le voy avisar|le avisaria|le avisare|le confirmo|yo le aviso|semana que viene|yo le escribo|otro dia|la otra semana|por ahora no|no gracias)\b/', $n)
             || preg_match('/^(ok|okey|oki|gracias|muchas gracias|ok muchas gracias|ok gracias|bueno gracias|esta bien gracias)$/', $n)) {
             return ['puntos' => 0, 'motivo' => 'se enfrió'];
         }
