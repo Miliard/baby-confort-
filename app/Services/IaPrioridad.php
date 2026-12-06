@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\Log;
  *
  * No toca etiquetas, no contesta, no manda nada: solo ordena la atención.
  *
- * Qué chats revisa: los que tienen mensajes de la clienta en las últimas 24 h
- * que ninguna PERSONA contestó, y donde el asistente automático no está
- * atendiendo (ahí contesta él). Cada chat se clasifica una sola vez por cada
+ * Qué chats revisa: TODOS los que tienen mensajes de la clienta en las
+ * últimas 24 h que ninguna PERSONA contestó, también los que atiende el
+ * asistente automático (puede no haber entendido). Cada chat se clasifica una sola vez por cada
  * mensaje nuevo de la clienta: el resultado se guarda y no se vuelve a pagar.
  */
 class IaPrioridad
@@ -36,12 +36,15 @@ class IaPrioridad
             $res = [];
             $convs = WaConversacion::where('archivada', false)
                 ->where('ultimo_mensaje_at', '>=', now()->subHours(24))
-                ->orderByDesc('ultimo_mensaje_at')->limit(80)->get(['id']);
+                ->orderByDesc('ultimo_mensaje_at')->limit(200)->get(['id']);
 
             foreach ($convs as $c) {
+                // También los que atiende el asistente: puede que no haya
+                // entendido bien y la clienta ya esté decidida.
+                $bot = false;
                 try {
                     $f = AsistenteFicha::hayTabla() ? AsistenteFicha::de($c) : null;
-                    if ($f && $f->activa()) continue;   // lo atiende el asistente
+                    $bot = $f && $f->activa();
                 } catch (\Throwable $e) {
                 }
 
@@ -56,6 +59,7 @@ class IaPrioridad
                     'ultimo'    => (int) $suyos->last()->id,
                     'ultimo_ts' => $suyos->last()->created_at?->timestamp ?? now()->timestamp,
                     'desde'     => $suyos->first()->created_at?->timestamp ?? now()->timestamp,
+                    'asistente' => $bot,
                 ];
             }
             return $res;
@@ -128,9 +132,11 @@ class IaPrioridad
                 $id = (int) ($o['chat'] ?? 0);
                 if (! isset($pend[$id])) continue;
                 $nivel = in_array($o['prioridad'] ?? '', ['alta', 'media', 'baja'], true) ? $o['prioridad'] : 'media';
+                $pts = max(1, min(10, (int) ($o['urgencia'] ?? 0) ?: ['alta' => 8, 'media' => 5, 'baja' => 2][$nivel]));
                 Cache::put('ia:prio:' . $id, [
                     'ultimo'    => $pend[$id]['ultimo'],
                     'nivel'     => $nivel,
+                    'urgencia'  => $pts,
                     'motivo'    => mb_substr(trim((string) ($o['motivo'] ?? '')), 0, 120),
                     'categoria' => mb_substr(trim((string) ($o['categoria'] ?? '')), 0, 30),
                 ], now()->addDays(2));
@@ -163,6 +169,31 @@ class IaPrioridad
         return $res;
     }
 
+    /**
+     * TODOS los chats que esperan, ya clasificados, del más urgente al menos
+     * urgente (a igual urgencia, el que más espera primero). Sin los "✓ Visto".
+     */
+    public static function ranking(): array
+    {
+        $res = [];
+        foreach (static::candidatos() as $id => $c) {
+            $p = static::de($id, $c['ultimo']);
+            if (! $p) continue;
+            if ((int) Cache::get('ia:prio:visto:' . $id) >= $c['ultimo']) continue;
+            $res[$id] = $p + ['urgencia' => 5] + ['desde' => $c['desde'], 'ultimo' => $c['ultimo'], 'asistente' => $c['asistente'] ?? false];
+        }
+        uasort($res, fn ($a, $b) => [$b['urgencia'], $a['desde']] <=> [$a['urgencia'], $b['desde']]);
+        return $res;
+    }
+
+    /** Cuántos chats esperan y la IA todavía no leyó. */
+    public static function pendientes(): int
+    {
+        $n = 0;
+        foreach (static::candidatos() as $id => $c) if (! static::de($id, $c['ultimo'])) $n++;
+        return $n;
+    }
+
     /** "✓ Visto": sale de la ventana hasta que la clienta escriba algo nuevo. */
     public static function marcarVisto(int $convId): void
     {
@@ -187,9 +218,13 @@ class IaPrioridad
             '',
             'BAJA: solo saluda, agradece, "ok", emojis, ya recibió y da las gracias, dice que después escribe, o no tiene que ver con la venta.',
             '',
+            'Lo MÁS urgente es la clienta ya decidida a comprar (dice cuántos, pide el total, manda nombre/dirección, pegó la orden) y el pago: esas van arriba de todo. Un reclamo va justo después.',
+            'Revisa también los chats donde contestó el ASISTENTE automático: si la clienta ya está decidida o el asistente no le entendió (le repite la pregunta, le contesta otra cosa), súbele la urgencia.',
+            '',
             'Responde SOLO con un JSON así, un objeto por chat y nada más:',
-            '[{"chat": 123, "prioridad": "alta", "categoria": "quiere comprar", "motivo": "pidió 2 paquetes M y espera el total"}]',
-            'categoria: una de "quiere comprar", "pago", "reclamo", "su pedido", "entrega", "insiste", "pregunta", "otro".',
+            '[{"chat": 123, "prioridad": "alta", "urgencia": 9, "categoria": "quiere comprar", "motivo": "pidió 2 paquetes M y espera el total"}]',
+            'urgencia: de 1 a 10 (10 = lista para comprar o ya pagó; 1 = solo un gracias). Sirve para ordenar los chats.',
+            'categoria: una de "quiere comprar", "pago", "reclamo", "su pedido", "entrega", "insiste", "asistente no entendió", "pregunta", "otro".',
             'motivo: máximo 12 palabras, en español, lo concreto que pidió (sin inventar nada que no esté en el chat).',
         ]);
     }

@@ -1367,11 +1367,19 @@
 
                     {{-- 🚨 Urgentes según la IA: al entrar se revisan solos (y se abre
                          la ventana si hay); este botón la vuelve a abrir. --}}
-                    <span wire:key="ia-urgentes-entrar" x-data x-init="$wire.revisarUrgentes()" style="display:none"></span>
-                    @php $nUrg = count($this->urgentesIa()); @endphp
-                    @if($nUrg)
-                        <button type="button" wire:click="abrirUrgentes" class="wa-fil on" style="--c:#dc2626"
-                                title="Chats que la IA marcó de prioridad alta y esperan respuesta">🚨 {{ $nUrg }} {{ $nUrg === 1 ? 'urgente' : 'urgentes' }}</button>
+                    <span wire:key="ia-urgentes-entrar" x-data
+                          x-init="(async () => {
+                              let falta = await $wire.revisarUrgentes(true), antes = -1, vueltas = 0;
+                              while (falta > 0 && falta !== antes && vueltas < 20) {
+                                  antes = falta; vueltas++;
+                                  falta = await $wire.revisarUrgentes(false);
+                              }
+                          })()" style="display:none"></span>
+                    @php $nUrg = $this->cuantosUrgentes(); $nRank = count($this->urgentesIa()); @endphp
+                    @if($nRank)
+                        <button type="button" wire:click="abrirUrgentes" class="wa-fil {{ $nUrg ? 'on' : '' }}" style="--c:#dc2626"
+                                title="Todos los chats que esperan respuesta, ordenados por la IA del más urgente al menos urgente">
+                            🚨 Por urgencia{{ $nUrg ? ' · ' . $nUrg . ($nUrg === 1 ? ' urgente' : ' urgentes') : '' }}</button>
                     @endif
                 @endif
 
@@ -2761,25 +2769,35 @@
 @endif
 @endif
 
-{{-- 🚨 Los chats que la IA marcó de prioridad ALTA y esperan respuesta.
-     Sale al entrar al panel; "✓ Visto" lo saca hasta que la clienta escriba
-     algo nuevo. La IA no toca etiquetas ni contesta: solo ordena. --}}
+{{-- 🚨 TODOS los chats que esperan respuesta, ordenados por la IA del más
+     urgente al menos urgente (arriba la clienta decidida a comprar y los
+     pagos). Incluye los que atiende el asistente (🤖), por si no entendió.
+     Sale sola al entrar si hay de prioridad alta. "✓ Visto" lo saca hasta que
+     la clienta escriba algo nuevo. La IA no toca etiquetas ni contesta. --}}
 @if($verUrgentes)
-@php $urg = $this->urgentesIa(); @endphp
-@if($urg)
+@php $urg = $this->urgentesIa(); $urgFalta = $this->iaPendientes(); @endphp
+@if($urg || $urgFalta)
 <div class="wa-modal-fondo" x-data x-on:keydown.escape.window="$wire.cerrarUrgentes()">
-    <div class="wa-modal" style="max-width:560px" role="dialog" aria-modal="true" aria-label="Chats urgentes">
+    <div class="wa-modal" style="max-width:600px;max-height:88vh;display:flex;flex-direction:column" role="dialog" aria-modal="true" aria-label="Chats por urgencia">
         <div class="wa-modal-cab">
-            <b>🚨 {{ count($urg) === 1 ? '1 chat necesita' : count($urg) . ' chats necesitan' }} respuesta ya</b>
+            <b>🚨 Chats por urgencia ({{ count($urg) }})</b>
             <button type="button" class="wa-modal-x" wire:click="cerrarUrgentes" aria-label="Cerrar">✕</button>
         </div>
         <div class="wa-modal-cuerpo">
+            @if($urgFalta)
+                <div style="font-size:12px;opacity:.7;margin-bottom:6px">✨ La IA está leyendo {{ $urgFalta }} {{ $urgFalta === 1 ? 'chat más' : 'chats más' }}…</div>
+            @endif
             @foreach($urg as $uid => $u)
-                @php $min = max(1, (int) floor((now()->timestamp - $u['desde']) / 60)); @endphp
-                <div wire:key="urg-{{ $uid }}" style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(120,140,170,.2)">
+                @php
+                    $min = max(1, (int) floor((now()->timestamp - $u['desde']) / 60));
+                    $col = ['alta' => '#dc2626', 'media' => '#e5a23f', 'baja' => '#94a3b8'][$u['nivel']] ?? '#94a3b8';
+                @endphp
+                <div wire:key="urg-{{ $uid }}" style="display:flex;gap:10px;align-items:center;padding:9px 0 9px 10px;border-bottom:1px solid rgba(120,140,170,.2);border-left:4px solid {{ $col }}">
                     <div style="flex:1;min-width:0">
                         <div style="font-weight:700">{{ $u['conv']->titulo() }}
-                            <span style="font-weight:600;font-size:11px;color:#dc2626;margin-left:4px">{{ $u['categoria'] }}</span></div>
+                            <span style="font-weight:700;font-size:11px;color:{{ $col }};margin-left:4px">{{ $u['urgencia'] }}/10 · {{ $u['categoria'] }}</span>
+                            @if($u['asistente'])<span style="font-size:11px;opacity:.7" title="Lo está atendiendo el asistente automático">🤖</span>@endif
+                        </div>
                         <div style="font-size:13px;opacity:.85">{{ $u['motivo'] }}</div>
                         <div style="font-size:11px;opacity:.6">Espera hace {{ $min < 60 ? $min . ' min' : floor($min / 60) . ' h ' . ($min % 60) . ' min' }}</div>
                     </div>
@@ -2790,7 +2808,7 @@
             @endforeach
         </div>
         <div class="wa-modal-pie">
-            <span style="flex:1;font-size:11px;opacity:.6">Lo decidió la IA leyendo el chat. No cambió etiquetas ni contestó nada.</span>
+            <span style="flex:1;font-size:11px;opacity:.6">Ordenado por la IA leyendo cada chat. No cambió etiquetas ni contestó nada.</span>
             <button type="button" class="wa-fil" style="--c:#94a3b8" wire:click="cerrarUrgentes">Cerrar</button>
         </div>
     </div>

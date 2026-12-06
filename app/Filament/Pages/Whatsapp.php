@@ -1149,19 +1149,31 @@ class Whatsapp extends Page
 
     public bool $verUrgentes = false;
 
-    /** Al entrar: clasifica lo que falte y, si hay de prioridad alta, abre la ventana. */
-    public function revisarUrgentes(): void
+    /**
+     * Al entrar: la IA lee los chats que esperan, de a 12 por vuelta. Devuelve
+     * cuántos faltan: la pantalla vuelve a llamar hasta que no falte ninguno
+     * (la ventana se va llenando mientras tanto). La primera vez que aparece
+     * uno de prioridad alta, se abre sola.
+     */
+    public function revisarUrgentes(bool $primera = true): int
     {
-        if (! $this->iaActiva()) { $this->skipRender(); return; }
+        if (! $this->iaActiva()) { $this->skipRender(); return 0; }
         \App\Services\IaPrioridad::clasificarPendientes(12);
-        $this->verUrgentes = count(\App\Services\IaPrioridad::urgentes()) > 0;
+        \Illuminate\Support\Facades\Cache::forget('ia:prio:candidatos');
+        $hayAlta = collect(\App\Services\IaPrioridad::ranking())->contains(fn ($p) => $p['nivel'] === 'alta');
+        if ($hayAlta && ($primera || ! $this->urgentesCerrada)) $this->verUrgentes = true;
+        return \App\Services\IaPrioridad::pendientes();
     }
 
+    /** Si la cerraste mientras se llenaba, no se vuelve a abrir sola. */
+    public bool $urgentesCerrada = false;
+
+    /** Todos los chats que esperan, del más urgente al menos urgente. */
     public function urgentesIa(): array
     {
         if (! $this->iaActiva()) return [];
         try {
-            $u = \App\Services\IaPrioridad::urgentes();
+            $u = \App\Services\IaPrioridad::ranking();
             if (! $u) return [];
             $convs = WaConversacion::whereIn('id', array_keys($u))->get()->keyBy('id');
             $out = [];
@@ -1172,6 +1184,17 @@ class Whatsapp extends Page
         }
     }
 
+    /** Cuántos de prioridad alta (el número del botón rojo). */
+    public function cuantosUrgentes(): int
+    {
+        return count(array_filter($this->urgentesIa(), fn ($p) => $p['nivel'] === 'alta'));
+    }
+
+    public function iaPendientes(): int
+    {
+        return $this->iaActiva() ? \App\Services\IaPrioridad::pendientes() : 0;
+    }
+
     public function abrirUrgentes(): void
     {
         $this->verUrgentes = true;
@@ -1180,11 +1203,13 @@ class Whatsapp extends Page
     public function cerrarUrgentes(): void
     {
         $this->verUrgentes = false;
+        $this->urgentesCerrada = true;
     }
 
     public function abrirUrgente(int $id): void
     {
         $this->verUrgentes = false;
+        $this->urgentesCerrada = true;
         $this->abrir($id);
     }
 
@@ -1192,7 +1217,7 @@ class Whatsapp extends Page
     public function urgenteVisto(int $id): void
     {
         \App\Services\IaPrioridad::marcarVisto($id);
-        if (! \App\Services\IaPrioridad::urgentes()) $this->verUrgentes = false;
+        if (! \App\Services\IaPrioridad::ranking()) $this->verUrgentes = false;
     }
 
     public function descartarSugerencia(): void
