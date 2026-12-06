@@ -187,6 +187,16 @@ class IaPrioridad
         return $res;
     }
 
+    /** Lo que dijo la IA de cada chat que espera (aunque lo hayas marcado "✓ Visto"). [convId => datos] */
+    public static function mapa(): array
+    {
+        $res = [];
+        foreach (static::candidatos() as $id => $c) {
+            if ($p = static::de($id, $c['ultimo'])) $res[$id] = $p + ['urgencia' => 5, 'desde' => $c['desde']];
+        }
+        return $res;
+    }
+
     /** Cuántos chats esperan y la IA todavía no leyó. */
     public static function pendientes(): int
     {

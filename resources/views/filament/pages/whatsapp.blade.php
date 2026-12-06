@@ -1349,6 +1349,12 @@
                     Sin leer
                     @if($sinLeer > 0)<span class="wa-fil-n">{{ $sinLeer }}</span>@endif
                 </button>
+                {{-- 🚨 En Sin leer: orden por urgencia (la IA leyó cada chat) o por llegada. --}}
+                @if($soloSinLeer && $this->iaActiva())
+                    <button type="button" wire:click="alternarOrdenSinLeer" class="wa-fil {{ $sinLeerPorIa ? 'on' : '' }}" style="--c:#dc2626"
+                            title="Ordenar los sin leer por la urgencia que les puso la IA, o por orden de llegada">
+                        {{ $sinLeerPorIa ? '🚨 Por urgencia' : '🕓 Por llegada' }}</button>
+                @endif
 
                 {{-- ☑ Marcar varios como leídos de una vez (sin abrirlos). --}}
                 <button type="button" wire:click="alternarModoSeleccion"
@@ -1473,6 +1479,16 @@
 
                     @if($c->subtitulo())
                         <div class="wa-apodo">{{ $c->subtitulo() }}</div>
+                    @endif
+
+                    {{-- 🚨 Lo que leyó la IA en este chat (solo el administrador lo ve). --}}
+                    @php $iaL = $this->iaMapaLista()[$c->id] ?? null; @endphp
+                    @if($iaL)
+                        @php $iaCol = ['alta' => '#dc2626', 'media' => '#d97706', 'baja' => '#94a3b8'][$iaL['nivel']] ?? '#94a3b8'; @endphp
+                        <div style="font-size:11.5px;line-height:1.35;margin-top:2px;color:{{ $iaCol }}" title="La IA leyó este chat">
+                            <b>{{ $iaL['nivel'] === 'alta' ? '🔴' : ($iaL['nivel'] === 'media' ? '🟠' : '⚪') }} {{ $iaL['urgencia'] }}/10 · {{ $iaL['categoria'] }}</b>
+                            <span style="opacity:.85">— {{ \Illuminate\Support\Str::limit($iaL['motivo'], 70) }}</span>
+                        </div>
                     @endif
 
                     {{-- En 🔥 Calientes: por qué está acá y "✓ Listo" para sacarlo

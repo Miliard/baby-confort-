@@ -607,7 +607,16 @@ class Whatsapp extends Page
         if (! WaConversacion::hayTabla()) return collect();
 
         try {
-            if ($this->soloSinLeer && ! $this->soloCalientes) {
+            if ($this->soloSinLeer && ! $this->soloCalientes && $this->sinLeerPorIa && $this->iaActiva()) {
+                // 🚨 Sin leer por urgencia: la IA ya leyó cada chat. Arriba la
+                // clienta decidida a comprar y los pagos; a igual urgencia, la
+                // que más espera. Los que la IA todavía no leyó van en el medio.
+                $mapa = $this->iaMapaLista();
+                $convs = $this->consultaConversaciones(false)->with(['agente', 'etiquetas'])
+                    ->orderBy('ultimo_del_cliente_at')->limit(400)->get()
+                    ->sortBy(fn ($c) => [-(int) ($mapa[$c->id]['urgencia'] ?? 4), (int) ($mapa[$c->id]['desde'] ?? optional($c->ultimo_del_cliente_at)->timestamp ?? 0)])
+                    ->take($this->limiteLista)->values();
+            } elseif ($this->soloSinLeer && ! $this->soloCalientes) {
                 // 🔵 No leídos: por orden de llegada. Arriba el que lleva más
                 // tiempo esperando (su primer mensaje sin contestar), abajo el
                 // más reciente. Sin fijadas arriba: el orden es el de la fila.
@@ -1154,6 +1163,27 @@ class Whatsapp extends Page
     // ── 🚨 Urgentes según la IA (ventana al entrar al panel) ────────────────
 
     public bool $verUrgentes = false;
+
+    /** En "Sin leer": ordenar por la urgencia que dio la IA (si no, por llegada). */
+    public bool $sinLeerPorIa = true;
+
+    public function alternarOrdenSinLeer(): void
+    {
+        $this->sinLeerPorIa = ! $this->sinLeerPorIa;
+        $this->limiteLista = 60;
+    }
+
+    /** Lo que dijo la IA de cada chat que espera (para la etiqueta de la lista). Una vez por pantalla. */
+    public function iaMapaLista(): array
+    {
+        // En una propiedad protegida (vive solo durante esta petición): con
+        // FrankenPHP un "static" quedaría pegado entre peticiones.
+        if ($this->iaMapaCache !== null) return $this->iaMapaCache;
+        if (! $this->iaActiva()) return $this->iaMapaCache = [];
+        try { return $this->iaMapaCache = \App\Services\IaPrioridad::mapa(); } catch (\Throwable $e) { return $this->iaMapaCache = []; }
+    }
+
+    protected ?array $iaMapaCache = null;
 
     /**
      * Al entrar: la IA lee los chats que esperan, de a 12 por vuelta. Devuelve
