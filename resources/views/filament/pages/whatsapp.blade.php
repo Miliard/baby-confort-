@@ -1364,6 +1364,15 @@
                             title="Encendido: al abrir un chat donde la clienta espera, la IA deja una respuesta sugerida en el cuadro (no envía nada)">
                         ✨ IA {{ $this->iaGeneral() ? 'encendida' : 'apagada' }}
                     </button>
+
+                    {{-- 🚨 Urgentes según la IA: al entrar se revisan solos (y se abre
+                         la ventana si hay); este botón la vuelve a abrir. --}}
+                    <span wire:key="ia-urgentes-entrar" x-data x-init="$wire.revisarUrgentes()" style="display:none"></span>
+                    @php $nUrg = count($this->urgentesIa()); @endphp
+                    @if($nUrg)
+                        <button type="button" wire:click="abrirUrgentes" class="wa-fil on" style="--c:#dc2626"
+                                title="Chats que la IA marcó de prioridad alta y esperan respuesta">🚨 {{ $nUrg }} {{ $nUrg === 1 ? 'urgente' : 'urgentes' }}</button>
+                    @endif
                 @endif
 
                 {{-- 🔥 Las que están por comprar y esperan respuesta: primero la
@@ -2746,6 +2755,43 @@
         @endforeach
         <div style="text-align:right;margin-top:10px">
             <button type="button" class="wa-fil on" style="--c:#2e9e6b" wire:click="cerrarAvisoFijados">Entendido</button>
+        </div>
+    </div>
+</div>
+@endif
+@endif
+
+{{-- 🚨 Los chats que la IA marcó de prioridad ALTA y esperan respuesta.
+     Sale al entrar al panel; "✓ Visto" lo saca hasta que la clienta escriba
+     algo nuevo. La IA no toca etiquetas ni contesta: solo ordena. --}}
+@if($verUrgentes)
+@php $urg = $this->urgentesIa(); @endphp
+@if($urg)
+<div class="wa-modal-fondo" x-data x-on:keydown.escape.window="$wire.cerrarUrgentes()">
+    <div class="wa-modal" style="max-width:560px" role="dialog" aria-modal="true" aria-label="Chats urgentes">
+        <div class="wa-modal-cab">
+            <b>🚨 {{ count($urg) === 1 ? '1 chat necesita' : count($urg) . ' chats necesitan' }} respuesta ya</b>
+            <button type="button" class="wa-modal-x" wire:click="cerrarUrgentes" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="wa-modal-cuerpo">
+            @foreach($urg as $uid => $u)
+                @php $min = max(1, (int) floor((now()->timestamp - $u['desde']) / 60)); @endphp
+                <div wire:key="urg-{{ $uid }}" style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(120,140,170,.2)">
+                    <div style="flex:1;min-width:0">
+                        <div style="font-weight:700">{{ $u['conv']->titulo() }}
+                            <span style="font-weight:600;font-size:11px;color:#dc2626;margin-left:4px">{{ $u['categoria'] }}</span></div>
+                        <div style="font-size:13px;opacity:.85">{{ $u['motivo'] }}</div>
+                        <div style="font-size:11px;opacity:.6">Espera hace {{ $min < 60 ? $min . ' min' : floor($min / 60) . ' h ' . ($min % 60) . ' min' }}</div>
+                    </div>
+                    <button type="button" class="wa-fil on" style="--c:#2e9e6b" wire:click="abrirUrgente({{ $uid }})">Abrir</button>
+                    <button type="button" class="wa-fil" style="--c:#94a3b8" wire:click="urgenteVisto({{ $uid }})"
+                            title="Sacarlo de la lista hasta que escriba algo nuevo">✓ Visto</button>
+                </div>
+            @endforeach
+        </div>
+        <div class="wa-modal-pie">
+            <span style="flex:1;font-size:11px;opacity:.6">Lo decidió la IA leyendo el chat. No cambió etiquetas ni contestó nada.</span>
+            <button type="button" class="wa-fil" style="--c:#94a3b8" wire:click="cerrarUrgentes">Cerrar</button>
         </div>
     </div>
 </div>

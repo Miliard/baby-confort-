@@ -1059,6 +1059,15 @@ class Whatsapp extends Page
         try { $hizoAlgo = $this->avisarEntregas() || $hizoAlgo; } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('entregas por fecha: ' . $e->getMessage());
         }
+        // 🚨 La IA clasifica los chats que esperan (como mucho una vez por minuto,
+        // y solo desde el panel del administrador).
+        try {
+            if ($this->iaActiva() && \Illuminate\Support\Facades\Cache::add('ia:prio:latido', 1, 60)) {
+                $hizoAlgo = \App\Services\IaPrioridad::clasificarPendientes(8) > 0 || $hizoAlgo;
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('IA prioridad: ' . $e->getMessage());
+        }
 
         $nueva = $this->huellaActual();
 
@@ -1134,6 +1143,56 @@ class Whatsapp extends Page
         if (! $txt || trim($this->texto) !== '') { $this->skipRender(); return; }
         $this->texto = $txt;
         $this->sugerencia = $txt;
+    }
+
+    // ── 🚨 Urgentes según la IA (ventana al entrar al panel) ────────────────
+
+    public bool $verUrgentes = false;
+
+    /** Al entrar: clasifica lo que falte y, si hay de prioridad alta, abre la ventana. */
+    public function revisarUrgentes(): void
+    {
+        if (! $this->iaActiva()) { $this->skipRender(); return; }
+        \App\Services\IaPrioridad::clasificarPendientes(12);
+        $this->verUrgentes = count(\App\Services\IaPrioridad::urgentes()) > 0;
+    }
+
+    public function urgentesIa(): array
+    {
+        if (! $this->iaActiva()) return [];
+        try {
+            $u = \App\Services\IaPrioridad::urgentes();
+            if (! $u) return [];
+            $convs = WaConversacion::whereIn('id', array_keys($u))->get()->keyBy('id');
+            $out = [];
+            foreach ($u as $id => $p) if ($c = $convs->get($id)) $out[$id] = $p + ['conv' => $c];
+            return $out;
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public function abrirUrgentes(): void
+    {
+        $this->verUrgentes = true;
+    }
+
+    public function cerrarUrgentes(): void
+    {
+        $this->verUrgentes = false;
+    }
+
+    public function abrirUrgente(int $id): void
+    {
+        $this->verUrgentes = false;
+        $this->abrir($id);
+    }
+
+    /** "✓ Visto": sale de la lista hasta que la clienta escriba algo nuevo. */
+    public function urgenteVisto(int $id): void
+    {
+        \App\Services\IaPrioridad::marcarVisto($id);
+        if (! \App\Services\IaPrioridad::urgentes()) $this->verUrgentes = false;
     }
 
     public function descartarSugerencia(): void
