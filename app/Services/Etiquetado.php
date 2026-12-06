@@ -167,6 +167,11 @@ class Etiquetado
         '/\b(podria|puede|pueden|podrian)\s+(traermelo|traermelos|mandarmelo|mandarmelos|enviarmelo|enviarmelos)\b/',
         '/\b(ordenare|ordeno|pedire|encargare|me\s+llevare)\b/',
         '/\bquiero\s+de\s+(los|las|la|el)\s+de\b/',
+        // Condicional y futuro: "pediría estos", "me llevaría dos", "compraría el
+        // de noche", "ordenaría esos", "pediré uno". (No "le pido disculpas" ni
+        // "pido información".)
+        '/\b(pediria|pediriamos|pedire|pediremos|me llevaria|llevaria|llevariamos|compraria|comprariamos|ordenaria|encargaria|ocuparia|ocupariamos|querria|me quedaria con)\b(?!\s+(la\s+|el\s+|mas\s+)?(informacion|info|precio|precios|foto|fotos|catalogo|disculpa|disculpas|perdon|favor|que me))/',
+        '/\b(pido|pedimos)\s+(este|esta|estos|estas|ese|esa|esos|esas|uno|una|dos|tres|\d+|el|la|los|las|de\s+(este|ese|estos|esos))\b(?!\s+(informacion|info|precio|disculpa|favor))/',
         // "Quisiéramos probar estos", "vamos a probar esos", "queremos probarlos".
         '/\b(quiero|quisiera|quisieramos|queremos|queria|queriamos|vamos a|voy a|me gustaria)\s+(probar|probarlos|probarlas|probarlo|probarla)\b(?!\s+(la|el)\s+talla)/',
 

@@ -1002,7 +1002,7 @@ trait GuionDiagrama
         if (preg_match('/\b(puede|podria|pueden|podrian) (enviarme|mandarme|enviar|mandar|traerme)\b|\b(enviarme|mandarme|traerme) (un|una|\d|dos|tres) (paquete|paquetes|bolsa|bolsas)\b/', $n)) return true;
         if (preg_match('/^(si+ )?(estos|esos|estas|esas|este|ese|esta|esa)( mism[oa]s?)?( por favor| porfa| xfa)?$/', $n)) return true;
         // "Quisiera este", "quiero esos", "me llevo esta".
-        if (preg_match('/\b(quiero|quisiera|deseo|necesito|ocupo|me llevo|me quedo con)\s+(este|esta|ese|esa|estos|esos|estas|esas)\b/', $n)) return true;
+        if (preg_match('/\b(quiero|quisiera|deseo|necesito|ocupo|me llevo|me quedo con|pediria|pediriamos|pido|me llevaria|compraria|ordenaria|quisieramos probar|queremos probar|vamos a probar)\s+(este|esta|ese|esa|estos|esos|estas|esas)\b/', $n)) return true;
 
         return (bool) preg_match('/\b((esos|esas|estos|estas|este|ese|esta|esa) (voy a querer|quiero|envieme|mandeme|me manda|me envia|esta bien|me gusta|me gustan)'
             . '|(ok |si |bueno )?quiero (unos|unas|uno|una|dos|tres|\d)\b|de (esos|estos|esas|estas) (\d|dos|tres|cuatro)|me (los|lo|las|la) (envia|manda|envian|mandan)'
