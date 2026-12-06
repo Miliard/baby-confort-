@@ -73,6 +73,16 @@ trait GuionDiagrama
         foreach ($mensajes as $m) {
             $this->f->ultimo_mensaje_id = $m->id;
             $t = $this->textoParaEjemplos($m);
+            // Clienta NUEVA que en el primer envío manda también una foto o un
+            // video (del anuncio, de su paquete): antes se callaba y se lo
+            // pasaba a Wil sin saludar. Ahora se le saluda con la tabla de
+            // tallas y se le contesta lo que escribió; la foto la ves en el chat.
+            if ($this->paraWil && ! $this->f->dato('turnos') && ! $this->f->dato('tallas_vistas')
+                && in_array((string) $m->tipo, ['image', 'video'], true)) {
+                $this->paraWil = null;
+                $this->f->poner('foto_al_inicio', true);
+                continue;
+            }
             if ($this->paraWil) break;
             if ($b = $this->botones[$m->id] ?? null) $boton = $b;
             if ($t !== null && $t !== '') $textos[] = $t;
@@ -83,6 +93,11 @@ trait GuionDiagrama
                 $sid = ((array) $this->f->dato('tarjetas', []))[$m->responde_a] ?? $this->dgPresentacionCitada((string) $m->responde_a);
                 if ($sid) $this->f->poner('citada', (string) $sid);
             }
+        }
+
+        // Solo mandó la foto (sin texto) al empezar: igual se le saluda.
+        if (! $this->paraWil && ! $textos && ! $boton && $this->f->dato('foto_al_inicio') && ! $this->f->dato('turnos')) {
+            $textos[] = 'Hola';
         }
 
         if (! $this->paraWil && count($turnos) >= (int) config('asistente.max_turnos_hora', 40)) {
@@ -779,6 +794,10 @@ trait GuionDiagrama
             foreach ((array) config('asistente.tallas_por_edad', []) as [$d, $h, $txt]) {
                 if ($meses >= $d && $meses <= $h) { $pista = $txt; break; }
             }
+            // Primer mensaje con la edad ("precio para niño de 4 años"): antes
+            // se contestaba la edad sin el saludo ni la tabla de tallas.
+            // Primero va la imagen de bienvenida con la tabla; después, lo de la edad.
+            if ($hola !== '' && ! $this->f->dato('tallas_vistas') && $this->dgSaludoConTabla($hola)) $hola = '';
             if ($meses === 0) {
                 // Recién nacido: siempre la talla RN, y solo esa (la S le queda
                 // grande). Si hay, sus fotos. Si no hay, no se le dice "no hay"
@@ -1522,6 +1541,20 @@ trait GuionDiagrama
      * La imagen de la tabla de tallas: una dirección (https://…) o un archivo
      * dentro de public/ (por defecto public/img/tabla-tallas.jpg). Null si no está.
      */
+    /** La imagen de la tabla de tallas con un saludo de pie (sin pregunta: la pregunta va después). */
+    private function dgSaludoConTabla(string $hola): bool
+    {
+        $img = $this->dgImagenTallas();
+        if (! $img) return false;
+        try {
+            \App\Services\WhatsappApi::enviarImagen($this->conv, $img, trim($hola . 'Será un gusto ayudarle 👶💙 Aquí le dejamos nuestra tabla de tallas por peso.'), null, true);
+            $this->f->poner('tallas_vistas', true);
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     private function dgImagenTallas(): ?string
     {
         $img = trim((string) config('asistente.imagen_tallas', ''));
