@@ -77,6 +77,10 @@ Route::post('/whatsapp/conectar', [\App\Http\Controllers\WhatsappConexionControl
     ->middleware(['web', 'auth'])->name('whatsapp.conectar');
 
 // ─── Avisos al teléfono con la aplicación cerrada ────────────────────────────
+// 🗄️ Respaldo de los chats en la computadora de Wil (con clave, sin sesión).
+Route::get('/respaldo/mensajes', [\App\Http\Controllers\RespaldoController::class, 'mensajes'])
+    ->middleware('throttle:60,1')->name('respaldo.mensajes');
+
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/chat/push-clave',   [\App\Http\Controllers\PushController::class, 'clave'])->name('push.clave');
     Route::post('/chat/suscribir',   [\App\Http\Controllers\PushController::class, 'suscribir'])->name('push.suscribir');
