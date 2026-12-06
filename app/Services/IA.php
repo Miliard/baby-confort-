@@ -100,6 +100,39 @@ class IA
         }
     }
 
+    /**
+     * Lo mismo que pedir(), pero siempre con Claude (ANTHROPIC_API_KEY y el
+     * modelo de ANTHROPIC_MODEL), sin importar cuál sea el proveedor general.
+     * Lo usa la orden de envío con IA. null si no hay clave o no contestó.
+     */
+    public static function pedirClaude(string $sistema, string $entrada, float $temp = 0.0, int $maxTokens = 1500): ?string
+    {
+        $clave = (string) env('ANTHROPIC_API_KEY');
+        if ($clave === '' || trim($entrada) === '') return null;
+        try {
+            $r = Http::withHeaders([
+                    'x-api-key'         => $clave,
+                    'anthropic-version' => '2023-06-01',
+                ])->timeout(45)
+                ->post('https://api.anthropic.com/v1/messages', [
+                    'model'       => \App\Services\IaSugerencia::modelo(),
+                    'max_tokens'  => $maxTokens,
+                    'temperature' => $temp,
+                    'system'      => $sistema,
+                    'messages'    => [['role' => 'user', 'content' => $entrada]],
+                ]);
+            if (! $r->successful()) {
+                Log::warning('IA Claude (' . $r->status() . '): ' . mb_substr($r->body(), 0, 200));
+                return null;
+            }
+            $t = trim((string) collect($r->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+            return $t !== '' ? $t : null;
+        } catch (\Throwable $e) {
+            Log::warning('IA Claude: ' . $e->getMessage());
+            return null;
+        }
+    }
+
     private static function conOpenAI(string $sistema, string $entrada, float $temp): ?string
     {
         $cuerpo = [

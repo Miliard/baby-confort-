@@ -1065,6 +1065,10 @@ class Whatsapp extends Page
             if ($this->iaActiva() && \Illuminate\Support\Facades\Cache::add('ia:prio:latido', 1, 60)) {
                 $hizoAlgo = \App\Services\IaPrioridad::clasificarPendientes(8) > 0 || $hizoAlgo;
             }
+            // 📦 Las que ya dieron sus datos: la orden queda armada para revisar.
+            if ($this->iaActiva() && \Illuminate\Support\Facades\Cache::add('ia:orden:latido', 1, 30)) {
+                $hizoAlgo = $this->armarOrdenesIa() || $hizoAlgo;
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('IA prioridad: ' . $e->getMessage());
         }
@@ -1220,6 +1224,79 @@ class Whatsapp extends Page
         if (! \App\Services\IaPrioridad::ranking()) $this->verUrgentes = false;
     }
 
+    // ── 📦 Orden de envío armada por la IA (nunca se manda sola) ──────────
+    //
+    // Cuando la IA de urgencias ve que la clienta ya eligió y ya dio nombre y
+    // dirección (y todavía no se le mandó la orden), se arma la orden con el
+    // mismo "Crear orden" de siempre y queda guardada. Al abrir el chat aparece
+    // en el cuadro con la franja "📦 Orden armada por la IA": se revisa y se
+    // manda con Enviar, o se descarta. Los chats que atiende el asistente no:
+    // él arma su propia orden.
+
+    public bool $ordenIa = false;
+
+    /** La orden guardada de ese chat, si sigue vigente (misma clienta, nada nuevo después). */
+    private function ordenIaDe(int $convId): ?array
+    {
+        $o = \Illuminate\Support\Facades\Cache::get('ia:orden:' . $convId);
+        if (! is_array($o) || blank($o['texto'] ?? null)) return null;
+        $ult = (int) WaMensaje::where('conversacion_id', $convId)->where('direccion', 'entrante')->max('id');
+        return $ult === (int) ($o['ultimo'] ?? 0) ? $o : null;
+    }
+
+    /** ¿Ese chat tiene la orden lista para revisar? (para la ventana de urgencias) */
+    public function tieneOrdenIa(int $convId): bool
+    {
+        return $this->ordenIaDe($convId) !== null;
+    }
+
+    /** Arma las órdenes que tocan (de a 2 por vuelta). true si armó alguna. */
+    private function armarOrdenesIa(): bool
+    {
+        $hizo = false; $n = 0;
+        foreach (\App\Services\IaPrioridad::ranking() as $id => $p) {
+            if (empty($p['orden']) || ! empty($p['asistente'])) continue;
+            $c = \Illuminate\Support\Facades\Cache::get('ia:orden:' . $id);
+            if (is_array($c) && (int) ($c['ultimo'] ?? 0) === (int) $p['ultimo']) continue;          // ya armada
+            if ((int) \Illuminate\Support\Facades\Cache::get('ia:orden:no:' . $id) === (int) $p['ultimo']) continue;   // la descartaste
+            $conv = WaConversacion::find($id);
+            if (! $conv) continue;
+            try {
+                $o = $this->textoOrden($conv);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Orden IA: ' . $e->getMessage());
+                continue;
+            }
+            \Illuminate\Support\Facades\Cache::put('ia:orden:' . $id, ['ultimo' => (int) $p['ultimo'], 'texto' => $o['texto'], 'ts' => now()->timestamp], now()->addDays(2));
+            $hizo = true;
+
+            if ($id !== $this->abierta) {
+                Notification::make()
+                    ->title('📦 Orden lista para revisar: ' . $conv->titulo())
+                    ->body(($p['motivo'] ?? '') . ' · La IA la armó: revísala antes de mandarla.')
+                    ->success()->persistent()
+                    ->actions([
+                        \Filament\Notifications\Actions\Action::make('abrir')->label('Abrir chat')->button()
+                            ->url(static::getUrl(['chat' => $id])),
+                    ])
+                    ->send();
+            }
+            if (++$n >= 2) break;
+        }
+        return $hizo;
+    }
+
+    public function descartarOrdenIa(): void
+    {
+        if ($this->abierta) {
+            $o = \Illuminate\Support\Facades\Cache::get('ia:orden:' . $this->abierta);
+            if (is_array($o)) \Illuminate\Support\Facades\Cache::put('ia:orden:no:' . $this->abierta, (int) ($o['ultimo'] ?? 0), now()->addDays(2));
+            \Illuminate\Support\Facades\Cache::forget('ia:orden:' . $this->abierta);
+        }
+        $this->texto = '';
+        $this->ordenIa = false;
+    }
+
     public function descartarSugerencia(): void
     {
         $this->texto = '';
@@ -1232,7 +1309,15 @@ class Whatsapp extends Page
         $this->limiteMensajes = 50;
         $this->texto = '';
         $this->sugerencia = null;
+        $this->ordenIa = false;
         $this->pestana = 'chat';
+
+        // 📦 Si la IA ya le dejó la orden de envío armada, va en el cuadro.
+        if ($this->iaActiva() && ($o = $this->ordenIaDe($id))) {
+            $this->texto = $o['texto'];
+            $this->ordenIa = true;
+            $this->cajaGrande = true;
+        }
 
         // Una foto que quedó esperando en otro chat no se va con este.
         $this->rapidaFoto = null;
@@ -1504,6 +1589,10 @@ class Whatsapp extends Page
 
         // ✨ Si era una sugerencia de la IA: se anota si salió igual, corregida o
         // reemplazada (para saber cuánto acierta).
+        if ($texto !== '' && $this->ordenIa && $this->abierta) {
+            \Illuminate\Support\Facades\Cache::forget('ia:orden:' . $this->abierta);
+            $this->ordenIa = false;
+        }
         if ($texto !== '' && $this->sugerencia) {
             \App\Services\IaSugerencia::anotarEnvio($this->sugerencia, $texto);
             $this->sugerencia = null;
@@ -3713,10 +3802,13 @@ class Whatsapp extends Page
      * productos y los montos, mandarla, y después procesarla con el botón que
      * aparece debajo del mensaje.
      */
-    public function plantillaOrden(): void
+    /**
+     * El texto de la orden de envío de un chat (lo que pone "Crear orden").
+     * Aparte para que también la pueda armar sola la 📦 orden automática.
+     * [texto, leyo (salió de leer el chat), cliente (la libreta)]
+     */
+    private function textoOrden(WaConversacion $conv): array
     {
-        $conv = $this->conversacion();
-        if (! $conv) return;
 
         // Base: lo que ya sabemos de la libreta, de entregas anteriores.
         $cliente = $conv->cliente();
@@ -3870,7 +3962,7 @@ class Whatsapp extends Page
             }
         }
 
-        $this->texto = "\u{1F4E6} Orden de Env\u{ED}o: \u{1F69A}\n"
+        $texto = "\u{1F4E6} Orden de Env\u{ED}o: \u{1F69A}\n"
             . "\u{2705} Nombre completo: {$nombre}\n"
             . "\u{2705} Tel\u{E9}fono: {$telefono}\n"
             . "\u{2705} Municipio: {$municipio}\n"
@@ -3882,6 +3974,18 @@ class Whatsapp extends Page
             // guía en la cola. Así, mirando el chat, se sabe de un vistazo
             // cuáles órdenes ya se procesaron y cuáles quedaron a medias.
             . "\u{2728} \u{A1}Gracias por tu preferencia! Tu pedido estar\u{E1} en camino muy pronto";
+
+        return ['texto' => $texto, 'leyo' => $leyo, 'cliente' => $cliente];
+    }
+
+    public function plantillaOrden(): void
+    {
+        $conv = $this->conversacion();
+        if (! $conv) return;
+        $o = $this->textoOrden($conv);
+        $cliente = $o['cliente'];
+        $leyo = $o['leyo'];
+        $this->texto = $o['texto'];
 
         $this->pestana = 'chat';
 

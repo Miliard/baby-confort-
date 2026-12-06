@@ -33,7 +33,7 @@ class LeerOrdenIA
 
     public static function disponible(): bool
     {
-        return IA::disponible();
+        return IaSugerencia::activa() || IA::disponible();
     }
 
     /** true si en la última lectura la IA no contestó (tardó, sin saldo, etc.). */
@@ -102,7 +102,12 @@ class LeerOrdenIA
         // Temperatura en cero: esto es extraer, no redactar. Acá no queremos
         // ni una pizca de variación — el mismo texto tiene que dar siempre el
         // mismo resultado, si no no hay forma de confiar ni de probarlo.
-        $datos = IA::json(IA::pedir(static::instrucciones(), $charla, 0.0));
+        // Con Claude si está su clave (es el que conoce el negocio: va con el
+        // 📘 manual); si no, con el proveedor de siempre.
+        $crudo = IaSugerencia::activa()
+            ? IA::pedirClaude(static::instrucciones() . "\n\n" . IaManual::texto(), $charla, 0.0)
+            : IA::pedir(static::instrucciones(), $charla, 0.0);
+        $datos = IA::json($crudo);
 
         // Que no contestara no es lo mismo que "no encontró nada", y hay que
         // poder distinguirlo: si la IA no respondió, quien llama lo avisa en

@@ -2167,6 +2167,12 @@
                         @if($this->iaActiva())
                             <span wire:key="ia-auto-{{ $abierta }}" x-data x-init="$wire.sugerirSiToca()" style="display:none"></span>
                         @endif
+                        @if($ordenIa)
+                            <div class="wa-iasug" style="border-color:#2e9e6b;background:rgba(46,158,107,.10)">
+                                <span>📦 <b>Orden armada por la IA</b> — revisa nombre, dirección, productos y total antes de enviar.</span>
+                                <button type="button" class="wa-mini" wire:click="descartarOrdenIa">Descartar</button>
+                            </div>
+                        @endif
                         @if($sugerencia)
                             <div class="wa-iasug">
                                 <span>✨ <b>Sugerencia de la IA</b> — revísala antes de enviar. Si no te sirve, bórrala.</span>
@@ -2797,6 +2803,7 @@
                         <div style="font-weight:700">{{ $u['conv']->titulo() }}
                             <span style="font-weight:700;font-size:11px;color:{{ $col }};margin-left:4px">{{ $u['urgencia'] }}/10 · {{ $u['categoria'] }}</span>
                             @if($u['asistente'])<span style="font-size:11px;opacity:.7" title="Lo está atendiendo el asistente automático">🤖</span>@endif
+                            @if($this->tieneOrdenIa($uid))<span style="font-size:11px;font-weight:700;color:#2e9e6b;margin-left:4px" title="La IA ya le armó la orden de envío: ábrelo para revisarla">📦 orden lista</span>@endif
                         </div>
                         <div style="font-size:13px;opacity:.85">{{ $u['motivo'] }}</div>
                         <div style="font-size:11px;opacity:.6">Espera hace {{ $min < 60 ? $min . ' min' : floor($min / 60) . ' h ' . ($min % 60) . ' min' }}</div>

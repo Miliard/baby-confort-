@@ -137,6 +137,7 @@ class IaPrioridad
                     'ultimo'    => $pend[$id]['ultimo'],
                     'nivel'     => $nivel,
                     'urgencia'  => $pts,
+                    'orden'     => ! empty($o['orden']),
                     'motivo'    => mb_substr(trim((string) ($o['motivo'] ?? '')), 0, 120),
                     'categoria' => mb_substr(trim((string) ($o['categoria'] ?? '')), 0, 30),
                 ], now()->addDays(2));
@@ -222,7 +223,8 @@ class IaPrioridad
             'Revisa también los chats donde contestó el ASISTENTE automático: si la clienta ya está decidida o el asistente no le entendió (le repite la pregunta, le contesta otra cosa), súbele la urgencia.',
             '',
             'Responde SOLO con un JSON así, un objeto por chat y nada más:',
-            '[{"chat": 123, "prioridad": "alta", "urgencia": 9, "categoria": "quiere comprar", "motivo": "pidió 2 paquetes M y espera el total"}]',
+            '[{"chat": 123, "prioridad": "alta", "urgencia": 9, "categoria": "quiere comprar", "motivo": "pidió 2 paquetes M y espera el total", "orden": false}]',
+            'orden: true SOLO si ya se puede armar la orden de envío: la clienta ya eligió qué lleva (producto o talla) Y ya dio su nombre y su dirección (o dijo que es a la misma dirección de antes), Y después de eso la TIENDA o el ASISTENTE todavía no le mandó la "Orden de Envío". Si falta algo de eso, false.',
             'urgencia: de 1 a 10 (10 = lista para comprar o ya pagó; 1 = solo un gracias). Sirve para ordenar los chats.',
             'categoria: una de "quiere comprar", "pago", "reclamo", "su pedido", "entrega", "insiste", "asistente no entendió", "pregunta", "otro".',
             'motivo: máximo 12 palabras, en español, lo concreto que pidió (sin inventar nada que no esté en el chat).',

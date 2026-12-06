@@ -67,7 +67,7 @@ class IaSugerencia
                 if ($img) $contenido[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $img[0], 'data' => $img[1]]];
             }
 
-            $pedido = static::ficha($conv)
+            $pedido = IaManual::ahora() . "\n\n" . static::ficha($conv)
                 . "\n\nEJEMPLOS REALES DE CÓMO CONTESTA LA TIENDA (casos parecidos, solo para copiar el tono; los datos de esos ejemplos NO son de esta clienta):\n"
                 . ($ejemplos ? implode("\n---\n", $ejemplos) : '(no hay)')
                 . "\n\nCONVERSACIÓN (lo más nuevo al final):\n" . implode("\n", $lineas)
@@ -83,7 +83,7 @@ class IaSugerencia
                 'system'     => [
                     // Las reglas y el catálogo casi no cambian: se guardan en caché
                     // del lado de Anthropic y salen mucho más baratos.
-                    ['type' => 'text', 'text' => static::reglas() . "\n\n" . static::guion() . "\n\n" . static::catalogo(), 'cache_control' => ['type' => 'ephemeral']],
+                    ['type' => 'text', 'text' => static::reglas() . "\n\n" . IaManual::texto() . "\n\n" . static::guion() . "\n\n" . static::catalogo(), 'cache_control' => ['type' => 'ephemeral']],
                 ],
                 'messages'   => [['role' => 'user', 'content' => $contenido]],
             ]);
