@@ -451,6 +451,9 @@
      pasar por todo el menú cada vez que cambia de pantalla. --}}
 <a class="saltar" href="#contenido">Saltar al contenido</a>
 
+{{-- 🎄 Navidad: del 1 de diciembre al 6 de enero (TEMPORADA_NAVIDAD=false lo apaga). --}}
+@include('store._navidad')
+
 <div x-data>
     {{-- Header --}}
     @php
