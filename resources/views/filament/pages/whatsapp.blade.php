@@ -406,6 +406,10 @@
                   border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;cursor:pointer;font-family:inherit}
     .wa-cal-listo:hover{background:rgba(249,115,22,.12)}
     .wa-quien{font-size:10.5px;color:#4aa3df;font-weight:700}
+    .wa-selbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;
+               background:rgba(46,158,107,.12);border-bottom:1px solid rgba(46,158,107,.4);font-size:13px}
+    .wa-sel{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:18px;height:18px;accent-color:#2e9e6b}
+    .wa-item:has(.wa-sel){padding-left:34px}
     /* 📅 Pedido para otro día y 🕓 historial de etiquetas. */
     .wa-entrega{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 10px 0;padding:8px 12px;
                 border-radius:10px;font-size:13px;line-height:1.4;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45)}
@@ -1344,6 +1348,12 @@
                     @if($sinLeer > 0)<span class="wa-fil-n">{{ $sinLeer }}</span>@endif
                 </button>
 
+                {{-- ☑ Marcar varios como leídos de una vez (sin abrirlos). --}}
+                <button type="button" wire:click="alternarModoSeleccion"
+                        class="wa-fil {{ $modoSeleccion ? 'on' : '' }}" style="--c:#2e9e6b"
+                        aria-pressed="{{ $modoSeleccion ? 'true' : 'false' }}"
+                        title="Marcar varios chats como leídos de una vez">☑ Marcar leídos</button>
+
                 {{-- 🔥 Las que están por comprar y esperan respuesta: primero la
                      de más interés y la que más espera. El número cuenta las
                      🔥🔥🔥 (pegó orden, mandó datos, dice que lo quiere, pide el total). --}}
@@ -1387,6 +1397,14 @@
         </div>
 
         <div class="wa-lista">
+            @if($modoSeleccion)
+                <div class="wa-selbar">
+                    <b>{{ count($seleccion) }} marcados</b>
+                    <button type="button" class="wa-mini" wire:click="seleccionarTodos">Todos los de la lista</button>
+                    <button type="button" class="wa-mini" wire:click="marcarSeleccionLeidos" @disabled(! count($seleccion))>✓ Marcar como leídos</button>
+                    <button type="button" class="wa-mini" wire:click="alternarModoSeleccion">Cancelar</button>
+                </div>
+            @endif
             @forelse($this->conversaciones() as $c)
                 {{-- Esta fila era un <button>. Dejó de serlo para que el chinche
                      de fijar pueda ser un botón de verdad adentro: un botón
@@ -1394,12 +1412,16 @@
                      hacen cualquier cosa con él. Ahora es un div que se
                      comporta como botón — con rol y con teclado, para que siga
                      funcionando sin ratón. --}}
-                <div wire:click="abrir({{ $c->id }})" wire:key="conv-{{ $c->id }}"
+                <div wire:click="{{ $modoSeleccion ? 'alternarSeleccion(' . $c->id . ')' : 'abrir(' . $c->id . ')' }}" wire:key="conv-{{ $c->id }}"
                      role="button" tabindex="0"
                      x-on:keydown.enter.prevent="$wire.abrir({{ $c->id }})"
                      x-on:keydown.space.prevent="$wire.abrir({{ $c->id }})"
                      class="wa-item {{ $abierta === $c->id ? 'on' : '' }}">
 
+                    @if($modoSeleccion)
+                        <input type="checkbox" class="wa-sel" tabindex="-1" aria-label="Seleccionar el chat de {{ $c->titulo() }}"
+                               @checked(in_array($c->id, $seleccion, true)) style="pointer-events:none">
+                    @endif
                     <span class="wa-hora">{{ $c->horaUltimo() }}</span>
 
                     <span class="wa-nom">

@@ -1140,6 +1140,46 @@ class Whatsapp extends Page
         if ($conv) $this->ponerLeida($conv);
     }
 
+    // ── ☑ Marcar varios como leídos de una vez ────────────────────────────
+
+    public bool $modoSeleccion = false;
+    public array $seleccion = [];
+
+    public function alternarModoSeleccion(): void
+    {
+        $this->modoSeleccion = ! $this->modoSeleccion;
+        $this->seleccion = [];
+    }
+
+    public function alternarSeleccion(int $id): void
+    {
+        $this->seleccion = in_array($id, $this->seleccion, true)
+            ? array_values(array_diff($this->seleccion, [$id]))
+            : array_merge($this->seleccion, [$id]);
+    }
+
+    /** Marca todos los de la lista que se está viendo (con el filtro puesto). */
+    public function seleccionarTodos(): void
+    {
+        $this->seleccion = $this->consultaConversaciones(false)->where('sin_leer', '>', 0)
+            ->limit(300)->pluck('id')->map(fn ($i) => (int) $i)->all();
+    }
+
+    /** Los marcados → leídos (sin abrirlos). Solo en el panel: no manda las azules. */
+    public function marcarSeleccionLeidos(): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $this->seleccion)));
+        if (! $ids) {
+            Notification::make()->title('No marcaste ningún chat')->warning()->send();
+            return;
+        }
+        $n = WaConversacion::whereIn('id', $ids)->where('sin_leer', '>', 0)->update(['sin_leer' => 0]);
+        $this->seleccion = [];
+        $this->modoSeleccion = false;
+        try { \Illuminate\Support\Facades\Cache::forget('wa:cuenta_etiquetas'); } catch (\Throwable $e) {}
+        Notification::make()->title('✓ ' . $n . ($n === 1 ? ' chat marcado como leído' : ' chats marcados como leídos'))->success()->send();
+    }
+
     /** La flecha de volver del teléfono: cierra el chat y muestra la lista. */
     public function cerrarChat(): void
     {
