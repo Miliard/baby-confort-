@@ -167,6 +167,8 @@ class Etiquetado
         '/\b(podria|puede|pueden|podrian)\s+(traermelo|traermelos|mandarmelo|mandarmelos|enviarmelo|enviarmelos)\b/',
         '/\b(ordenare|ordeno|pedire|encargare|me\s+llevare)\b/',
         '/\bquiero\s+de\s+(los|las|la|el)\s+de\b/',
+        // "Quisiéramos probar estos", "vamos a probar esos", "queremos probarlos".
+        '/\b(quiero|quisiera|quisieramos|queremos|queria|queriamos|vamos a|voy a|me gustaria)\s+(probar|probarlos|probarlas|probarlo|probarla)\b(?!\s+(la|el)\s+talla)/',
 
         // Vuelve por algo que estaba agotado: "aún no tienen de estos", "ya
         // hay de los que pido siempre", "ya les vino de este pamper", "ya
