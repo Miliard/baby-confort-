@@ -24,6 +24,8 @@ class Entender
         $t = preg_replace('/\b(emvio|embio|enbio)(s?)\b/u', 'envio$2', $t);
         // "presio", "presios": precio mal escrito.
         $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
+        // "la tala más pequeña": talla mal escrita.
+        $t = preg_replace('/\btala(s?)\b/u', 'talla$1', $t);
 
         return trim(preg_replace('/\s+/u', ' ', $t));
     }
@@ -96,7 +98,10 @@ class Entender
         // se reconoció: si no, "extra grande" también sería "grande" (L).
         // Las marcadas con * no valen en modo estricto.
         $reglas = [
-            'RN'   => ['/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\b(resien|recien|resi?en)\s*na[cs]\w*\b/', '/\b(resien|recien) nadid\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
+            // "La talla más pequeña", "el más chiquito que tienen": es la RN (no
+            // la S por la palabra "pequeña"). "UNA talla más pequeña" no: esa
+            // es relativa y la ve dgTallaRelativa.
+            'RN'   => ['/\b(la|el|cual es la|cual es el)\s+(talla\s+)?mas\s+(pequen[oa]|chiquit[oa]|chic[oa])\b/', '/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\b(resien|recien|resi?en)\s*na[cs]\w*\b/', '/\b(resien|recien) nadid\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
             '8 A 14 AÑOS' => ['/\b8\s*(a|al|-)?\s*1[45]\b/', '/\bocho a (catorce|quince)\b/', '/\btalla especial\b/'],
             '4 A 7 AÑOS'  => ['/\b4\s*(a|al|-)?\s*7\b(?!\s*(\d|dias|horas))/', '/\bcuatro a siete\b/'],
             'XXXL' => ['/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],

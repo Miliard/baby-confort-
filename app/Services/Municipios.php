@@ -55,6 +55,34 @@ class Municipios
         return static::IGUALES[static::normalizar($d)] ?? $d;
     }
 
+    /**
+     * Nombres que la gente usa y que no son municipio en la lista, con el
+     * municipio que les corresponde. "Haces envíos a Lourdes" es Colón.
+     */
+    private const OTROS_NOMBRES = [
+        'lourdes'        => 'Colón',
+        'lourdes colon'  => 'Colón',
+        'ciudad merliot' => 'Antiguo Cuscatlán',
+    ];
+
+    /**
+     * Si el texto es solo un departamento ("La Paz", "de Morazán") y no un
+     * municipio: el departamento, para preguntarle de qué municipio. Si no, null.
+     */
+    public static function soloDepartamento(?string $texto): ?string
+    {
+        if (static::buscarEn($texto)) return null;
+        $t = preg_replace('/\b(de|del|el|la|departamento|depto|dpto|soy|somos|desde|aqui|en|zona)\b/u', ' ', ' ' . static::normalizar($texto) . ' ');
+        $t = preg_replace('/\b(este|oeste|centro|norte|sur)\b/u', ' ', $t);
+        $t = trim(preg_replace('/\s+/u', ' ', $t));
+        foreach (static::departamentos() as $d) {
+            $nd = trim(preg_replace('/\b(de|del|el|la)\b/u', ' ', static::normalizar($d)));
+            $nd = trim(preg_replace('/\s+/u', ' ', $nd));
+            if ($nd !== '' && $t === $nd) return $d;
+        }
+        return null;
+    }
+
     /** El listado con las llaves ya normalizadas, para buscar rápido. */
     private static function tabla(): array
     {
@@ -74,6 +102,12 @@ class Municipios
                     (array) $departamento
                 ),
             ];
+        }
+
+        // Otros nombres ("Lourdes" → Colón).
+        foreach (static::OTROS_NOMBRES as $otro => $muni) {
+            $k = static::normalizar($muni);
+            if (isset($tabla[$k]) && ! isset($tabla[$otro])) $tabla[$otro] = $tabla[$k];
         }
 
         // Y lo que traiga el catálogo de Sistrack que acá falte.

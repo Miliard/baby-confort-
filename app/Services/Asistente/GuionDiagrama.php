@@ -134,6 +134,22 @@ trait GuionDiagrama
             return;
         }
 
+        // "¿Y cuál le sigue a la de recién nacido?", "¿qué talla sigue después
+        // de la M?": la talla siguiente (no es que eligió la RN).
+        if (preg_match('/\b(cual|que talla|que)\s+(le\s+)?sigue\b|\b(la|que)\s+(talla\s+)?siguiente\b|\bdespues\s+de\s+(la\s+)?(talla\s+)?(rn|recien nacid\w*|s|m|l|xl|xxl)\b/', $n)
+            && ($this->dgTallas($texto) || preg_match('/\btallas?\b/', $n))) {
+            $base = ($this->dgTallas($texto)[0] ?? null) ?: (((array) $f->dato('tallas', []))[0] ?? null);
+            $orden = array_map('mb_strtoupper', (array) config('asistente.tallas', []));
+            $i = $base !== null ? array_search(mb_strtoupper((string) $base), $orden, true) : false;
+            if ($i !== false && isset($orden[$i + 1])) {
+                $sig = $orden[$i + 1];
+                $f->poner('dpaso', 'talla');
+                $f->quitar('carrito', 'elegido');
+                $this->dgConTalla($sig, $hola . 'Después de la *' . $this->bonita((string) $base) . '* sigue la talla *' . $this->bonita($sig) . "* 👇\n\n");
+                return;
+            }
+        }
+
         // "Y otro de talla M", "otro más", "también uno de…" cuando ya eligió
         // algo: un pedido de varios productos lo armás vos.
         if ((array) $f->dato('carrito', []) && preg_match('/^\s*(y )?(otro|otra|uno mas|otro mas|tambien (otro|otra|uno|una)|ademas (otro|otra|uno|una))\b/', $n)) {
@@ -3118,6 +3134,7 @@ trait GuionDiagrama
             // En vez del municipio pregunta por una talla ("y la M a qué
             // precio"): se sigue con la talla.
             if ($this->dgTallas($texto) || Entender::peso($texto)) { $this->dgTalla($texto, ''); return; }
+            if ($this->dgSoloDepartamento($texto, 'municipio')) return;
             if ($this->dgEsperarMunicipio($texto)) return;
             if ((Entender::esCortesia($texto) || Entender::siNo($texto) === true) && ! $f->dato('muni_repetido')) {
                 $f->poner('muni_repetido', true);
@@ -3134,6 +3151,21 @@ trait GuionDiagrama
             return;
         }
         $this->dgDespuesDelMunicipio();
+    }
+
+    /**
+     * Contestó solo el departamento ("La paz"): se le pregunta de qué municipio,
+     * con el nombre de antes del reordenamiento (es el que usa Express).
+     * Antes se quedaba callado esperando el mensaje siguiente.
+     */
+    private function dgSoloDepartamento(string $texto, string $paso): bool
+    {
+        $d = Municipios::soloDepartamento($texto);
+        if (! $d) return false;
+        $ej = array_slice(Municipios::deDepartamento($d), 0, 3);
+        $this->dgDecir('¿De qué municipio de *' . $d . '* nos escribe? 😊'
+            . ($ej ? ' Por ejemplo: ' . implode(', ', $ej) . '.' : ''), $paso);
+        return true;
     }
 
     /**
@@ -3192,6 +3224,7 @@ trait GuionDiagrama
                 $this->dgTalla($texto, '');
                 return;
             }
+            if (! $m && $this->dgSoloDepartamento($texto, 'muni_envio')) return;
             if (! $m && $this->dgEsperarMunicipio($texto)) return;
             // En vez del municipio dijo la talla o el peso: se sigue con eso.
             if ($volver === 'talla' && ($this->dgTallas($texto) || Entender::peso($texto))) {
