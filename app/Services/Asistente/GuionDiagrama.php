@@ -28,6 +28,43 @@ use App\Services\Municipios;
  */
 trait GuionDiagrama
 {
+    /**
+     * El cliente respondió citando un mensaje NUESTRO que no está en el mapa de
+     * tarjetas del asistente: una tarjeta del catálogo mandada a mano ("*Calzoncito
+     * de día.* … *Talla:* L"), el video o las fotos de cómo queda ("Así quedan
+     * puestos los *Magic*"). Se reconoce el producto por el nombre escrito y la
+     * talla por "Talla X" (o la que está viendo). null si no se reconoce.
+     */
+    private function dgPresentacionCitada(string $waId): ?string
+    {
+        try {
+            $q = \App\Models\WaMensaje::where('conversacion_id', $this->conv->id)->where('wa_message_id', $waId)->first();
+            if (! $q || $q->direccion !== 'saliente' || trim((string) $q->texto) === '') return null;
+            $t = (string) $q->texto;
+            $nt = Entender::normalizar($t);
+
+            $talla = null;
+            $raw = str_replace('*', '', $t);
+            // "Talla: L" (catálogo del panel) o "Talla L (20–31 lb)" (tarjeta del asistente).
+            if (preg_match('/Talla:\s*([^\n(]+)/iu', $raw, $mt)
+                || preg_match('/\bTalla\s+(RN|S|M|L|XL|XXL|XXXL|\d+\s*a\s*\d+\s*años)\b/iu', $raw, $mt)) {
+                $talla = mb_strtoupper(trim($mt[1]));
+            }
+            if (! $talla) $talla = mb_strtoupper((string) (((array) $this->f->dato('tallas', []))[0] ?? ''));
+            if ($talla === '') return null;
+
+            $mejor = null; $largo = 0;
+            foreach (ProductSize::with('product')->get() as $s) {
+                if (! $s->product || mb_strtoupper(trim((string) $s->size)) !== $talla) continue;
+                $nom = Entender::normalizar(preg_replace('/\s*\(.*$/u', '', (string) $s->product->name));
+                if ($nom !== '' && str_contains($nt, $nom) && mb_strlen($nom) > $largo) { $mejor = $s; $largo = mb_strlen($nom); }
+            }
+            return $mejor ? (string) $mejor->id : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     private function correrConDiagrama($mensajes, array $turnos): void
     {
         $textos = [];
@@ -39,8 +76,12 @@ trait GuionDiagrama
             if ($this->paraWil) break;
             if ($b = $this->botones[$m->id] ?? null) $boton = $b;
             if ($t !== null && $t !== '') $textos[] = $t;
-            if ($m->responde_a && ($sid = ((array) $this->f->dato('tarjetas', []))[$m->responde_a] ?? null)) {
-                $this->f->poner('citada', (string) $sid);
+            if ($m->responde_a) {
+                // La tarjeta la mandó el asistente: ya se sabe cuál es. Si no
+                // (la mandaste vos desde el catálogo, o es el video / las fotos
+                // de cómo queda), se lee del texto del mensaje citado.
+                $sid = ((array) $this->f->dato('tarjetas', []))[$m->responde_a] ?? $this->dgPresentacionCitada((string) $m->responde_a);
+                if ($sid) $this->f->poner('citada', (string) $sid);
             }
         }
 
