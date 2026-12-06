@@ -1668,12 +1668,7 @@
                             title="Historial de etiquetas de este chat">🕓 Historial</button>
                     @if($this->iaActiva())
                         @php $iaM = $this->iaModoChat(); @endphp
-                        <button type="button" class="wa-etq" style="--c:#8b5cf6" wire:click="sugerirAhora"
-                                wire:loading.attr="disabled" wire:target="sugerirAhora"
-                                title="La IA escribe una respuesta en el cuadro. No envía nada.">
-                            <span wire:loading.remove wire:target="sugerirAhora">✨ Sugerir ahora</span>
-                            <span wire:loading wire:target="sugerirAhora">✨ Pensando…</span>
-                        </button>
+                        {{-- "✨ Sugerir" se pasó al lado de Enviar (en el teléfono quedaba muy arriba). --}}
                         <button type="button" class="wa-etq {{ $iaM !== 'auto' ? 'on' : '' }}" style="--c:#8b5cf6"
                                 wire:click="ponerIaChat('{{ $iaM === 'auto' ? 'si' : ($iaM === 'si' ? 'no' : 'auto') }}')"
                                 title="En este chat: Automático (sigue el interruptor general) → Siempre → Nunca">
@@ -2220,6 +2215,17 @@
                             class="wa-enviar-fijo">
                             Enviar
                         </x-filament::button>
+                        @endif
+
+                        {{-- ✨ Sugerir: la IA escribe una respuesta en el cuadro (no envía
+                             nada). Al lado de Enviar para tenerlo a mano en el teléfono. --}}
+                        @if($this->iaActiva())
+                            <button type="button" class="wa-chip" style="border-color:#8b5cf6;color:#8b5cf6;font-weight:700"
+                                    wire:click="sugerirAhora" wire:loading.attr="disabled" wire:target="sugerirAhora"
+                                    title="La IA escribe una respuesta en el cuadro. No envía nada.">
+                                <span wire:loading.remove wire:target="sugerirAhora">✨ Sugerir</span>
+                                <span wire:loading wire:target="sugerirAhora">✨ Pensando…</span>
+                            </button>
                         @endif
 
                         {{-- Acá iba "✨ Mejorar" (corregir con IA). Se quitó a pedido
