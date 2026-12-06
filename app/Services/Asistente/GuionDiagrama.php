@@ -2392,6 +2392,36 @@ trait GuionDiagrama
             if ($lin) { $this->dgDecir("Con gusto 😊 Estas son todas las de su talla:\n" . implode("\n", $lin), 'opciones'); return; }
         }
 
+        // "Si el niño pesa 126", "pesa 60 libras": dice el peso mirando las
+        // tarjetas. Es preguntar si le queda, NO elegir (7300 6980: se tomaba
+        // como que eligió y se le pedía el municipio).
+        if (($p = Entender::peso($texto)) && $this->dgCantidadEn($texto) === null
+            && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
+            $lb = ($p['kg'] ?? null) !== null ? (float) $p['kg'] * 2.2046 : ((float) ($p['valor'] ?? 0) >= 40 ? (float) $p['valor'] : null);
+            $t0 = (string) (((array) $f->dato('tallas', []))[0] ?? '');
+            $r = $t0 !== '' ? $this->guionRangoLb(mb_strtoupper($t0)) : null;
+            if ($lb !== null && $r) {
+                $f->quitar('citada');
+                $f->poner('peso_lb', round($lb, 1));
+                $v = rtrim(rtrim(number_format($lb, 1), '0'), '.');
+                $pl = $this->pesoDe($t0);
+                if ($lb >= $r[0] && $lb <= $r[1]) {
+                    $justo = ($r[1] - $lb) <= 6 ? ', justo en el límite de esa talla' : '';
+                    $this->dgDecir('Sí 😊 Con ' . $v . ' libras le queda la talla *' . $this->bonita($t0) . '*' . ($pl !== '' ? ' (' . $pl . ')' : '') . $justo . '.', 'opciones');
+                    return;
+                }
+                if ($lb > 126) { $this->pasarAWil('dice que pesa ' . $v . ' lb (más que la talla más grande)', false); return; }
+                $otra = $this->dgTallasPorPeso($lb)[0] ?? null;
+                if ($otra && mb_strtoupper($otra) !== mb_strtoupper($t0)) {
+                    $nombre = $otra;
+                    foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === mb_strtoupper($otra)) $nombre = $td;
+                    $f->poner('tallas', []);
+                    $this->dgConTalla($nombre, 'Con ' . $v . ' libras le queda mejor la talla *' . $this->bonita($nombre) . "* 😊 👇\n\n");
+                    return;
+                }
+            }
+        }
+
         // "¿Esta le quedaría a un bebé de 2 meses?", "¿le sirve a mi niña?":
         // PREGUNTA si le queda, no elige (antes se tomaba como que la quería).
         if (preg_match('/\b(le|les)\s+(quedaria|quedarian|quedara|queda|quedan|serviria|servirian|sirve|sirven)\b|\bes\s+para\s+(un|una)\s+(bebe|nino|nina)\b/', $n0)
