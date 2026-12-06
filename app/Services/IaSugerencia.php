@@ -67,7 +67,8 @@ class IaSugerencia
                 if ($img) $contenido[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $img[0], 'data' => $img[1]]];
             }
 
-            $pedido = "EJEMPLOS REALES DE CÓMO CONTESTA LA TIENDA (casos parecidos):\n"
+            $pedido = static::ficha($conv)
+                . "\n\nEJEMPLOS REALES DE CÓMO CONTESTA LA TIENDA (casos parecidos, solo para copiar el tono; los datos de esos ejemplos NO son de esta clienta):\n"
                 . ($ejemplos ? implode("\n---\n", $ejemplos) : '(no hay)')
                 . "\n\nCONVERSACIÓN (lo más nuevo al final):\n" . implode("\n", $lineas)
                 . "\n\nEscribe SOLO el siguiente mensaje de la TIENDA para la clienta. Nada más.";
@@ -82,7 +83,7 @@ class IaSugerencia
                 'system'     => [
                     // Las reglas y el catálogo casi no cambian: se guardan en caché
                     // del lado de Anthropic y salen mucho más baratos.
-                    ['type' => 'text', 'text' => static::reglas() . "\n\n" . static::catalogo(), 'cache_control' => ['type' => 'ephemeral']],
+                    ['type' => 'text', 'text' => static::reglas() . "\n\n" . static::guion() . "\n\n" . static::catalogo(), 'cache_control' => ['type' => 'ephemeral']],
                 ],
                 'messages'   => [['role' => 'user', 'content' => $contenido]],
             ]);
@@ -128,7 +129,89 @@ class IaSugerencia
             '- Si mandó una foto de un paquete de otra marca, di qué talla nuestra le corresponde por el peso que dice el paquete.',
             '- No prometas fechas exactas de entrega ni hables de pedidos ya hechos: eso lo revisa la tienda.',
             '- Responde solo con el texto del mensaje, sin comillas ni explicaciones.',
+            '',
+            'NUNCA INVENTES DATOS:',
+            '- Nombre, dirección, municipio, teléfono, peso, talla, cantidad, total o fecha: solo si están en la FICHA DE LA CLIENTA o la clienta los escribió en el chat. Si falta uno, pregúntalo; no lo supongas.',
+            '- Precios y existencias: solo del CATÁLOGO DE HOY. Si una presentación no aparece ahí, no la ofrezcas.',
+            '- El total = precio × cantidad + envío. Si no tienes los tres datos seguros, no des un total: pregunta lo que falta.',
+            '- Si no sabes algo (un pedido anterior, un pago, cuándo llega, si ya se mandó), di que lo revisas y le confirmas. No adivines.',
         ]);
+    }
+
+    /** El guion del asistente automático: los pasos en orden y sus frases. */
+    private static function guion(): string
+    {
+        return implode("\n", [
+            'EL GUION DE LA TIENDA (el mismo que sigue el asistente automático). Sigue este orden y usa estas frases; continúa desde el paso donde va la clienta, sin repetir lo que ya se preguntó o se mandó:',
+            '1. Talla o peso. Si no se sabe: "¿Para qué talla o peso necesita la información? 😊" (si son libras o kilos no está claro: "¿Son libras o kilos?").',
+            '2. Tipo. Si no se sabe: "¿En cuál necesita la información: en cinta (de pegar a los lados) o en calzoncito? 😊"',
+            '3. Opciones. Se le mandan las tarjetas (foto + precio) de las presentaciones de esa talla y ese tipo. Esas tarjetas las manda la tienda con un botón: tú NO las escribas. Si ya se mandaron, ayúdale a elegir (explica la diferencia entre ellas) o pregunta cuál le gustó.',
+            '4. Municipio. Cuando eligió: "📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe? 😊". Si es San Miguel: "¿De qué colonia nos escribe, para confirmarle el costo del envío? 🚚".',
+            '5. Total y envío: el precio de lo que eligió más el envío.',
+            '6. Datos: "¿Cuántos paquetes le enviamos? 😊" (si falta), y luego nombre completo y dirección exacta (colonia, calle o pasaje, número de casa y un punto de referencia). Pide solo lo que falta.',
+            '7. La orden de envío la arma la tienda con un botón: tú NO la escribas. Si ya se mandó, lo siguiente es "¿Toda la información es correcta? 🙏".',
+        ]);
+    }
+
+    /**
+     * Lo que el asistente ya sabe de esta clienta (la ficha) y en qué paso va.
+     * Va con cada sugerencia, para que la IA no pregunte lo que ya se sabe ni
+     * invente lo que no.
+     */
+    private static function ficha(WaConversacion $conv): string
+    {
+        $l = [];
+        try {
+            $f = \App\Models\AsistenteFicha::de($conv);
+            if ($f) {
+                $l[] = 'Asistente automático: ' . $f->estadoLegible() . ($f->estado === 'wil' && $f->motivo ? ' (motivo: ' . $f->motivo . ')' : '');
+                $paso = (string) ($f->dato('dpaso') ?: $f->paso);
+                if ($paso !== '') $l[] = 'Paso donde quedó: ' . $paso;
+
+                $tallas = array_filter((array) $f->dato('tallas', []));
+                if ($tallas) $l[] = 'Talla: ' . implode(', ', $tallas);
+                if ($p = $f->dato('peso_lb')) $l[] = 'Peso del bebé: ' . $p . ' lb';
+                if ($e = $f->dato('edad_meses')) $l[] = 'Edad: ' . $e . ' meses';
+                if (($t = $f->dato('tipo')) && $t !== 'ambos') $l[] = 'Tipo: ' . $t;
+
+                $vistas = array_column((array) $f->dato('fotos_enviadas', []), 'id');
+                if ($vistas) $l[] = 'Tarjetas ya mandadas: ' . static::nombres($vistas);
+
+                $car = [];
+                foreach ((array) $f->dato('carrito', []) as $c) {
+                    $n = (int) ($c['cant'] ?? $c['cantidad'] ?? 0);
+                    $car[] = ($n ? $n . ' × ' : '(cantidad sin decir) ') . static::nombres([(string) ($c['id'] ?? '')]);
+                }
+                if ($car) $l[] = 'Eligió: ' . implode('; ', $car);
+
+                foreach (['municipio' => 'Municipio', 'departamento' => 'Departamento', 'colonia' => 'Colonia', 'nombre' => 'Nombre', 'direccion' => 'Dirección', 'telefono' => 'Teléfono'] as $k => $et) {
+                    $v = $f->dato($k);
+                    if (is_scalar($v) && trim((string) $v) !== '') $l[] = $et . ': ' . trim((string) $v);
+                }
+                if ($f->dato('envio') !== null && $f->dato('envio_dicho')) $l[] = 'Ya se le dijo el envío: $' . number_format((float) $f->dato('envio'), 2);
+            }
+            $etq = $conv->etiquetas ?? null;
+            if ($etq && method_exists($etq, 'pluck')) {
+                $n = $etq->pluck('nombre')->filter()->implode(', ');
+                if ($n !== '') $l[] = 'Etiquetas del chat: ' . $n;
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return "FICHA DE LA CLIENTA (lo que ya se sabe; lo que no aparece aquí NO se sabe):\n"
+            . ($l ? '- ' . implode("\n- ", $l) : '(nada todavía)');
+    }
+
+    /** "Comfy talla M ($17.00)" de una lista de ids de presentaciones. */
+    private static function nombres(array $ids): string
+    {
+        $ids = array_values(array_filter(array_map('strval', $ids)));
+        if (! $ids) return '';
+        $out = [];
+        foreach (ProductSize::with('product')->whereIn('id', $ids)->get() as $s) {
+            $out[] = trim(preg_replace('/\s*\(.*$/u', '', (string) ($s->product->name ?? ''))) . ' talla ' . trim((string) $s->size) . ' ($' . number_format((float) $s->price, 2) . ')';
+        }
+        return $out ? implode(', ', $out) : '(no se reconoce)';
     }
 
     /** El catálogo de hoy: lo que hay, con precio y unidades. */
