@@ -1066,7 +1066,9 @@ class Whatsapp extends Page
                 $hizoAlgo = \App\Services\IaPrioridad::clasificarPendientes(8) > 0 || $hizoAlgo;
             }
             // 📦 Las que ya dieron sus datos: la orden queda armada para revisar.
-            if ($this->iaActiva() && \Illuminate\Support\Facades\Cache::add('ia:orden:latido', 1, 30)) {
+            // APAGADO por ahora (Wil: "todavía no"). Se enciende con IA_ORDEN_AUTO=true en Railway.
+            if (filter_var(env('IA_ORDEN_AUTO', false), FILTER_VALIDATE_BOOLEAN)
+                && $this->iaActiva() && \Illuminate\Support\Facades\Cache::add('ia:orden:latido', 1, 30)) {
                 $hizoAlgo = $this->armarOrdenesIa() || $hizoAlgo;
             }
         } catch (\Throwable $e) {
