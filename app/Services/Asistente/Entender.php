@@ -49,7 +49,7 @@ class Entender
         if (static::esDelAnuncio($n)) return null;
 
         $reglas = [
-            'pidió hablar con una persona' => '/\b(asesor|asesora|(?<!otra )persona|humano|agente|encargad[oa]|vendedor[a]?|hablar con alguien|me atiende alguien|atiendame|llamenme|llameme|me pueden llamar|me puede llamar)\b/',
+            'pidió hablar con una persona' => '/\b(asesor|asesora|(?<!otra )persona|humano|agente|encargad[oa]|vendedor[a]?|hablar con alguien|(?<!quiero )chat[ei]ar con alguien|me atiende alguien|atiendame|llamenme|llameme|me pueden llamar|me puede llamar)\b/',
             'queja o reclamo'              => '/\b(queja|reclamo|estafa|estafador|mal servicio|pesimo|no me ha llegado|no me llego|no ha llegado|no llego|devolucion|devolver|reembolso|venia malo|vino malo|vinieron malos|incompleto)\b/',
             'pregunta por un pedido que ya hizo' => '/\b(donde (esta|va|viene) mi (pedido|paquete)|ya lo enviaron|ya lo mandaron|ya los enviaron|ya los mandaron|numero de guia|rastreo|ya hice (mi|el) pedido|ya pedi|(no|todavia no|aun no|a un no) (lo |los |la |las )?(he|e|hemos)? ?(recibido|recivido|recibo|recibimos)|no me (lo |los )?(han|ha) (entregado|traido|llamado)|no me han llamado|no (ha|han) (venido|pasado|llamado)|no (me |le |nos )?(lo |los |la |las )?(entregaron|trajeron|dejaron|llevaron|vinieron a dejar|han traido|han dejado)|no (me |le |nos )?(llegaron|llego) (los|el|mis|mi|el paquete|los panales|los pamper)|(el|la) (repartidor|repartidora|motorista|motorizado|mensajero)|mi (pedido|paquete|encargo)|cuando me (lo |los )?(traen|entregan|llega|llegan|van a traer)|a que hora (me )?(lo |los )?(traen|llega|llegan|pasan))\b/',
             'salud del bebé'               => '/\b(rozadura|rozaduras|rosadura|rosaduras|alergia|alergico|alergica|irritacion|irritado|irritada|sarpullido|roncha|ronchas|sangre|herida|hongo|hongos|dermatitis|pediatra|infeccion|quemadura|paspado|paspadura)\b/',
@@ -302,7 +302,7 @@ class Entender
         if (preg_match('/\b' . $neg . '(' . $c . ')\b/', $n) && ! preg_match('/\b(' . $c . ')\b/', preg_replace('/\b' . $neg . '(' . $c . ')\b/', ' ', $n))) return 'cinta';
         if (preg_match('/\b' . $neg . '(' . $p . ')\b/', $n) && ! preg_match('/\b(' . $p . ')\b/', preg_replace('/\b' . $neg . '(' . $p . ')\b/', ' ', $n))) return 'calzoncito';
 
-        $calzon = (bool) preg_match('/\b(calzoncitos?|calzon|calzones|pants?|pantis?|de subir|tipo calzon|braga|bragas|training|cal[sdz]on[cs]?it[oa]s?|calson(es)?|blumer|bloomer)\b/', $n);
+        $calzon = (bool) preg_match('/\b(calzoncitos?|calzon|calzones|pants?|pantis?|de subir|tipo calzon|braga|bragas|training|cal[sdz]on[cs]?it\w*|calson(es)?|blumer|bloomer)\b/', $n);
         $cinta  = (bool) preg_match('/\b(cintas?|sintas?|zintas?|cinra|de pegar|pegar|pegarse|broches?|de broche|pegadit[oa]s?|adhesiv[oa]s?|velcro|normal|normales|tradicional|de los normales|pestanas?)\b/', $n);
 
         if ($calzon && $cinta) return 'ambos';

@@ -350,6 +350,11 @@ return [
             'texto'    => 'La entrega es en {entrega} 🚚',
         ],
         [
+            // "¿Qué significa cinta jumbo?"
+            'palabras' => ['que significa jumbo', 'que significa cinta jumbo', 'que significa cinta yumbo', 'que es jumbo', 'que es el jumbo', 'que es cinta jumbo', 'que es yumbo', 'que significa yumbo', 'jumbo que es', 'por que jumbo'],
+            'texto'    => '*Jumbo* es el paquete grande de cinta (de pegar a los lados) 😊 Trae más unidades (de 70 a 96 según la talla) y sale más barato por pañal.',
+        ],
+        [
             'palabras' => ['promocion', 'promociones', 'promo', 'promos', 'oferta', 'ofertas', '3 x 25', '3x25', '3 por 25', 'combo'],
             'texto'    => '{promos}',
         ],

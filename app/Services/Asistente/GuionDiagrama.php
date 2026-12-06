@@ -617,6 +617,7 @@ trait GuionDiagrama
         // "Tiene 20 días de nacido", "15 dia de nasida", "2 semanas": recién nacido.
         if ($meses === null && preg_match('/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|quince|veinte)\s*(dia|dias|semana|semanas|semanita|semanitas)\b/', $n)
             && preg_match('/\b(nacid[oa]|nasid[oa]|de nacer|tiene|bebe|nina|nino|edad)\b/', $n)) $meses = 0;
+        if ($meses === null && preg_match('/\b(va a ser (nina|nino|varon|hembra|nena)|nace (este|el otro|el proximo) mes|nacera|para (este|el proximo) mes que nace|proximo parto|cuando de a luz|cuando nazca)\b/', $n)) $meses = 0;
         if ($meses === null && preg_match('/\b(recien nacid[oa]s?|no ha nacido|no a nacido|todavia no nace|aun no nace|no ha nacido|no nace|va a nacer|por nacer|cuando nazca|esta por nacer|embarazada|estoy embarazada|para (mi|un|el) bebe que viene|nacimiento|no he tenido (a )?mi bebe|aun no he tenido|todavia no he tenido|no lo he tenido|no la he tenido|nace en \w+|va a nacer en|esperando (a )?mi bebe|tener listos? sus panal\w*)\b/', $n)) $meses = 0;
         return $meses;
     }
@@ -1048,6 +1049,8 @@ trait GuionDiagrama
     private function dgPreguntaSoloHay(string $n): bool
     {
         $n = trim($n);
+        // "Solo de este tienen en XL": la talla del final no cambia la pregunta.
+        $n = trim(preg_replace('/\s+en\s+(talla\s+)?(rn|s|m|l|xl|xxl|xxxl|xg|xxg|xxxg|g|p|\d)$/', '', $n));
         $dem = '(ese|esa|eso|esos|esas|este|esta|estos|estas|esa presentacion|ese tipo)';
         // "Solo así hay", "solo eso hay", "solo de esos tienen"
         if (preg_match('/^(y |o |entonces )?(solo|nada mas|nomas|unicamente|solamente) (asi|eso|esos|esas|esto|estos) (hay|tienen|tiene|les queda|les quedan)$/', $n)) return true;
@@ -1065,7 +1068,14 @@ trait GuionDiagrama
     private function dgEsDeTipo(string $texto, array $vistas): ?string
     {
         $n = Entender::normalizar($texto);
-        if (count(preg_split('/\s+/', $n)) > 7) return null;
+        // "Me interesa esta opción. Esos son de pegar a los lados, ¿verdad?":
+        // la pregunta va al final de una frase larga; se toma esa parte.
+        if (preg_match('/\b((?:este|esta|ese|esa|estos|estas|esos|esas)\s+(?:es|son)\s+(?:de\s+|tipo\s+)?(?:calzon\w*|cinta\w*|pegar|pants)\b.*)$/', $n, $cola)
+            && (str_contains($texto, '?') || preg_match('/\bverdad\b/', $n))) {
+            $n = $cola[1];
+            $texto = $texto . (str_contains($texto, '?') ? '' : '?');
+        }
+        if (count(preg_split('/\s+/', $n)) > 9) return null;
         if (preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo|hay|tiene|tienen|cuanto|precio)\b/', $n)) return null;
         if (! preg_match('/^(y |pero |entonces |o sea )?((este|esta|ese|esa|estos|estas|esos|esas|el|la|los|las)( que (eleg|ped|escog)\w*)? )?(es |son |seria |serian |viene |vienen )?(de |tipo |de tipo |estilo )?(calzon|calzones|calzoncito|calzoncitos|calzonsito|calzonsitos|cinta|cintas|pegar|pants)\b/', $n)) return null;
         if (! str_contains($texto, '?') && ! preg_match('/^(y |pero |entonces )?(son|es|este es|esta es|ese es|esa es|estos son|esos son)\b/', $n)) return null;
@@ -1642,7 +1652,7 @@ trait GuionDiagrama
 
         // "De 37 a 64 libras", "de 13 a 24 libras": el rango de una talla tal
         // cual. Antes se tomaba el número mayor (64 lb → 8 a 14 años, 24 lb → L).
-        if (preg_match('/\b(\d{1,3})\s*(a|-|y|hasta)\s*(\d{1,3})\s*(libras?|lbs?|lb|kilos?|quilos?|kgs?|kg)\b/', $nR, $rg)) {
+        if (preg_match('/\b(\d{1,3})\s*(a|-|y|hasta|\s)\s*(\d{1,3})\s*(libras?|lbs?|lb|kilos?|quilos?|kgs?|kg)\b/', $nR, $rg)) {
             $enKg = (bool) preg_match('/^(k|q)/', $rg[4]);
             foreach ((array) config('tallas_peso', []) as $tk => $rango) {
                 if (preg_match('/(\d+)\s*[–-]\s*(\d+)\s*' . ($enKg ? 'kg' : 'lb') . '/u', (string) $rango, $rr) && (int) $rr[1] === (int) $rg[1] && (int) $rr[2] === (int) $rg[3]) {
@@ -2200,6 +2210,41 @@ trait GuionDiagrama
             }
         }
 
+        // "¿Y cuál le sigue a la de recién nacido?", "RN ya no le quedan", "es
+        // gordito, ¿qué talla sigue?": la talla siguiente (antes se tomaba como
+        // que elegía la que estaba viendo).
+        if (preg_match('/\b((cual|que|q)\s+(talla\s+)?(le\s+)?sigue|la\s+(talla\s+)?(que\s+sigue|siguiente)|despues\s+de\s+la|ya\s+no\s+le\s+(queda|quedan|sirve|sirven)|una\s+talla\s+mas(\s+grande)?)\b/', $n0)) {
+            $base = mb_strtoupper((string) (((array) $f->dato('tallas', []))[0] ?? ''));
+            if (($dicha = $this->dgTallas($texto)) && count($dicha) === 1) $base = mb_strtoupper($dicha[0]);
+            $orden = array_map('mb_strtoupper', (array) config('asistente.tallas', []));
+            $i = array_search($base, $orden, true);
+            if ($i !== false && isset($orden[$i + 1])) {
+                $sig = $orden[$i + 1];
+                $nombre = $sig;
+                foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === $sig) $nombre = $td;
+                $f->quitar('citada');
+                $f->poner('tallas', []);
+                $pl = $this->pesoDe($nombre);
+                $this->dgConTalla($nombre, 'Después de la *' . $this->bonita($base) . '* sigue la *' . $this->bonita($nombre) . '*' . ($pl !== '' ? ' (' . $pl . ')' : '') . " 😊\n\n");
+                return;
+            }
+        }
+
+        // "Otro para uno de 2 meses", "y otro para la niña de 3 años": es para
+        // OTRO bebé (otra talla). Eso lo atendés vos, como dos tallas.
+        if (preg_match('/\b(otro|otra|tambien)\b.*\bpara\b.*\b(\d{1,2}|un|una|dos|tres)\s*(mes|meses|mesec|ano|anos)\b/', $n0)) {
+            $f->quitar('citada');
+            $this->pasarAWil('pide para otro bebé (otra talla)', false);
+            return;
+        }
+
+        // "¿Y calzones para lavar no tiene?": pañales de tela, no manejamos.
+        if (preg_match('/\b(para lavar|de tela|lavables?|reutilizables?|ecologicos de tela)\b/', $n0)) {
+            $f->quitar('citada');
+            $this->dgDecir('Por el momento no manejamos pañales de tela para lavar 😊 Solo desechables, que son los de las fotos.', 'opciones');
+            return;
+        }
+
         // "Número 3 usa mi bebé", "usa la talla 4": habla de la TALLA (otra marca),
         // no de la opción 3. Antes se tomaba como que eligió la opción 3.
         if (preg_match('/\b(numero|talla|etapa|n)\s*(\d)\b/', $n0, $nt0) && preg_match('/\b(usa|ocupa|utiliza|uso|ocupo|le queda|es la|es el|seria)\b/', $n0)
@@ -2563,7 +2608,7 @@ trait GuionDiagrama
         if ($t = $this->dgTallas($texto)) { $this->dgConTalla($t[0], ''); return; }
 
         // "Y los de 37 a 64 libras": el rango de una talla (dgTalla lo reconoce).
-        if (preg_match('/\b\d{1,3}\s*(a|-|y|hasta)\s*\d{1,3}\s*(libras?|lbs?|lb|kilos?|quilos?|kgs?|kg)\b/', Entender::normalizar($texto))) { $this->dgTalla($texto, ''); return; }
+        if (preg_match('/\b\d{1,3}\s*(a|-|y|hasta|\s)\s*\d{1,3}\s*(libras?|lbs?|lb|kilos?|quilos?|kgs?|kg)\b/', Entender::normalizar($texto))) { $this->dgTalla($texto, ''); return; }
 
         // Dice el peso viendo las fotos: si la talla que está viendo le queda,
         // se le confirma y sigue eligiendo; si no, se busca la que le queda.
