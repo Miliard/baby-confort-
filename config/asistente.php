@@ -82,7 +82,11 @@ return [
 
     // Si el cliente manda varios mensajes seguidos, se espera este rato y se
     // contestan juntos, en vez de una respuesta por mensaje.
-    'espera_segundos' => 3,
+    // Antes eran 3 s: la clienta seguía escribiendo y le caían las tarjetas
+    // encima. Ahora 7 s, y si el mensaje es corto ("Hola", "Precio", "Talla")
+    // se espera un poco más (espera_extra), porque casi siempre sigue escribiendo.
+    'espera_segundos' => (int) env('ASISTENTE_ESPERA', 7),
+    'espera_extra'    => (int) env('ASISTENTE_ESPERA_EXTRA', 6),
 
     // Si Wil escribió en el chat en estas horas, el asistente no arranca.
     'silencio_si_wil_horas' => 12,

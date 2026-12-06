@@ -343,12 +343,31 @@ class Asistente
             $espera = (int) config('asistente.espera_segundos', 3);
             if ($espera > 0) sleep($espera);
 
-            $hayOtro = WaMensaje::where('conversacion_id', $convId)
+            $hayOtro = fn () => WaMensaje::where('conversacion_id', $convId)
                 ->where('direccion', 'entrante')
                 ->where('id', '>', $msgId)
                 ->exists();
 
-            if ($hayOtro) return;   // el más nuevo contesta por todos
+            if ($hayOtro()) return;   // el más nuevo contesta por todos
+
+            // Mensaje corto o a medias ("Hola", "Precio", "Talla", "Buenas tardes"):
+            // casi siempre sigue escribiendo. Se le da un rato más antes de
+            // mandarle las tarjetas, para no caerle encima mientras escribe.
+            $extra = (int) config('asistente.espera_extra', 6);
+            if ($extra > 0) {
+                $m = WaMensaje::find($msgId);
+                $t = Entender::normalizar((string) ($m->texto ?? ''));
+                $palabras = $t === '' ? 0 : count(preg_split('/\s+/', $t));
+                $corto = $m && $m->tipo === 'text' && $palabras <= 4
+                    && ! Entender::peso((string) $m->texto)
+                    && ! preg_match('/\?$/', trim((string) $m->texto));
+                $talla = $m ? Entender::tallas((string) $m->texto) : [];
+                // "Talla M" ya dice lo que quiere: sin espera extra. "Talla" a secas, sí.
+                if ($corto && (! $talla || preg_match('/^(hola|buenas|buenos|buen|ola|precio|precios|info|informacion|talla|tallas)$/', $t))) {
+                    sleep($extra);
+                    if ($hayOtro()) return;
+                }
+            }
 
             $candado = Cache::lock('asistente:conv:' . $convId, 300);
             if (! $candado->get()) return;   // ya hay otro contestando: ese lo lee al terminar
