@@ -297,7 +297,7 @@ trait GuionDiagrama
             $f->poner('pend_texto', mb_substr($texto, 0, 300));   // por si también pidió talla
             // Primero el municipio (es imprescindible); la leyenda va después,
             // cuando contesta de dónde es.
-            $this->dgDecir(trim($hola . '📦 ¡Tenemos cobertura nacional en nuestros envíos! 🇸🇻 ¿De cuál municipio nos escribe, disculpe? 😊'), 'muni_envio');
+            $this->dgDecir(trim($hola . '📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe? 😊'), 'muni_envio');
             return;
         }
 
@@ -1160,7 +1160,7 @@ trait GuionDiagrama
         if (! $f->dato('municipio')) {
             $f->poner('volver_a', $paso);
             $f->poner('pend_total', true);
-            $this->dgDecir(trim($hola . "Con gusto 😊\n\n📦 ¡Tenemos cobertura nacional en nuestros envíos! 🇸🇻 ¿De cuál municipio nos escribe, disculpe? 😊"), 'muni_envio');
+            $this->dgDecir(trim($hola . "Con gusto 😊\n\n📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe? 😊"), 'muni_envio');
             return true;
         }
         if ($this->entregaPropia()) {
@@ -2963,7 +2963,7 @@ trait GuionDiagrama
             return;
         }
 
-        $this->dgDecir($antes . '📦 ¡Tenemos cobertura nacional en nuestros envíos! 🇸🇻 ¿De cuál municipio nos escribe, disculpe? 😊', 'municipio');
+        $this->dgDecir($antes . '📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe? 😊', 'municipio');
     }
 
     /** Las tallas que pidió y de las que todavía no eligió nada. */
@@ -3080,7 +3080,7 @@ trait GuionDiagrama
             if ($this->dgEsperarMunicipio($texto)) return;
             if ((Entender::esCortesia($texto) || Entender::siNo($texto) === true) && ! $f->dato('muni_repetido')) {
                 $f->poner('muni_repetido', true);
-                $this->dgDecir('¿Desde cuál municipio nos escribe, disculpe? 😊', 'municipio');
+                $this->dgDecir('Para cotizarle el costo del envío, ¿de qué municipio nos escribe? 😊', 'municipio');
                 return;
             }
             $this->dgNoEntendi('municipio', 'No encontré ese municipio 🙏 ¿Me lo escribe de nuevo? Por ejemplo: *Soyapango*, *Santa Tecla*');
@@ -3108,7 +3108,7 @@ trait GuionDiagrama
         if (preg_match('/\b(gratis|gratuit)/', $n)) return false;   // eso lo decidís vos (arriba)
         if ($this->f->dato('cobertura_reiterada')) return false;
         $this->f->poner('cobertura_reiterada', true);
-        $this->dgDecir('¡Sí, claro! 😊 Enviamos a todo El Salvador 🚚 ¿De cuál municipio nos escribe?', $paso);
+        $this->dgDecir('¡Sí, claro! 😊 Enviamos a todo El Salvador 🚚 Para cotizarle el costo del envío, ¿de qué municipio nos escribe?', $paso);
         return true;
     }
 

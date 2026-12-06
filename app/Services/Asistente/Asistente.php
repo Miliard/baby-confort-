@@ -2933,7 +2933,7 @@ class Asistente
     /** Quita del mensaje la pregunta de la orden y todo lo que sigue. */
     public static function sinPreguntaDeOrden(string $msg): string
     {
-        $corte = '/(📦\s*)?¡?Tenemos cobertura nacional|¿Desde (cu[aá]l|qu[eé]) municipio|¿De qu[eé] colonia'
+        $corte = '/(📦\s*)?¡?Tenemos cobertura nacional|(📦\s*)?Para cotizarle el costo del env[ií]o|¿Desde (cu[aá]l|qu[eé]) municipio|¿De qu[eé] colonia'
             . '|Hay un [^.?\n]{1,60} en varios departamentos|Para enviarlo me regala|¿Se lo enviamos a nombre'
             . '|¿Cu[aá]ntos paquetes le enviamos|¿A qu[eé] n[uú]mero|¿A nombre de qui[eé]n|¿Me regala la direcci[oó]n'
             . '|¡Perfecto! 😊 En San Miguel|No encontr[eé] ese municipio|¿Cu[aá]l es la direcci[oó]n'

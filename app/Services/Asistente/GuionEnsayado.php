@@ -701,7 +701,7 @@ trait GuionEnsayado
                 if ($f->dato('muni_ops') || (int) $f->dato('muni_fallos', 0) > 0) {
                     $this->guionPreguntarMunicipio($hola);
                 } else {
-                    $this->guionDecir($hola . "¡Con gusto! 😊 {$que}.\n\n📦 ¡Tenemos cobertura nacional en nuestros envíos! 🇸🇻 ¿Desde qué municipio nos escribe?", 'municipio');
+                    $this->guionDecir($hola . "¡Con gusto! 😊 {$que}.\n\n📦 Para cotizarle el costo del envío, ¿de qué municipio nos escribe?", 'municipio');
                 }
                 return;
             }
@@ -1068,7 +1068,7 @@ trait GuionEnsayado
         // Si preguntó cuánto vale el envío, se le dice que depende de dónde es.
         $depende = $f->dato('envio_primero') ? ' El costo depende del municipio:' : '';
 
-        $this->guionDecir($hola . $resumen . '📦 ¡Tenemos cobertura nacional en nuestros envíos! 🇸🇻' . $depende . ' ¿Desde qué municipio nos escribe?' . ($resumen ? '' : ' 😊'), 'municipio');
+        $this->guionDecir($hola . $resumen . '📦 Para cotizarle el costo del envío' . $depende . ', ¿de qué municipio nos escribe?' . ($resumen ? '' : ' 😊'), 'municipio');
     }
 
     /** El total con el envío que se le cobró la vez pasada a ese municipio. */
