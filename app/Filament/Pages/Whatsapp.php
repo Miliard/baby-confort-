@@ -1071,11 +1071,76 @@ class Whatsapp extends Page
     }
 
     /** Abre un chat y lo marca como leído. */
+    // ── ✨ Sugerencias con IA (no envían nada: dejan el texto en el cuadro) ──
+
+    public ?string $sugerencia = null;
+
+    public function iaActiva(): bool
+    {
+        return \App\Services\IaSugerencia::activa();
+    }
+
+    public function iaGeneral(): bool
+    {
+        return \App\Services\IaSugerencia::generalEncendido((int) auth()->id());
+    }
+
+    public function alternarIaGeneral(): void
+    {
+        \App\Services\IaSugerencia::ponerGeneral((int) auth()->id(), ! $this->iaGeneral());
+    }
+
+    public function iaModoChat(): string
+    {
+        return $this->abierta ? \App\Services\IaSugerencia::modoChat((int) $this->abierta) : 'auto';
+    }
+
+    public function ponerIaChat(string $modo): void
+    {
+        if ($this->abierta) \App\Services\IaSugerencia::ponerModoChat((int) $this->abierta, $modo);
+    }
+
+    /** "✨ Sugerir ahora": pide la respuesta y la deja en el cuadro. */
+    public function sugerirAhora(): void
+    {
+        $conv = $this->conversacion();
+        if (! $conv || ! $this->iaActiva()) return;
+        $txt = \App\Services\IaSugerencia::sugerir($conv);
+        if (! $txt) {
+            Notification::make()->title('La IA no pudo sugerir ahora')->body('Probá de nuevo en un momento.')->warning()->send();
+            return;
+        }
+        $this->texto = $txt;
+        $this->sugerencia = $txt;
+    }
+
+    /** Al abrir un chat: si toca (general o de este chat) y la clienta espera respuesta. */
+    public function sugerirSiToca(): void
+    {
+        $conv = $this->conversacion();
+        if (! $conv || ! $this->iaActiva() || trim($this->texto) !== '') { $this->skipRender(); return; }
+        $modo = \App\Services\IaSugerencia::modoChat($conv->id);
+        $toca = $modo === 'si' || ($modo === 'auto' && $this->iaGeneral());
+        $ult = WaMensaje::where('conversacion_id', $conv->id)->orderByDesc('id')->first();
+        if (! $toca || ! $ult || $ult->direccion !== 'entrante' || $ult->created_at?->lt(now()->subDay())) { $this->skipRender(); return; }
+        $txt = \App\Services\IaSugerencia::sugerir($conv);
+        if (! $txt || trim($this->texto) !== '') { $this->skipRender(); return; }
+        $this->texto = $txt;
+        $this->sugerencia = $txt;
+    }
+
+    public function descartarSugerencia(): void
+    {
+        $this->texto = '';
+        $this->sugerencia = null;
+    }
+
     public function abrir(int $id): void
     {
         $this->abierta = $id;
         $this->limiteMensajes = 50;
         $this->texto = '';
+        $this->sugerencia = null;
         $this->pestana = 'chat';
 
         // Una foto que quedó esperando en otro chat no se va con este.
@@ -1345,6 +1410,13 @@ class Whatsapp extends Page
         // Sin botón de enviar: aunque llegue por otro lado, no sale nada escrito.
         // Sin aviso: simplemente no sale (el texto se queda en el cuadro).
         if ($texto !== '' && ! $this->puedeEnviar()) return;
+
+        // ✨ Si era una sugerencia de la IA: se anota si salió igual, corregida o
+        // reemplazada (para saber cuánto acierta).
+        if ($texto !== '' && $this->sugerencia) {
+            \App\Services\IaSugerencia::anotarEnvio($this->sugerencia, $texto);
+            $this->sugerencia = null;
+        }
 
         // Con el cuadro vacío no se manda nada... salvo que haya fotos de una
         // respuesta rápida esperando: esas salen solas, sin texto de pie.

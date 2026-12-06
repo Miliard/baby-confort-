@@ -406,6 +406,8 @@
                   border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;cursor:pointer;font-family:inherit}
     .wa-cal-listo:hover{background:rgba(249,115,22,.12)}
     .wa-quien{font-size:10.5px;color:#4aa3df;font-weight:700}
+    .wa-iasug{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;
+              border-radius:10px;font-size:12.5px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.45)}
     .wa-selbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;
                background:rgba(46,158,107,.12);border-bottom:1px solid rgba(46,158,107,.4);font-size:13px}
     .wa-sel{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:18px;height:18px;accent-color:#2e9e6b}
@@ -1354,6 +1356,16 @@
                         aria-pressed="{{ $modoSeleccion ? 'true' : 'false' }}"
                         title="Marcar varios chats como leídos de una vez">☑ Marcar leídos</button>
 
+                {{-- ✨ Sugerencias con IA: el interruptor general (solo para tu usuario). --}}
+                @if($this->iaActiva())
+                    <button type="button" wire:click="alternarIaGeneral"
+                            class="wa-fil {{ $this->iaGeneral() ? 'on' : '' }}" style="--c:#8b5cf6"
+                            aria-pressed="{{ $this->iaGeneral() ? 'true' : 'false' }}"
+                            title="Encendido: al abrir un chat donde la clienta espera, la IA deja una respuesta sugerida en el cuadro (no envía nada)">
+                        ✨ IA {{ $this->iaGeneral() ? 'encendida' : 'apagada' }}
+                    </button>
+                @endif
+
                 {{-- 🔥 Las que están por comprar y esperan respuesta: primero la
                      de más interés y la que más espera. El número cuenta las
                      🔥🔥🔥 (pegó orden, mandó datos, dice que lo quiere, pide el total). --}}
@@ -1654,6 +1666,20 @@
                     {{-- Quién puso o quitó cada etiqueta, y por qué. --}}
                     <button type="button" class="wa-etq" style="--c:#94a3b8" wire:click="$toggle('verHistorial')"
                             title="Historial de etiquetas de este chat">🕓 Historial</button>
+                    @if($this->iaActiva())
+                        @php $iaM = $this->iaModoChat(); @endphp
+                        <button type="button" class="wa-etq" style="--c:#8b5cf6" wire:click="sugerirAhora"
+                                wire:loading.attr="disabled" wire:target="sugerirAhora"
+                                title="La IA escribe una respuesta en el cuadro. No envía nada.">
+                            <span wire:loading.remove wire:target="sugerirAhora">✨ Sugerir ahora</span>
+                            <span wire:loading wire:target="sugerirAhora">✨ Pensando…</span>
+                        </button>
+                        <button type="button" class="wa-etq {{ $iaM !== 'auto' ? 'on' : '' }}" style="--c:#8b5cf6"
+                                wire:click="ponerIaChat('{{ $iaM === 'auto' ? 'si' : ($iaM === 'si' ? 'no' : 'auto') }}')"
+                                title="En este chat: Automático (sigue el interruptor general) → Siempre → Nunca">
+                            ✨ Este chat: {{ $iaM === 'si' ? 'siempre' : ($iaM === 'no' ? 'nunca' : 'automático') }}
+                        </button>
+                    @endif
                 @endif
             </div>
 
@@ -2125,6 +2151,16 @@
                             </button>
                         </div>
 
+                        {{-- ✨ Al abrir el chat, si toca, la IA deja su sugerencia en el cuadro. --}}
+                        @if($this->iaActiva())
+                            <span wire:key="ia-auto-{{ $abierta }}" x-data x-init="$wire.sugerirSiToca()" style="display:none"></span>
+                        @endif
+                        @if($sugerencia)
+                            <div class="wa-iasug">
+                                <span>✨ <b>Sugerencia de la IA</b> — revísala antes de enviar. Si no te sirve, bórrala.</span>
+                                <button type="button" class="wa-mini" wire:click="descartarSugerencia">Descartar</button>
+                            </div>
+                        @endif
                         <textarea class="wa-escribir" rows="2" wire:model="texto"
                                   placeholder="Escribí tu respuesta… o / para las rápidas"
                                   spellcheck="true" lang="es"
