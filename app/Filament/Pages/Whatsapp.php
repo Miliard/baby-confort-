@@ -1075,9 +1075,16 @@ class Whatsapp extends Page
 
     public ?string $sugerencia = null;
 
+    /**
+     * Solo el administrador (el que entra a todo el admin) ve las sugerencias:
+     * a los colaboradores ("Solo puede atender WhatsApp") no les aparece ni el
+     * botón, ni "Sugerir ahora", ni la franja morada.
+     */
     public function iaActiva(): bool
     {
-        return \App\Services\IaSugerencia::activa();
+        if (! \App\Services\IaSugerencia::activa()) return false;
+        $u = auth()->user();
+        return $u && ! (bool) ($u->solo_chat ?? false);
     }
 
     public function iaGeneral(): bool
