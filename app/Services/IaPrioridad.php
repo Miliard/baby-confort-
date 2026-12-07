@@ -33,34 +33,36 @@ class IaPrioridad
     public static function candidatos(): array
     {
         return Cache::remember('ia:prio:candidatos', 20, function () {
-            $res = [];
-            $convs = WaConversacion::where('archivada', false)
+            // Pocas consultas para todos los chats juntos (antes eran tres por
+            // chat: con 200 chats, 600 consultas y la pantalla tardaba).
+            $ids = WaConversacion::where('archivada', false)
                 ->where('ultimo_mensaje_at', '>=', now()->subHours(24))
-                ->orderByDesc('ultimo_mensaje_at')->limit(200)->get(['id']);
+                ->orderByDesc('ultimo_mensaje_at')->limit(200)->pluck('id')->all();
+            if (! $ids) return [];
 
-            foreach ($convs as $c) {
-                // También los que atiende el asistente: puede que no haya
-                // entendido bien y la clienta ya esté decidida.
-                $bot = false;
-                try {
-                    $f = AsistenteFicha::hayTabla() ? AsistenteFicha::de($c) : null;
-                    $bot = $f && $f->activa();
-                } catch (\Throwable $e) {
+            $bots = [];
+            try {
+                if (AsistenteFicha::hayTabla()) {
+                    $bots = AsistenteFicha::whereIn('conversacion_id', $ids)->where('estado', 'activo')->pluck('conversacion_id')->flip()->all();
                 }
+            } catch (\Throwable $e) {
+            }
 
-                $ultNuestro = (int) WaMensaje::where('conversacion_id', $c->id)->where('direccion', 'saliente')
-                    ->where('automatico', false)->max('id');
-                $suyos = WaMensaje::where('conversacion_id', $c->id)->where('direccion', 'entrante')
-                    ->where('id', '>', $ultNuestro)->where('created_at', '>=', now()->subHours(24))
-                    ->orderBy('id')->get(['id', 'created_at']);
-                if ($suyos->isEmpty()) continue;
+            $ultNuestro = WaMensaje::whereIn('conversacion_id', $ids)->where('direccion', 'saliente')->where('automatico', false)
+                ->groupBy('conversacion_id')->selectRaw('conversacion_id, MAX(id) AS m')->pluck('m', 'conversacion_id')->all();
 
-                $res[$c->id] = [
-                    'ultimo'    => (int) $suyos->last()->id,
-                    'ultimo_ts' => $suyos->last()->created_at?->timestamp ?? now()->timestamp,
-                    'desde'     => $suyos->first()->created_at?->timestamp ?? now()->timestamp,
-                    'asistente' => $bot,
-                ];
+            $suyos = WaMensaje::whereIn('conversacion_id', $ids)->where('direccion', 'entrante')
+                ->where('created_at', '>=', now()->subHours(24))
+                ->orderBy('id')->get(['id', 'conversacion_id', 'created_at']);
+
+            $res = [];
+            foreach ($suyos as $m) {
+                $cid = (int) $m->conversacion_id;
+                if ((int) $m->id <= (int) ($ultNuestro[$cid] ?? 0)) continue;
+                $ts = $m->created_at?->timestamp ?? now()->timestamp;
+                if (! isset($res[$cid])) $res[$cid] = ['ultimo' => 0, 'ultimo_ts' => 0, 'desde' => $ts, 'asistente' => isset($bots[$cid])];
+                $res[$cid]['ultimo'] = (int) $m->id;
+                $res[$cid]['ultimo_ts'] = $ts;
             }
             return $res;
         });
@@ -92,7 +94,7 @@ class IaPrioridad
 
         // Uno a la vez: si dos pantallas laten juntas, no se paga doble.
         $candado = Cache::lock('ia:prio:corriendo', 90);
-        if (! $candado->get()) return 0;
+        if (! $candado->get()) { static::diag('candado ocupado (otra pantalla está clasificando)'); return 0; }
 
         try {
             $bloques = [];
@@ -116,20 +118,26 @@ class IaPrioridad
 
             if (! $r->successful()) {
                 Log::warning('IA prioridad: ' . mb_substr($r->body(), 0, 300));
+                static::diag('Anthropic respondió ' . $r->status() . ': ' . mb_substr($r->body(), 0, 300));
                 return 0;
             }
 
             $txt = (string) collect($r->json('content', []))->where('type', 'text')->pluck('text')->implode("\n");
+            $crudo = $txt;
+            $txt = preg_replace('/^```(?:json)?|```$/m', '', trim($txt));
             if (preg_match('/\[.*\]/s', $txt, $mm)) $txt = $mm[0];
             $lista = json_decode($txt, true);
             if (! is_array($lista)) {
-                Log::warning('IA prioridad: respuesta sin JSON: ' . mb_substr($txt, 0, 200));
+                Log::warning('IA prioridad: respuesta sin JSON: ' . mb_substr($crudo, 0, 200));
+                static::diag('respuesta sin JSON (stop: ' . $r->json('stop_reason') . '): ' . mb_substr($crudo, 0, 300));
                 return 0;
             }
+            if (isset($lista['chat'])) $lista = [$lista];   // un solo objeto suelto
 
             $n = 0;
             foreach ($lista as $o) {
-                $id = (int) ($o['chat'] ?? 0);
+                if (! is_array($o)) continue;
+                $id = (int) preg_replace('/\D/', '', (string) ($o['chat'] ?? $o['id'] ?? ''));
                 if (! isset($pend[$id])) continue;
                 $nivel = in_array($o['prioridad'] ?? '', ['alta', 'media', 'baja'], true) ? $o['prioridad'] : 'media';
                 $pts = max(1, min(10, (int) ($o['urgencia'] ?? 0) ?: ['alta' => 8, 'media' => 5, 'baja' => 2][$nivel]));
@@ -143,9 +151,11 @@ class IaPrioridad
                 ], now()->addDays(2));
                 $n++;
             }
+            static::diag('ok: ' . $n . ' de ' . count($bloques) . ' clasificados' . ($n ? '' : ' · respuesta: ' . mb_substr($crudo, 0, 250)));
             return $n;
         } catch (\Throwable $e) {
             Log::warning('IA prioridad: ' . $e->getMessage());
+            static::diag('error: ' . mb_substr($e->getMessage(), 0, 300));
             return 0;
         } finally {
             $candado->release();
@@ -197,6 +207,24 @@ class IaPrioridad
         return $res;
     }
 
+    /** Lo último que pasó al clasificar (para revisar si algo falla). */
+    private static function diag(string $t): void
+    {
+        try { Cache::put('ia:prio:diag', now()->format('d/m H:i:s') . ' · ' . $t, now()->addDays(2)); } catch (\Throwable $e) {}
+    }
+
+    public static function diagnostico(): array
+    {
+        $c = static::candidatos();
+        return [
+            'esperan'      => count($c),
+            'clasificados' => count(static::mapa()),
+            'pendientes'   => static::pendientes(),
+            'ultimo'       => (string) Cache::get('ia:prio:diag', '(nada todavía)'),
+            'modelo'       => IaSugerencia::modelo(),
+        ];
+    }
+
     /** Cuántos chats esperan y la IA todavía no leyó. */
     public static function pendientes(): int
     {
@@ -225,7 +253,9 @@ class IaPrioridad
             '- Pregunta por su pedido ya hecho, o pide una fecha/hora de entrega concreta.',
             '- Lleva mucho esperando y sigue escribiendo (insiste, "hola??", "me atienden?").',
             '',
-            'MEDIA: está interesada pero todavía pregunta (precios, tallas, cómo es el producto, el envío), o mandó un audio o foto que hay que revisar.',
+            '- Pregunta por una presentación o producto concreto que vio (aunque lo escriba mal o con otro nombre), cuántos trae, o el envío a su municipio: está cerca de comprar (urgencia 7).',
+            '',
+            'MEDIA: está interesada pero todavía pregunta en general (precios sin decir talla, qué tallas hay, cómo es el producto), o mandó un audio o foto que hay que revisar.',
             '',
             'BAJA: solo saluda, agradece, "ok", emojis, ya recibió y da las gracias, dice que después escribe, o no tiene que ver con la venta.',
             '',

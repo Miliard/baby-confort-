@@ -2173,10 +2173,13 @@ trait GuionDiagrama
                     // como si fuera lo que pidió. Y queda en Agotados.
                     $que = trim(($prodPed !== '' ? ucfirst($prodPed) . ' ' : '')
                         . ($tipoPed !== '' ? 'de ' . $tipoPed : '') . ($nochePed ? ' de noche' : ''));
+                    // Wil: NO se le dice "no hay" cuando en esa talla hay otras
+                    // presentaciones: muchas veces la clienta confunde día y
+                    // noche, o hay otra que le sirve igual. Te lo pasa a vos,
+                    // sin contestarle, para que le ofrezcas la alternativa.
                     if ($que !== '' && $reciente) {
-                        $this->marcarAgotado();
-                        $antes = trim($antes . ' En talla *' . $this->bonita($t) . '* en este momento no tenemos ' . $que
-                            . " 😔 Apenas entre le avisamos por aquí.\n\nEsto es lo que tenemos en esa talla 👇");
+                        $this->pasarAWil('pide ' . $que . ' en talla ' . $this->bonita($t) . ' (no hay; hay otras presentaciones)', false);
+                        return;
                     }
                 }
             }
@@ -2719,8 +2722,9 @@ trait GuionDiagrama
             }
 
             if (! $sirven) {
-                $this->marcarAgotado();   // para avisarle cuando entre
-                $this->dgDecir(($nota !== '' ? $nota : 'En esa talla en este momento no tenemos ' . $que . ' 😔') . ' Apenas entre le avisamos por aquí 😊', 'opciones');
+                // No se le dice "no hay": hay otras presentaciones en la talla y
+                // la alternativa la ofrecés vos (Wil).
+                $this->pasarAWil('pide ' . ($que !== '' ? $que : 'otra presentación') . ' (no hay en esa talla; hay alternativas)', false);
                 return;
             }
         }

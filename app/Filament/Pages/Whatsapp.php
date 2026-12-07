@@ -1195,7 +1195,6 @@ class Whatsapp extends Page
     {
         if (! $this->iaActiva()) { $this->skipRender(); return 0; }
         \App\Services\IaPrioridad::clasificarPendientes(12);
-        \Illuminate\Support\Facades\Cache::forget('ia:prio:candidatos');
         $hayAlta = collect(\App\Services\IaPrioridad::ranking())->contains(fn ($p) => $p['nivel'] === 'alta');
         if ($hayAlta && ($primera || ! $this->urgentesCerrada)) $this->verUrgentes = true;
         return \App\Services\IaPrioridad::pendientes();
@@ -1205,6 +1204,14 @@ class Whatsapp extends Page
     public bool $urgentesCerrada = false;
 
     /** Todos los chats que esperan, del más urgente al menos urgente. */
+    /** Para revisar si la clasificación funciona (solo administrador). */
+    public function diagnosticoIa(): array
+    {
+        if (! $this->iaActiva()) return ['ia' => 'apagada o no es administrador'];
+        $this->skipRender();
+        return \App\Services\IaPrioridad::diagnostico();
+    }
+
     public function urgentesIa(): array
     {
         if (! $this->iaActiva()) return [];
