@@ -12,11 +12,64 @@ use Illuminate\Http\Request;
  */
 class RespaldoController extends Controller
 {
-    public function mensajes(Request $r)
+    private function revisarClave(Request $r): void
     {
         $clave = (string) env('RESPALDO_CLAVE', '');
         $dada  = (string) ($r->header('X-Respaldo-Clave') ?: '');
         if ($clave === '' || strlen($clave) < 16 || ! hash_equals($clave, $dada)) abort(404);
+    }
+
+    /**
+     * Foto del momento de los chats: nombre, teléfono y en qué etiqueta está
+     * cada uno (Pedidos, Preparados…). Entran los que tienen alguna etiqueta y
+     * los que tuvieron mensajes en los últimos 7 días. Se pide entera cada vez.
+     */
+    public function etiquetas(Request $r)
+    {
+        $this->revisarClave($r);
+        $zona = 'America/El_Salvador';
+
+        $orden = \App\Models\WaEtiqueta::orderBy('orden')->pluck('nombre')->values()->all();
+
+        $convs = \App\Models\WaConversacion::with('etiquetas')
+            ->where('archivada', false)
+            ->where(function ($q) {
+                $q->whereHas('etiquetas')->orWhere('ultimo_mensaje_at', '>=', now()->subDays(7));
+            })
+            ->orderByDesc('ultimo_mensaje_at')->limit(5000)->get();
+
+        $fichas = [];
+        try {
+            if (\App\Models\AsistenteFicha::hayTabla()) {
+                $fichas = \App\Models\AsistenteFicha::whereIn('conversacion_id', $convs->pluck('id'))->get(['conversacion_id', 'estado', 'motivo'])->keyBy('conversacion_id');
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $out = $convs->map(function ($c) use ($zona, $fichas) {
+            $f = $fichas[$c->id] ?? null;
+            return [
+                'chat'      => $c->id,
+                'tel'       => \App\Models\WaConversacion::telefonoCorto((string) $c->telefono),
+                'nombre'    => trim((string) ($c->alias ?: $c->nombre)),
+                'etiquetas' => $c->etiquetas->pluck('nombre')->values()->all(),
+                'ultimo'    => $c->ultimo_mensaje_at?->timezone($zona)->format('Y-m-d H:i'),
+                'sin_leer'  => (int) $c->sin_leer,
+                'entregar'  => $c->entregar_el ? \Carbon\Carbon::parse($c->entregar_el)->format('Y-m-d') : null,
+                'asistente' => $f ? trim($f->estado . ($f->estado === 'wil' && $f->motivo ? ': ' . $f->motivo : '')) : null,
+            ];
+        })->values();
+
+        return response()->json([
+            'generado'  => now($zona)->format('Y-m-d H:i:s'),
+            'orden'     => $orden,
+            'chats'     => $out,
+        ], 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'no-store'], JSON_UNESCAPED_UNICODE);
+    }
+
+    public function mensajes(Request $r)
+    {
+        $this->revisarClave($r);
 
         $desde  = max(0, (int) $r->query('desde', 0));
         $limite = min(2000, max(50, (int) $r->query('limite', 1000)));
