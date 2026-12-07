@@ -26,6 +26,11 @@ class Entender
         $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
         // "la tala más pequeña": talla mal escrita.
         $t = preg_replace('/\btala(s?)\b/u', 'talla$1', $t);
+        // "10 dibras", "livras", "lbras": libras mal escrito.
+        $t = preg_replace('/(?<=\d)\s*(dibras?|livras?|lidras?|lbras?|libars?|librass)\b/u', ' libras', $t);
+        $t = preg_replace('/\b(dibras?|livras?|lidras?|lbras?|libars?)\b/u', 'libras', $t);
+        // "7 libras y media(o)": se suma el medio.
+        $t = preg_replace_callback('/\b(\d{1,2})\s*(libras?|lbs?|lb)\s*y\s*medi[oa]\b/u', fn ($m) => ($m[1] + 0.5) . ' libras', $t);
 
         return trim(preg_replace('/\s+/u', ' ', $t));
     }
@@ -103,7 +108,7 @@ class Entender
             // es relativa y la ve dgTallaRelativa.
             'RN'   => ['/\b(la|el|cual es la|cual es el)\s+(talla\s+)?mas\s+(pequen[oa]|chiquit[oa]|chic[oa])\b/', '/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\b(resien|recien|resi?en)\s*na[cs]\w*\b/', '/\b(resien|recien) nadid\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
             '8 A 14 AÑOS' => ['/\b8\s*(a|al|-)?\s*1[45]\b/', '/\bocho a (catorce|quince)\b/', '/\btalla especial\b/'],
-            '4 A 7 AÑOS'  => ['/\b4\s*(a|al|-)?\s*7\b(?!\s*(\d|dias|horas))/', '/\bcuatro a siete\b/'],
+            '4 A 7 AÑOS'  => ['/\b4\s*(a|al|-)?\s*7\b(?!\s*(\d|dias|horas))/', '/\bcuatro a siete\b/', '/\b5\s*(a|al)\s*7\b(?!\s*(\d|dias|horas|libras|lb|kilos|kg))/'],
             'XXXL' => ['/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
             'XXL'  => ['/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
             'XL'   => ['/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],

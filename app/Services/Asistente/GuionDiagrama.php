@@ -139,6 +139,10 @@ trait GuionDiagrama
         // Solo un enlace de otro sitio ("https://cashapp-megaprizes.com/…"): es
         // spam. No se contesta nada.
         if (preg_match('/^\s*https?:\/\/\S+\s*$/iu', $texto) && ! preg_match('/baby-?confort/i', $texto)) return;
+        // Cadena de estafa con enlace ("me regalaron 60GB de datos, pruébalo
+        // tú también https://…"): no se contesta.
+        if (preg_match('/https?:\/\/\S+/iu', $texto) && ! preg_match('/baby-?confort|facebook\.com|fb\.(me|com)|instagram\.com|wa\.me|maps\.(google|app)|goo\.gl/i', $texto)
+            && preg_match('/\b(regalaron|regalan|gratis|premio|ganaste|gana|pruebalo|reclama|datos moviles|\d+\s?gb)\b/', $n)) return;
 
         // "Recibido, no lo esperaba tan rápido, muchísimas gracias", "ya me
         // llegó, gracias": agradece una entrega. No se le saluda ni se le
@@ -1831,6 +1835,13 @@ trait GuionDiagrama
         // Cliente activo (ya compró): sin tabla ni envío. Solo el saludo; él
         // dice qué quiere ("lo mismo", "una talla más grande", "talla M"…).
         if ($hola !== '' && $this->f->dato('conocido')) {
+            // Viene del anuncio ("¿Cuál es las promociones de Diciembre?") o
+            // pregunta precio/información: se le pide la talla, no "¿en qué le
+            // podemos servir?" (que no contesta lo que preguntó).
+            if (preg_match('/\b(promocion\w*|oferta\w*|precios?|informacion|cuanto (cuesta|vale|sale)|que (cuesta|vale))\b/', Entender::normalizar($texto))) {
+                $this->dgDecir('¡Hola, buenas! 😊 ¿Para qué talla o peso necesita la información?', 'talla');
+                return;
+            }
             $this->dgDecir('¡Hola, buenas! 😊 ¿En qué le podemos servir?', 'talla');
             return;
         }
@@ -2266,6 +2277,16 @@ trait GuionDiagrama
             $hecho = $this->dgMandarVideos($vistas);
             $f->quitar('citada');
             if (! $hecho) $this->pasarAWil('pide un video (ese producto no tiene video subido)', false);
+            return;
+        }
+
+        // "¿Los de cinta traen cintura ajustable?", "¿son suaves?": pregunta CÓMO
+        // es el producto. Antes la palabra "cinta" se tomaba como que eligió
+        // cinta y se le reenviaban las tarjetas. Eso lo contestás vos.
+        if (str_contains($texto, '?') && preg_match('/\b(ajustable|ajustables|elastic\w*|cintura|suaves?|gruesos?|delgad\w*|material|tela|olor|perfume|fragancia|indicador|humedad|transpira\w*)\b/', $n0)
+            && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme)\b/', $n0)) {
+            $f->quitar('citada');
+            $this->pasarAWil('pregunta cómo es el producto: "' . mb_substr(trim($texto), 0, 80) . '"', false);
             return;
         }
 
