@@ -109,6 +109,13 @@ Route::middleware(['web', 'auth'])->group(function () {
         return response()->json(['limpieza' => $hecho] + \App\Services\Limpieza::espacio(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     })->name('chat.espacio');
 
+    // ⏱️ Cuánto tarda cada clic del panel en el servidor (últimas 30). Solo admin.
+    Route::get('/chat/rendimiento', function () {
+        $u = auth()->user();
+        abort_if(! $u || (bool) ($u->solo_chat ?? false), 403);
+        return response()->json(\App\Services\Rendimiento::ultimas(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    })->name('chat.rendimiento');
+
     // 🚨 La IA clasifica los chats que esperan. Va APARTE del panel (Livewire):
     // la llamada a la IA tarda varios segundos y, dentro del panel, frenaba
     // cada clic que se daba mientras tanto. Solo el administrador.

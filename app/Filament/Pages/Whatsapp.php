@@ -33,6 +33,25 @@ class Whatsapp extends Page
 
     protected static string $view = 'filament.pages.whatsapp';
 
+    // ⏱️ Medidor: cuánto tarda cada clic en el servidor (ver /chat/rendimiento).
+    public function boot(): void
+    {
+        \App\Services\Rendimiento::empezar();
+    }
+
+    public function dehydrate(): void
+    {
+        $acc = [];
+        try {
+            foreach ((array) request()->input('components', []) as $c) {
+                foreach ((array) ($c['calls'] ?? []) as $call) $acc[] = (string) ($call['method'] ?? '?');
+                if (! empty($c['updates'])) $acc[] = 'cambia ' . implode(',', array_slice(array_keys((array) $c['updates']), 0, 3));
+            }
+        } catch (\Throwable $e) {
+        }
+        \App\Services\Rendimiento::terminar($acc ? implode(' + ', array_slice($acc, 0, 4)) : 'carga de la página');
+    }
+
     /** Conversación abierta en el panel derecho. */
     public ?int $abierta = null;
 
