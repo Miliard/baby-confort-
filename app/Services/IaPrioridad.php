@@ -105,16 +105,13 @@ class IaPrioridad
             }
             if (! $bloques) return 0;
 
-            $r = Http::withHeaders([
-                'x-api-key'         => (string) env('ANTHROPIC_API_KEY'),
-                'anthropic-version' => '2023-06-01',
-            ])->timeout(60)->post('https://api.anthropic.com/v1/messages', [
+            $r = IA::claude([
                 'model'      => IaSugerencia::modelo(),
-                'max_tokens' => 120 + 90 * count($bloques),
+                'max_tokens' => 1500 + 150 * count($bloques),
                 'system'     => [['type' => 'text', 'text' => static::reglas(), 'cache_control' => ['type' => 'ephemeral']]],
                 'messages'   => [['role' => 'user', 'content' => implode("\n\n", $bloques)
                     . "\n\nDevuelve SOLO el JSON (una lista, un objeto por chat)."]],
-            ]);
+            ], 60);
 
             if (! $r->successful()) {
                 Log::warning('IA prioridad: ' . mb_substr($r->body(), 0, 300));
@@ -122,7 +119,7 @@ class IaPrioridad
                 return 0;
             }
 
-            $txt = (string) collect($r->json('content', []))->where('type', 'text')->pluck('text')->implode("\n");
+            $txt = IA::textoClaude($r);
             $crudo = $txt;
             $txt = preg_replace('/^```(?:json)?|```$/m', '', trim($txt));
             if (preg_match('/\[.*\]/s', $txt, $mm)) $txt = $mm[0];

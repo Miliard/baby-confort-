@@ -74,26 +74,23 @@ class IaSugerencia
                 . "\n\nEscribe SOLO el siguiente mensaje de la TIENDA para la clienta. Nada más.";
             $contenido[] = ['type' => 'text', 'text' => $pedido];
 
-            $r = Http::withHeaders([
-                'x-api-key'         => (string) env('ANTHROPIC_API_KEY'),
-                'anthropic-version' => '2023-06-01',
-            ])->timeout(40)->post('https://api.anthropic.com/v1/messages', [
+            $r = IA::claude([
                 'model'      => static::modelo(),
-                'max_tokens' => 350,
+                'max_tokens' => 1500,
                 'system'     => [
                     // Las reglas y el catálogo casi no cambian: se guardan en caché
                     // del lado de Anthropic y salen mucho más baratos.
                     ['type' => 'text', 'text' => static::reglas() . "\n\n" . IaManual::texto() . "\n\n" . static::guion() . "\n\n" . static::catalogo(), 'cache_control' => ['type' => 'ephemeral']],
                 ],
                 'messages'   => [['role' => 'user', 'content' => $contenido]],
-            ]);
+            ], 40);
 
             if (! $r->successful()) {
                 Log::warning('IA sugerencia: ' . mb_substr($r->body(), 0, 300));
                 return null;
             }
 
-            $txt = trim((string) collect($r->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+            $txt = IA::textoClaude($r);
             $txt = trim(preg_replace('/^(TIENDA|Tienda)\s*:\s*/u', '', $txt));
             if ($txt === '') return null;
 

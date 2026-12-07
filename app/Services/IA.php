@@ -101,6 +101,33 @@ class IA
     }
 
     /**
+     * Llamada a Claude (Messages API) con el "pensamiento" apagado: estos
+     * trabajos (clasificar, sugerir, leer una orden) no lo necesitan, y si el
+     * modelo piensa se come los tokens y la respuesta llega vacía ("stop:
+     * max_tokens" sin texto). Si la API no acepta apagarlo, se reintenta sin
+     * ese ajuste.
+     */
+    public static function claude(array $cuerpo, int $timeout = 45): \Illuminate\Http\Client\Response
+    {
+        $h = Http::withHeaders([
+            'x-api-key'         => (string) env('ANTHROPIC_API_KEY'),
+            'anthropic-version' => '2023-06-01',
+        ])->timeout($timeout);
+
+        $r = $h->post('https://api.anthropic.com/v1/messages', $cuerpo + ['thinking' => ['type' => 'disabled']]);
+        if ($r->status() === 400 && str_contains(mb_strtolower($r->body()), 'thinking')) {
+            $r = $h->post('https://api.anthropic.com/v1/messages', $cuerpo);
+        }
+        return $r;
+    }
+
+    /** El texto de una respuesta de Claude (sin los bloques de pensamiento). */
+    public static function textoClaude(\Illuminate\Http\Client\Response $r): string
+    {
+        return trim((string) collect($r->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+    }
+
+    /**
      * Lo mismo que pedir(), pero siempre con Claude (ANTHROPIC_API_KEY y el
      * modelo de ANTHROPIC_MODEL), sin importar cuál sea el proveedor general.
      * Lo usa la orden de envío con IA. null si no hay clave o no contestó.
@@ -110,22 +137,18 @@ class IA
         $clave = (string) env('ANTHROPIC_API_KEY');
         if ($clave === '' || trim($entrada) === '') return null;
         try {
-            $r = Http::withHeaders([
-                    'x-api-key'         => $clave,
-                    'anthropic-version' => '2023-06-01',
-                ])->timeout(45)
-                ->post('https://api.anthropic.com/v1/messages', [
+            $r = static::claude([
                     'model'       => \App\Services\IaSugerencia::modelo(),
-                    'max_tokens'  => $maxTokens,
+                    'max_tokens'  => max($maxTokens, 2000),
                     'temperature' => $temp,
                     'system'      => $sistema,
                     'messages'    => [['role' => 'user', 'content' => $entrada]],
-                ]);
+                ], 45);
             if (! $r->successful()) {
                 Log::warning('IA Claude (' . $r->status() . '): ' . mb_substr($r->body(), 0, 200));
                 return null;
             }
-            $t = trim((string) collect($r->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+            $t = static::textoClaude($r);
             return $t !== '' ? $t : null;
         } catch (\Throwable $e) {
             Log::warning('IA Claude: ' . $e->getMessage());
