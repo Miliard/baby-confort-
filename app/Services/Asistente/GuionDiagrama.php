@@ -153,6 +153,14 @@ trait GuionDiagrama
             return;
         }
 
+        // "Soy de El Salvador" (contestando la bienvenida): antes se quedaba
+        // callado. Se le confirma el envío y se le pide la talla.
+        if (in_array($paso, ['talla', 'peso'], true)
+            && preg_match('/^\s*(hola\s+)?(yo\s+)?(soy|somos|estoy|estamos|escribo|le escribo)\s+(de|desde|en)\s+(el\s+)?salvador\s*$/', $n)) {
+            $this->dgDecir('¡Qué bien! 😊 Hacemos envíos a todo El Salvador 🚚 ¿Para qué talla o peso necesita la información?', 'talla');
+            return;
+        }
+
         // "¿Y cuál le sigue a la de recién nacido?", "¿qué talla sigue después
         // de la M?": la talla siguiente (no es que eligió la RN).
         if (preg_match('/\b(cual|que talla|que)\s+(le\s+)?sigue\b|\b(la|que)\s+(talla\s+)?siguiente\b|\bdespues\s+de\s+(la\s+)?(talla\s+)?(rn|recien nacid\w*|s|m|l|xl|xxl)\b/', $n)
@@ -2399,6 +2407,42 @@ trait GuionDiagrama
                         . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '') . ': *$' . number_format($h['precio'], 2) . '*';
                 }
                 $this->dgDecir((count($lin) === 1 ? 'Es esta 😊' : 'Son estas 😊') . "\n" . implode("\n", $lin), 'opciones');
+                return;
+            }
+        }
+
+        // "El de 17 dólares talla M", "la de $23", "el de 96 unidades": ELIGE por
+        // precio o unidades (sin pregunta). Si es una sola, se elige; si hay
+        // varias con ese precio, se le pregunta cuál (antes se quedaba callado).
+        if (! str_contains($texto, '?')
+            && (preg_match('/\b(el|la|los|las|ese|esa|esos|esas|quiero|deme|mandeme)\b.{0,12}(?:\$\s*(\d{1,3})|\b(\d{1,3})\s*(?:dolares|dolar|usd)\b)/', $n0 . ' ' . str_replace('$', ' $', $texto), $pe)
+                || preg_match('/\b(el|la|los|las|ese|esa)\s+de\s+(\d{2,3})\s*(unidades|pañales|panales)\b/u', $n0, $ue))) {
+            $precio = ! empty($pe) ? (int) (($pe[2] ?? '') !== '' ? $pe[2] : ($pe[3] ?? 0)) : 0;
+            $unid = ! empty($ue) ? (int) $ue[2] : 0;
+            $hallados = [];
+            foreach ($vistas as $v) {
+                if (($precio && (int) round($v['precio']) === $precio) || ($unid && (int) $v['unidades'] === $unid)) $hallados[] = $v;
+            }
+            if (count($hallados) === 1 && ($s1 = ProductSize::with('product')->find($hallados[0]['id']))) {
+                $f->quitar('citada');
+                $this->dgElegir($s1, $this->dgCantidadEn($texto));
+                return;
+            }
+            if (count($hallados) > 1) {
+                $f->quitar('citada');
+                $ops = $this->guionOpcionesVistas();
+                $lin = [];
+                foreach ($hallados as $h) {
+                    $nro = '';
+                    foreach ($ops as $o) if ($this->dgIdDeOpcion($o['opcion']) === (string) $h['id']) $nro = 'Opción ' . $o['opcion'] . ': ';
+                    $lin[] = '• ' . $nro . '*' . trim(preg_replace('/\s*\(.*$/u', '', $h['nombre'])) . '* (' . $this->tipoDe($h['nombre']) . ')'
+                        . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '');
+                }
+                $this->dgDecir('Con gusto 😊 De ese precio tenemos ' . (count($lin) === 2 ? 'dos' : count($lin)) . ":
+" . implode("
+", $lin) . "
+
+¿Cuál le gustaría?", 'opciones');
                 return;
             }
         }
