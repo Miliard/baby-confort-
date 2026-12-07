@@ -117,7 +117,7 @@ trait GuionDiagrama
         // pestaña Pedidos desde ya, aunque lo siga atendiendo el asistente.
         if (! $this->f->dato('en_pedidos')) {
             foreach ($textos as $t) {
-                if (\App\Services\Etiquetado::quierePedir($t)) {
+                if (\App\Services\Etiquetado::quierePedir($t) || \App\Services\Etiquetado::afirmaTrasEnvio($this->conv, $t)) {
                     $this->f->poner('en_pedidos', true);
                     $this->dgAPedidos();
                     break;

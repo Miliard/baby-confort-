@@ -464,6 +464,14 @@ class Etiquetado
                 static::marcarIntencion($conv);
             }
 
+            // Se le dijo el precio del envío y contesta que sí ("vaya, no hay
+            // problema", "está bien", "sí lo quiero"): AHORA sí es pedido.
+            // (Antes pasaba a Pedidos apenas se le decía el envío, aunque no
+            // contestara nunca más: falsos positivos.)
+            if ($delCliente && ! \App\Services\Asistente\Asistente::loTiene($conv) && static::afirmaTrasEnvio($conv, $texto)) {
+                static::marcarIntencion($conv);
+            }
+
             // Le dijiste que se lo mandás ("Entonces le mando la talla M"):
             // también es un pedido en marcha. Solo lo que escribe una persona.
             if (! $delCliente && ! $automatico && static::wilConfirmaPedido($texto)) {
@@ -612,6 +620,28 @@ class Etiquetado
      * Así queda en las dos pestañas a la vez, que es exactamente lo que pasa:
      * tiene un pedido en curso Y quiere otro. Al depurar Pedidos, decidís.
      */
+    /**
+     * ¿Contesta que sí justo después de que se le dijo el envío? Mira el
+     * último mensaje nuestro: si es la leyenda del envío ("El envío más
+     * barato…", "lleve lo que lleve") y ella responde afirmativo.
+     */
+    public static function afirmaTrasEnvio(WaConversacion $conv, ?string $texto): bool
+    {
+        $n = \App\Services\Asistente\Entender::normalizar($texto);
+        if ($n === '') return false;
+        $si = \App\Services\Asistente\Entender::siNo($texto) === true
+            || static::quierePedir($texto)
+            || preg_match('/^(no hay problema|me parece|si me parece|esta bueno|si esta bien|ok esta bien|si gracias|si por favor|me interesa|si me interesa)\b/', $n);
+        if (! $si) return false;
+        try {
+            $ult = \App\Models\WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
+                ->where('created_at', '>=', now()->subDays(2))->orderByDesc('id')->value('texto');
+            return (bool) preg_match('/env[ií]o m[aá]s barato|lleve lo que lleve|lleves lo que lleves|cobra \$?\d|el env[ií]o es de \$/iu', (string) $ult);
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     public static function marcarIntencion(WaConversacion $conv): void
     {
         $pedido = WaEtiqueta::porRol('pedido');

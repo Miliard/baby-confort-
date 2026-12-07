@@ -2911,9 +2911,8 @@ class Asistente
                 $cierre = trim((string) config('asistente.solo_asesorar_cierre', ''));
                 $todo = trim($txt . ($txt !== '' && $cierre !== '' ? "\n\n" : '') . $cierre);
                 if ($todo !== '' && $this->conv->ventanaAbierta()) $this->texto($todo);
-                // A Pedidos: todo lo que llega hasta el envío es tuyo (Wil).
-                // Antes quedaba sin etiqueta y no se veía en la pestaña.
-                $this->dgAPedidos();
+                // NO a Pedidos todavía: solo cuando conteste que sí (Wil:
+                // muchas no vuelven a contestar y eran falsos positivos).
                 $this->pasarAWil('cliente nuevo: se le dijo el envío ($' . number_format((float) $this->f->dato('envio'), 2) . '), te toca la orden', false);
                 return true;
             }
@@ -3408,12 +3407,10 @@ class Asistente
 
         WhatsappApi::enviarTexto($this->conv, $t, null, true);
 
-        // Cliente nuevo al que se le acaba de dar el precio del envío (aunque
-        // todavía no haya elegido): ya está comprando → a Pedidos.
-        try {
-            if (static::etapaEnvio() && $this->clienteNuevo() && $this->esLeyendaEnvio($t)) $this->dgAPedidos();
-        } catch (\Throwable $e) {
-        }
+        // (Antes: decirle el envío ya la pasaba a Pedidos, aunque no volviera a
+        // contestar. Wil: eso son falsos positivos. Ahora pasa a Pedidos
+        // cuando ELLA contesta que sí después del envío; ver
+        // Etiquetado::afirmaTrasEnvio.)
     }
 
     /** ¿Este texto es la leyenda del envío ("Solo $2.50, lleve lo que lleve")? */
