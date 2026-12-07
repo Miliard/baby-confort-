@@ -123,7 +123,8 @@ Route::middleware(['web', 'auth'])->group(function () {
     // cada clic que se daba mientras tanto. Solo el administrador.
     Route::get('/chat/ia-clasificar', function () {
         $u = auth()->user();
-        if (! $u || (bool) ($u->solo_chat ?? false) || ! \App\Services\IaSugerencia::activa()) return response()->json(['pendientes' => 0, 'altas' => 0]);
+        if (! $u || (bool) ($u->solo_chat ?? false) || ! \App\Services\IaSugerencia::activa()
+            || ! filter_var(env('IA_PANEL', false), FILTER_VALIDATE_BOOLEAN)) return response()->json(['pendientes' => 0, 'altas' => 0]);
         $n = \App\Services\IaPrioridad::clasificarPendientes(12);
         $altas = count(array_filter(\App\Services\IaPrioridad::ranking(), fn ($p) => $p['nivel'] === 'alta'));
         return response()->json(['clasificados' => $n, 'pendientes' => \App\Services\IaPrioridad::pendientes(), 'altas' => $altas]);

@@ -1124,6 +1124,10 @@ class Whatsapp extends Page
      */
     public function iaActiva(): bool
     {
+        // APAGADA (Wil, 07/12): sin sugerencias, sin urgencias, sin la línea de
+        // la IA en "Sin leer". Todo eso vuelve con IA_PANEL=true en Railway.
+        // (El botón "Crear orden" sigue leyendo el chat con IA: es aparte.)
+        if (! filter_var(env('IA_PANEL', false), FILTER_VALIDATE_BOOLEAN)) return false;
         if (! \App\Services\IaSugerencia::activa()) return false;
         $u = auth()->user();
         return $u && ! (bool) ($u->solo_chat ?? false);
