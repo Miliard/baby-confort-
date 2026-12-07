@@ -109,6 +109,17 @@ Route::middleware(['web', 'auth'])->group(function () {
         return response()->json(['limpieza' => $hecho] + \App\Services\Limpieza::espacio(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     })->name('chat.espacio');
 
+    // 🚨 La IA clasifica los chats que esperan. Va APARTE del panel (Livewire):
+    // la llamada a la IA tarda varios segundos y, dentro del panel, frenaba
+    // cada clic que se daba mientras tanto. Solo el administrador.
+    Route::get('/chat/ia-clasificar', function () {
+        $u = auth()->user();
+        if (! $u || (bool) ($u->solo_chat ?? false) || ! \App\Services\IaSugerencia::activa()) return response()->json(['pendientes' => 0, 'altas' => 0]);
+        $n = \App\Services\IaPrioridad::clasificarPendientes(12);
+        $altas = count(array_filter(\App\Services\IaPrioridad::ranking(), fn ($p) => $p['nivel'] === 'alta'));
+        return response()->json(['clasificados' => $n, 'pendientes' => \App\Services\IaPrioridad::pendientes(), 'altas' => $altas]);
+    })->middleware('throttle:40,1')->name('chat.iaclasificar');
+
     // Pusher: firma para que el panel (con sesión) escuche los avisos en vivo.
     Route::post('/chat/push-auth', function (\Illuminate\Http\Request $r) {
         $f = \App\Services\PushEnVivo::firmar((string) $r->input('socket_id'), (string) $r->input('channel_name'));

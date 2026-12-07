@@ -1373,14 +1373,25 @@
 
                     {{-- 🚨 Urgentes según la IA: al entrar se revisan solos (y se abre
                          la ventana si hay); este botón la vuelve a abrir. --}}
+                    {{-- La IA clasifica APARTE del panel (fetch a /chat/ia-clasificar):
+                         así los clics no esperan a la IA. Al entrar lee todo lo que
+                         falta; después, cada minuto, lo nuevo. Cuando termina una
+                         tanda, el panel se refresca una vez para mostrar las etiquetas. --}}
                     <span wire:key="ia-urgentes-entrar" x-data
-                          x-init="(async () => {
-                              let falta = await $wire.revisarUrgentes(true), antes = -1, vueltas = 0;
-                              while (falta > 0 && falta !== antes && vueltas < 20) {
-                                  antes = falta; vueltas++;
-                                  falta = await $wire.revisarUrgentes(false);
-                              }
-                          })()" style="display:none"></span>
+                          x-init="if (!window.bcIaClasif) { window.bcIaClasif = true; (async () => {
+                              const url = '{{ route('chat.iaclasificar') }}';
+                              const tanda = async (primera) => {
+                                  let falta = -1, antes = -2, vueltas = 0, hizo = 0;
+                                  while (falta !== 0 && falta !== antes && vueltas < 25) {
+                                      antes = falta; vueltas++;
+                                      try { const r = await (await fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})).json();
+                                            falta = r.pendientes ?? 0; hizo += (r.clasificados ?? 0); } catch (e) { break; }
+                                  }
+                                  if (hizo > 0 || primera) { await $wire.revisarUrgentes(primera); }
+                              };
+                              await tanda(true);
+                              setInterval(() => tanda(false), 60000);
+                          })(); }" style="display:none"></span>
                     @php $nUrg = $this->cuantosUrgentes(); $nRank = count($this->urgentesIa()); @endphp
                     @if($nRank)
                         <button type="button" wire:click="abrirUrgentes" class="wa-fil {{ $nUrg ? 'on' : '' }}" style="--c:#dc2626"

@@ -1071,9 +1071,8 @@ class Whatsapp extends Page
         // 🚨 La IA clasifica los chats que esperan (como mucho una vez por minuto,
         // y solo desde el panel del administrador).
         try {
-            if ($this->iaActiva() && \Illuminate\Support\Facades\Cache::add('ia:prio:latido', 1, 60)) {
-                $hizoAlgo = \App\Services\IaPrioridad::clasificarPendientes(8) > 0 || $hizoAlgo;
-            }
+            // (La clasificación ya no corre acá: va por /chat/ia-clasificar,
+            // fuera del panel, para no frenar los clics.)
             // 📦 Las que ya dieron sus datos: la orden queda armada para revisar.
             // APAGADO por ahora (Wil: "todavía no"). Se enciende con IA_ORDEN_AUTO=true en Railway.
             if (filter_var(env('IA_ORDEN_AUTO', false), FILTER_VALIDATE_BOOLEAN)
@@ -1193,11 +1192,12 @@ class Whatsapp extends Page
      */
     public function revisarUrgentes(bool $primera = true): int
     {
+        // Ya no llama a la IA (eso va por /chat/ia-clasificar, sin frenar el
+        // panel): solo abre la ventana si hay de prioridad alta.
         if (! $this->iaActiva()) { $this->skipRender(); return 0; }
-        \App\Services\IaPrioridad::clasificarPendientes(12);
         $hayAlta = collect(\App\Services\IaPrioridad::ranking())->contains(fn ($p) => $p['nivel'] === 'alta');
         if ($hayAlta && ($primera || ! $this->urgentesCerrada)) $this->verUrgentes = true;
-        return \App\Services\IaPrioridad::pendientes();
+        return 0;
     }
 
     /** Si la cerraste mientras se llenaba, no se vuelve a abrir sola. */
@@ -1212,7 +1212,15 @@ class Whatsapp extends Page
         return \App\Services\IaPrioridad::diagnostico();
     }
 
+    protected ?array $urgentesCache = null;
+
     public function urgentesIa(): array
+    {
+        if ($this->urgentesCache !== null) return $this->urgentesCache;
+        return $this->urgentesCache = $this->calcularUrgentes();
+    }
+
+    private function calcularUrgentes(): array
     {
         if (! $this->iaActiva()) return [];
         try {
