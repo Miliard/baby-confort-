@@ -254,7 +254,19 @@ class WhatsappWebhookController extends Controller
         // Se reabre la ventana de 24 horas y sube en la lista del inbox.
         $conv->ultimo_del_cliente_at = now();
         $conv->anotarUltimo((string) ($texto ?: '[' . $tipo . ']'), false);
-        $conv->sin_leer  = $conv->sin_leer + 1;
+        // Una reacción, un sticker o un "gracias"/"ok" después de que una
+        // persona le contestó no piden respuesta: no suman a "Sin leer".
+        $noPide = in_array($tipo, ['reaction', 'sticker'], true);
+        if (! $noPide && $tipo === 'text' && \App\Services\Asistente\Entender::esCortesia((string) $texto)) {
+            try {
+                $ultNuestro = \App\Models\WaMensaje::where('conversacion_id', $conv->id)->where('id', '<', $mensaje->id)
+                    ->orderByDesc('id')->first(['direccion', 'automatico', 'created_at']);
+                $noPide = $ultNuestro && $ultNuestro->direccion === 'saliente' && ! $ultNuestro->automatico
+                    && $ultNuestro->created_at && $ultNuestro->created_at->gt(now()->subDays(2));
+            } catch (\Throwable $e) {
+            }
+        }
+        if (! $noPide) $conv->sin_leer = $conv->sin_leer + 1;
         $conv->archivada = false;
         $conv->save();
 

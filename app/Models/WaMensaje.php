@@ -51,6 +51,17 @@ class WaMensaje extends Model
                 // comodidad.
             }
 
+            // Ya se le contestó (el asistente o una persona, desde el panel o
+            // desde el teléfono): deja de contar como "Sin leer". Si el
+            // asistente después se lo pasa a Wil, ahí vuelve a quedar sin leer.
+            // (Wil: "Sin leer" decía 100+ con chats que ya estaban atendidos.)
+            if ($m->direccion === 'saliente') {
+                try {
+                    \App\Models\WaConversacion::where('id', $m->conversacion_id)->where('sin_leer', '>', 0)->update(['sin_leer' => 0]);
+                } catch (\Throwable $e) {
+                }
+            }
+
             // El panel abierto se entera al instante (si Pusher está puesto).
             try {
                 \App\Services\PushEnVivo::avisar('mensaje', ['conv' => (int) $m->conversacion_id]);
