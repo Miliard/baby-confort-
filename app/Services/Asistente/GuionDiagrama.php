@@ -244,7 +244,7 @@ trait GuionDiagrama
         // "Para el viernes se puede", "¿para mañana?", "para el sábado me lo
         // manda": también es el día de entrega.
         if ((preg_match('/\bpara (el |este |el otro |el proximo )?(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana|otra semana|la otra semana|la proxima semana|la otra quincena|la quincena)\b/', $n)
-                || preg_match('/\b(dentro de|en) (\d{1,2}|un|una|dos|tres|quince|ocho) (dias|semanas?|quincenas?)\b|\bpara (el|la) (\d{1,2})( de \w+)?\b(?! (libras|lb|kilos|anos|meses|unidades|paquetes))/', $n))
+                || preg_match('/\b(dentro de|en) (\d{1,2}|un|una|dos|tres|quince|ocho) (dias|semanas?|quincenas?)\b|\bpara (el|la) (\d{1,2}) de (diciembre|enero|este mes|la semana)\b/', $n))
             && (str_contains($texto, '?') || preg_match('/\b(se puede|puede|podria|podrian|seria|serian|me lo|me los|lo tendria|los tendria|quiero|quisiera|ocupo|necesito|lo ocupo|los ocupo|reservar|reserva|aparta|apartar|pedido|mandar|enviar|envie|mande)\b/', $n) || mb_strlen($n) <= 30)) {
             $this->pasarAWil('pregunta o pide un día de entrega', false);
             return;
