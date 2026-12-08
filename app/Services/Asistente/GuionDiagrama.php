@@ -2331,6 +2331,50 @@ trait GuionDiagrama
             return;
         }
 
+        // "Gracias, mi nieto es especial y de eso me cuesta…, muy amable":
+        // agradece o cuenta algo; NO elige (antes "de eso" se tomaba como
+        // "de ese" y se le pedía el municipio).
+        if (preg_match('/^(ok |ah |a |si |bueno )?(muchas |mil )?(gracias|muy amable|que amable|se lo agradezco|le agradezco)\b/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo|paquetes?|\d+)\b/', $n0)) {
+            $f->quitar('citada');
+            return;
+        }
+
+        // "Información del primero", "más detalles de la opción 2": pide los
+        // datos de esa presentación, NO la elige.
+        if (preg_match('/\b(informacion|info|detalles|mas datos|caracteristicas)\b/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo|comprar|pedir)\b/', $n0)) {
+            $ops = $this->guionOpcionesVistas();
+            $cual = null;
+            $ordinal = ['primer' => 1, 'primero' => 1, 'primera' => 1, 'segundo' => 2, 'segunda' => 2, 'tercero' => 3, 'tercera' => 3, 'cuarto' => 4, 'cuarta' => 4, 'quinto' => 5, 'quinta' => 5, 'sexto' => 6, 'sexta' => 6];
+            if (preg_match('/\bopcion\s*(\d)\b/', $n0, $mo)) $cual = (int) $mo[1];
+            elseif (preg_match('/\b(primer|primero|primera|segundo|segunda|tercero|tercera|cuarto|cuarta|quinto|quinta|sexto|sexta)\b/', $n0, $mo)) $cual = $ordinal[$mo[1]];
+            foreach ($ops as $o) {
+                if ($cual !== null && (int) $o['opcion'] !== $cual) continue;
+                if ($cual === null && count($ops) !== 1) break;
+                $f->quitar('citada');
+                $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
+                $txt = 'Con gusto 😊 La *opción ' . $o['opcion'] . '* es *' . $nom . '* (' . mb_strtolower((string) $o['tipo']) . ')'
+                    . (! empty($o['unidades']) ? ': trae *' . (int) $o['unidades'] . ' unidades*' : '')
+                    . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.'
+                    . (! empty($o['rasgos']) ? "\n" . $o['rasgos'] : '')
+                    . (! empty($o['noche']) ? "\n🌙 Es de noche: más gruesa y absorbente, para dormir toda la noche." : '');
+                $this->dgDecir($txt, 'opciones');
+                return;
+            }
+        }
+
+        // "Con este lo puedo dejar durmiendo de noche": pregunta si sirve para
+        // la noche (aunque no ponga "?"). Se le contesta, no se elige.
+        if (preg_match('/\b(puedo|se puede|sirve|aguanta|dura)\b.*\b(noche|dormir|durmiendo|toda la noche)\b/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme)\b/', $n0)) {
+            $f->quitar('citada');
+            $dn = (array) config('asistente.dia_noche', []);
+            $this->dgDecir('Sí 😊 Tienen alta absorción. Para toda la noche lo ideal son los *de noche*: '
+                . (string) ($dn['noche'] ?? 'más gruesos y absorbentes') . ' 🌙', 'opciones');
+            return;
+        }
+
         // "Tengo duda con la talla porque en otros usa talla 7": se le
         // mandaban las de otra talla. La duda de talla la resolvés vos.
         if (preg_match('/\b(duda|dudas) (con|de|en|sobre|por) (la |su )?talla\b|\bno se (si|que|cual) talla\b|\ben otr[oa]s? (marcas? )?(usa|le queda|ocupa)\b/', $n0)) {
@@ -2634,7 +2678,7 @@ trait GuionDiagrama
         // "De 43 a 50" (libras) tampoco es elegir: el 50 no es "la de 50
         // unidades".
         $nq = Entender::normalizar($texto);
-        if (preg_match('/\b(diferencia|diferencias|en que se diferencia|cual es (la )?mejor|cual me conviene|cual es mas|que tiene de diferente|para que (es|sirve)|como es|como son)\b/', $nq)
+        if (preg_match('/\b(diferencia|diferencias|en que se diferencia|cual es (la )?mejor|cual me conviene|cual es mas|que tienen? de diferentes?|para que (es|sirve)|como es|como son)\b/', $nq)
             && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme)\b/', $nq)) {
             $esPregunta = true;
         }
@@ -2717,7 +2761,7 @@ trait GuionDiagrama
         // "¿Cuál es la diferencia entre el de noche y el de día?": es una
         // pregunta, no un filtro. Se contesta y no se reenvían fotos.
         if (Entender::tipo($texto) === 'diferencia' || $this->guionPideDiferencia($nn)
-            || preg_match('/\b(diferencia|en que se diferencian|que tiene de diferente|cual es mejor|cual me conviene|entre (el|la|los|las)? ?(de )?(noche|dia).*(y|o) (el|la|los|las)? ?(de |d )?(noche|dia))\b/', $nn)) {
+            || preg_match('/\b(diferencia|diferencias|en que se diferencian|que tienen? de diferentes?|cual es mejor|cual me conviene|entre (el|la|los|las)? ?(de )?(noche|dia).*(y|o) (el|la|los|las)? ?(de |d )?(noche|dia))\b/', $nn)) {
             $txt = $this->dgTextoDiaNoche($ops) ?? ($ops ? $this->guionDiferenciaReglas($ops) : '');
             if ($txt !== '') { $this->dgDecir($txt, 'opciones'); return; }
         }

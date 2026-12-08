@@ -26,6 +26,9 @@ class Entender
         $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
         // "la tala más pequeña": talla mal escrita.
         $t = preg_replace('/\btala(s?)\b/u', 'talla$1', $t);
+        // "q" y "xq" (como se escribe en el chat): "que" y "porque".
+        $t = preg_replace('/\bq\b/u', 'que', $t);
+        $t = preg_replace('/\b(xq|pq|porq)\b/u', 'porque', $t);
         // "quilos", "kilo": kilos.
         $t = preg_replace('/\bquilos?\b/u', 'kilos', $t);
         // "10 dibras", "livras", "lbras": libras mal escrito.
