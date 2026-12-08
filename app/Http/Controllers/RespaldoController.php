@@ -76,11 +76,12 @@ class RespaldoController extends Controller
         $zona   = 'America/El_Salvador';
         $nombres = \App\Models\User::pluck('name', 'id');
 
-        // Los de los últimos 2 minutos esperan a la próxima vuelta: así un audio
-        // ya llega transcrito y una foto con su pie.
+        // Los del último minuto esperan a la próxima vuelta: así un audio ya
+        // llega transcrito y una foto con su pie. (Era 2 minutos; con el
+        // respaldo cada minuto, 1 alcanza.)
         $ms = WaMensaje::with('conversacion')
             ->where('id', '>', $desde)
-            ->where('created_at', '<=', now()->subMinutes(2))
+            ->where('created_at', '<=', now()->subMinute())
             ->orderBy('id')->limit($limite)
             ->get(['id', 'conversacion_id', 'direccion', 'tipo', 'texto', 'automatico', 'user_id', 'estado', 'created_at']);
 
