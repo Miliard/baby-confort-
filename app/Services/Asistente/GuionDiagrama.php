@@ -685,6 +685,8 @@ trait GuionDiagrama
         $n = preg_replace('/https?:\S+|www\.\S+/', ' ', $n);   // un enlace no dice la edad
         // "4 a 7 años", "8 a 14 años": es la talla de niño, no la edad. "De 1 a
         // 2 años" sí es la edad (se toma la menor).
+        // "4.7 años", "4/7", "del 4 7": la talla 4 a 7 (no "7 años" de edad).
+        if (preg_match('/\b4\s*[.\/]\s*7\b|\b(del?|la|talla|especial)\s+4\s+7\b/', $n)) return null;
         if (preg_match('/\b(\d+)\s*(a|-)\s*\d+\s*anos\b/', $n, $r)) {
             if ((int) $r[1] >= 4) return null;
             return (int) $r[1] * 12;
@@ -1803,7 +1805,7 @@ trait GuionDiagrama
             if (count($tallas) > 1) { $this->pasarAWil('pide varias tallas (' . implode(', ', $tallas) . ')', false); return; }
             // "¿El XL para qué edad es?": se le contesta (va por peso) antes de las fotos.
             $nEdad = Entender::normalizar($texto);
-            if (preg_match('/\b(para (que|cuanta) edad|que edad|de que edad|hasta (que|cuantos|cuantas) (edad|meses|anos|libras)|para cuantos (meses|anos)|cuantos meses|para (que|cuanto) peso|que peso|cuantas libras|hasta cuanto (peso|pesa)|(da|llega|aguanta|es|sirve) hasta (las |los )?\d+|hasta (las |los )?\d+ (libras|lb|lbs))\b/', $nEdad)
+            if (preg_match('/\b(para (que|cuanta) edad|que edad|de que edad|hasta (que|cuantos|cuantas) (edad|meses|anos|libras|kilos)|para cuantos (meses|anos|kilos|libras|quilos)|cuantos (kilos|quilos)|cuantos meses|para (que|cuanto) peso|que peso|cuantas libras|hasta cuanto (peso|pesa)|(da|llega|aguanta|es|sirve) hasta (las |los )?\d+|hasta (las |los )?\d+ (libras|lb|lbs))\b/', $nEdad)
                 && ($pl = $this->pesoDe($tallas[0])) !== '') {
                 $hola .= 'La talla *' . $this->bonita($tallas[0]) . '* va por peso: de *' . $pl . "* 😊 (la edad cambia mucho de un bebé a otro)\n\n";
             }
@@ -2413,6 +2415,24 @@ trait GuionDiagrama
                         . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '') . ': *$' . number_format($h['precio'], 2) . '*';
                 }
                 $this->dgDecir((count($lin) === 1 ? 'Es esta 😊' : 'Son estas 😊') . "\n" . implode("\n", $lin), 'opciones');
+                return;
+            }
+        }
+
+        // "Quiero la promoción de 3 x 25", "deme la oferta": elige la que tiene
+        // oferta (si es una sola) con la cantidad de la oferta. Antes se quedaba
+        // callado y lo atendías vos.
+        if (preg_match('/\b(promo\w*|oferta|\d\s*x\s*\d+|\d\s+por\s+\d+)\b/', $n0)
+            && (preg_match('/\b(quiero|quisiera|deme|mandeme|me da|me manda|envieme|llevo|me llevo|seria|serian|esa|ese|la de|el de|si)\b/', $n0))
+            && ! str_contains($texto, '?')) {
+            $conOferta = [];
+            foreach ($vistas as $v) {
+                $sv = ProductSize::with('product')->find($v['id']);
+                if ($sv && (int) $sv->combo_qty > 0 && (float) $sv->combo_price > 0) $conOferta[] = $sv;
+            }
+            if (count($conOferta) === 1) {
+                $f->quitar('citada');
+                $this->dgElegir($conOferta[0], (int) $conOferta[0]->combo_qty);
                 return;
             }
         }
