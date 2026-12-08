@@ -2556,7 +2556,10 @@ trait GuionDiagrama
         // "Si el niño pesa 126", "pesa 60 libras": dice el peso mirando las
         // tarjetas. Es preguntar si le queda, NO elegir (7300 6980: se tomaba
         // como que eligió y se le pedía el municipio).
-        if (($p = Entender::peso($texto)) && $this->dgCantidadEn($texto) === null
+        // Un número suelto grande ("110") no es cantidad de paquetes: es el peso.
+        $cantP = $this->dgCantidadEn($texto);
+        if ($cantP !== null && $cantP > (int) config('asistente.max_paquetes', 10)) $cantP = null;
+        if (($p = Entender::peso($texto)) && $cantP === null
             && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
             $lb = ($p['kg'] ?? null) !== null ? (float) $p['kg'] * 2.2046 : ((float) ($p['valor'] ?? 0) >= 40 ? (float) $p['valor'] : null);
             $t0 = (string) (((array) $f->dato('tallas', []))[0] ?? '');
