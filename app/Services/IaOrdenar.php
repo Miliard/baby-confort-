@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ⭐ "Ordenar con IA": un modelo barato (Haiku) lee los chats SIN LEER y los
+ * ⭐ "Ordenar con IA": un modelo barato (Haiku) lee los chats SIN LEER (de las
+ * últimas 24 horas y sin respuesta de una persona) y los
  * agrupa por prioridad para la pestaña ⭐ Prioridad:
  *
  *   1 🔴 Urgente     ya decidió / confirmó / mandó datos / pago / reclamo / su pedido
@@ -35,9 +36,23 @@ class IaOrdenar
     /** Empieza una vuelta nueva: anota qué chats sin leer hay que leer. */
     public static function empezar(): array
     {
-        $ids = WaConversacion::where('archivada', false)->where('sin_leer', '>', 0)
-            ->where('ultimo_mensaje_at', '>=', now()->subDays(7))
+        // Solo lo de las últimas 24 horas (Wil: lo de antes ya lo resolvió) y
+        // solo donde lo último NO lo escribió una persona del equipo: si ya le
+        // contestaste vos, está resuelto aunque haya quedado "sin leer".
+        $cand = WaConversacion::where('archivada', false)->where('sin_leer', '>', 0)
+            ->where('ultimo_del_cliente_at', '>=', now()->subDay())
             ->orderByDesc('ultimo_mensaje_at')->limit(200)->pluck('id')->all();
+        $ids = [];
+        if ($cand) {
+            $ultimos = WaMensaje::whereIn('id', WaMensaje::whereIn('conversacion_id', $cand)
+                    ->groupBy('conversacion_id')->selectRaw('MAX(id)'))
+                ->get(['conversacion_id', 'direccion', 'automatico'])->keyBy('conversacion_id');
+            foreach ($cand as $id) {
+                $u = $ultimos[$id] ?? null;
+                if ($u && $u->direccion === 'saliente' && ! $u->automatico) continue;   // ya le contestó una persona
+                $ids[] = $id;
+            }
+        }
         $run = ['ids' => $ids, 'hechos' => [], 'inicio' => now()->timestamp];
         Cache::put('prioridad:run', $run, now()->addHours(2));
         return ['total' => count($ids), 'hechos' => 0, 'falta' => count($ids)];
