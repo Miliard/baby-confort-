@@ -694,6 +694,12 @@ trait GuionDiagrama
         if (preg_match('/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*(ano|anos|anio|anios|anito|anitos|anitoa|anyos)\b/', $n, $m)) {
             $meses = (($num[$m[1]] ?? (int) $m[1])) * 12;
         }
+        // "Año y medio", "un año y medio", "2 años y medio", "medio año".
+        if (preg_match('/\b(?:(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*)?(ano|anos|anio|anios|anito)\s+y\s+medio\b/', $n, $m)) {
+            $meses = ((($m[1] ?? '') !== '' ? ($num[$m[1]] ?? (int) $m[1]) : 1)) * 12 + 6;
+        } elseif ($meses === null && preg_match('/\bmedio\s+(ano|anio)\b/', $n)) {
+            $meses = 6;
+        }
         if (preg_match('/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once)\s*(mes|meses|mese|mece|meces|mesesitos|mesecito|mesecitos|mesesito|m)\b/', $n, $m)
             && ($m[2] !== 'm' || preg_match('/\b(tiene|bebe|nino|nina|edad)\b/', $n))) {
             $meses = ($meses ?? 0) + ($num[$m[1]] ?? (int) $m[1]);
