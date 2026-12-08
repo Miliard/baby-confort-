@@ -2236,8 +2236,12 @@ trait GuionDiagrama
         $cintas = array_values(array_filter($ops, fn ($o) => $o['tipo'] === 'Cinta'));
         $calzon = array_values(array_filter($ops, fn ($o) => $o['tipo'] === 'Calzoncito'));
 
+        // Resumen corto de precio y unidades (Wil: muchas preguntaban "¿cuántos
+        // trae?" aunque estaba en cada tarjeta). Va en el mismo mensaje.
+        $resumen = count($ops) > 1 ? $this->dgResumen($ops) . "\n\n" : '';
+
         if ($cintas && $calzon) {
-            $this->texto('¿En cuál necesita la información: en cinta (de pegar a los lados) o en calzoncito? 😊');
+            $this->texto($resumen . '¿En cuál necesita la información: en cinta (de pegar a los lados) o en calzoncito? 😊');
             return;
         }
 
@@ -2247,7 +2251,24 @@ trait GuionDiagrama
         if (count($todas) <= 1) { $this->texto('Solo tenemos esta presentación de ' . $tipo . ' 😊'); return; }
 
         // Sin "¿Cuál desea?": no se presiona. El cliente elige cuando quiera.
-        $this->texto('Solo tenemos estas presentaciones de ' . $tipo . ' 😊');
+        $this->texto($resumen . 'Solo tenemos estas presentaciones de ' . $tipo . ' 😊');
+    }
+
+    /** "📋 En resumen: • Opción 1: Comfy Care (cinta) · 50 u · $17.00 …" */
+    private function dgResumen(array $ops): string
+    {
+        $l = [];
+        foreach ($ops as $o) {
+            $nom = (string) $o['nombre'];
+            $nom = preg_replace('/\s*📌.*$|\s*\(.*$/u', '', $nom);                 // sin "📌 Tipo Cinta (…)"
+            $nom = trim(preg_replace('/[^\p{L}\p{N}\s.\-]/u', '', $nom));          // sin emojis
+            $nom = trim(preg_replace('/^(pa[ñn]ales|pañal)\s+/iu', '', $nom));
+            $nom = trim(preg_replace('/\s+para\s+beb[eé]s$/iu', '', $nom));
+            $l[] = '• Opción ' . $o['opcion'] . ': ' . $nom . ' (' . mb_strtolower((string) $o['tipo']) . ')'
+                . (! empty($o['unidades']) ? ' · ' . (int) $o['unidades'] . ' u' : '')
+                . ' · *$' . number_format((float) $o['precio'], 2) . '*';
+        }
+        return "📋 En resumen:\n" . implode("\n", $l);
     }
 
     /** Para elegir la presentación: escrito, con el número de opción (sin botones). */
