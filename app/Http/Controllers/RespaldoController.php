@@ -67,6 +67,36 @@ class RespaldoController extends Controller
         ], 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'no-store'], JSON_UNESCAPED_UNICODE);
     }
 
+    /**
+     * ⭐ La lista de prioridad que arma Claude en la computadora de Wil
+     * (prioridades.json en la carpeta del respaldo). Se guarda tal cual y el
+     * panel la muestra en la pestaña "⭐ Prioridad".
+     * {generado, chats: [{tel, nivel (1 urgente · 2 importante · 3 normal), motivo}]}
+     */
+    public function prioridades(Request $r)
+    {
+        $this->revisarClave($r);
+        $datos = $r->json()->all();
+        $lista = [];
+        foreach ((array) ($datos['chats'] ?? []) as $i => $c) {
+            $tel = \App\Models\WaConversacion::telefonoCorto((string) ($c['tel'] ?? ''));
+            if ($tel === '') continue;
+            $conv = \App\Models\WaConversacion::where('telefono', 'like', '%' . $tel)->orderByDesc('ultimo_mensaje_at')->first(['id']);
+            if (! $conv) continue;
+            $lista[] = [
+                'conv'   => (int) $conv->id,
+                'nivel'  => max(1, min(3, (int) ($c['nivel'] ?? 3))),
+                'motivo' => mb_substr(trim((string) ($c['motivo'] ?? '')), 0, 160),
+                'orden'  => $i,
+            ];
+        }
+        \Illuminate\Support\Facades\Cache::forever('prioridad:wil', [
+            'generado' => now()->timestamp,
+            'chats'    => $lista,
+        ]);
+        return response()->json(['ok' => true, 'guardados' => count($lista)]);
+    }
+
     public function mensajes(Request $r)
     {
         $this->revisarClave($r);

@@ -1404,6 +1404,18 @@
                      de más interés y la que más espera. El número cuenta las
                      🔥🔥🔥 (pegó orden, mandó datos, dice que lo quiere, pide el total). --}}
                 @php $nCalientes = $this->cuantasCalientes(); @endphp
+                {{-- ⭐ Prioridad: la lista que arma Claude leyendo los chats (desde la
+                     computadora de Wil). Sale de acá el chat que ya contestaste. --}}
+                @php $nPri = count($this->prioridades()); @endphp
+                @if($nPri || $soloPrioridad)
+                    <button type="button" wire:click="alternarPrioridad"
+                            class="wa-fil {{ $soloPrioridad ? 'on' : '' }}" style="--c:#7c3aed"
+                            aria-pressed="{{ $soloPrioridad ? 'true' : 'false' }}"
+                            title="Ordenados por Claude {{ $this->prioridadGenerada() ? '(' . $this->prioridadGenerada() . ')' : '' }}">
+                        ⭐ Prioridad @if($nPri)<span class="wa-fil-n">{{ $nPri }}</span>@endif
+                    </button>
+                @endif
+
                 <button type="button" wire:click="alternarCalientes"
                         class="wa-fil {{ $soloCalientes ? 'on' : '' }}" style="--c:#f97316"
                         aria-pressed="{{ $soloCalientes ? 'true' : 'false' }}"
@@ -1490,6 +1502,17 @@
 
                     @if($c->subtitulo())
                         <div class="wa-apodo">{{ $c->subtitulo() }}</div>
+                    @endif
+
+                    {{-- ⭐ Por qué está en la lista de prioridad y "✓ Hecho". --}}
+                    @if($soloPrioridad && ($pri = $this->prioridades()[$c->id] ?? null))
+                        @php $priCol = [1 => '#dc2626', 2 => '#d97706', 3 => '#64748b'][$pri['nivel']] ?? '#64748b'; @endphp
+                        <div style="display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.35;margin-top:3px;color:{{ $priCol }}">
+                            <b style="white-space:nowrap">{{ $pri['nivel'] === 1 ? '🔴' : ($pri['nivel'] === 2 ? '🟠' : '⚪') }}</b>
+                            <span style="flex:1">{{ $pri['motivo'] }}</span>
+                            <button type="button" class="wa-cal-listo" wire:click.stop="prioridadHecho({{ $c->id }})"
+                                    title="Sacarlo de la lista">✓ Hecho</button>
+                        </div>
                     @endif
 
                     {{-- 🚨 Lo que leyó la IA en este chat (solo el administrador lo ve). --}}

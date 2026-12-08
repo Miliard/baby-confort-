@@ -80,6 +80,9 @@ Route::post('/whatsapp/conectar', [\App\Http\Controllers\WhatsappConexionControl
 // 🗄️ Respaldo de los chats en la computadora de Wil (con clave, sin sesión).
 Route::get('/respaldo/mensajes', [\App\Http\Controllers\RespaldoController::class, 'mensajes'])
     ->middleware('throttle:60,1')->name('respaldo.mensajes');
+Route::post('/respaldo/prioridades', [\App\Http\Controllers\RespaldoController::class, 'prioridades'])
+    ->middleware('throttle:20,1')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->name('respaldo.prioridades');
 Route::get('/respaldo/etiquetas', [\App\Http\Controllers\RespaldoController::class, 'etiquetas'])
     ->middleware('throttle:20,1')->name('respaldo.etiquetas');
 

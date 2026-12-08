@@ -171,6 +171,59 @@ class Whatsapp extends Page
 
     public bool $soloCalientes = false;
 
+    // ── ⭐ Prioridad: la lista que arma Claude leyendo los chats ─────────────
+    public bool $soloPrioridad = false;
+
+    public function alternarPrioridad(): void
+    {
+        $this->soloPrioridad = ! $this->soloPrioridad;
+        if ($this->soloPrioridad) { $this->soloCalientes = false; $this->soloSinLeer = false; }
+        $this->limiteLista = 60;
+    }
+
+    protected ?array $prioridadCache = null;
+
+    /**
+     * [convId => ['nivel','motivo','orden']] de la lista vigente. Sale solo de
+     * la lista el chat al que una PERSONA le contestó después de armarla, o el
+     * que marcaste "✓ Hecho".
+     */
+    public function prioridades(): array
+    {
+        if ($this->prioridadCache !== null) return $this->prioridadCache;
+        $p = \Illuminate\Support\Facades\Cache::get('prioridad:wil');
+        if (! is_array($p) || empty($p['chats'])) return $this->prioridadCache = [];
+        $desde = \Carbon\Carbon::createFromTimestamp((int) $p['generado']);
+        $ids = array_column($p['chats'], 'conv');
+        $hechos = (array) \Illuminate\Support\Facades\Cache::get('prioridad:hechos', []);
+        $contestados = [];
+        try {
+            $contestados = WaMensaje::whereIn('conversacion_id', $ids)->where('direccion', 'saliente')->where('automatico', false)
+                ->where('created_at', '>', $desde)->distinct()->pluck('conversacion_id')->flip()->all();
+        } catch (\Throwable $e) {
+        }
+        $out = [];
+        foreach ($p['chats'] as $c) {
+            if (isset($contestados[$c['conv']]) || in_array($c['conv'], $hechos, true)) continue;
+            $out[$c['conv']] = $c;
+        }
+        return $this->prioridadCache = $out;
+    }
+
+    public function prioridadGenerada(): ?string
+    {
+        $p = \Illuminate\Support\Facades\Cache::get('prioridad:wil');
+        return is_array($p) && ! empty($p['generado']) ? \Carbon\Carbon::createFromTimestamp((int) $p['generado'])->timezone('America/El_Salvador')->format('d/m H:i') : null;
+    }
+
+    public function prioridadHecho(int $id): void
+    {
+        $h = (array) \Illuminate\Support\Facades\Cache::get('prioridad:hechos', []);
+        $h[] = $id;
+        \Illuminate\Support\Facades\Cache::put('prioridad:hechos', array_values(array_unique($h)), now()->addDays(3));
+        $this->prioridadCache = null;
+    }
+
     public function alternarCalientes(): void
     {
         $this->soloCalientes = ! $this->soloCalientes;
@@ -626,6 +679,16 @@ class Whatsapp extends Page
         if (! WaConversacion::hayTabla()) return collect();
 
         try {
+            if ($this->soloPrioridad) {
+                // ⭐ En el orden de la lista de Claude (lo más urgente arriba).
+                $pr = $this->prioridades();
+                $ids = array_keys($pr) ?: [0];
+                $convs = WaConversacion::whereIn('id', $ids)->with(['agente', 'etiquetas'])
+                    ->orderByRaw('FIELD(id, ' . implode(',', array_map('intval', $ids)) . ')')
+                    ->limit($this->limiteLista)->get();
+                $this->ponerHistorial($convs);
+                return $convs;
+            }
             if ($this->soloSinLeer && ! $this->soloCalientes && $this->sinLeerPorIa && $this->iaActiva()) {
                 // 🚨 Sin leer por urgencia: la IA ya leyó cada chat. Arriba la
                 // clienta decidida a comprar y los pagos; a igual urgencia, la
