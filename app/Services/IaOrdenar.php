@@ -43,19 +43,35 @@ class IaOrdenar
             ->where('ultimo_del_cliente_at', '>=', now()->subDay())
             ->orderByDesc('ultimo_mensaje_at')->limit(200)->pluck('id')->all();
         $ids = [];
+        $hechos = [];   // los que se deciden sin IA (más barato y sin errores)
         if ($cand) {
             $ultimos = WaMensaje::whereIn('id', WaMensaje::whereIn('conversacion_id', $cand)
                     ->groupBy('conversacion_id')->selectRaw('MAX(id)'))
                 ->get(['conversacion_id', 'direccion', 'automatico'])->keyBy('conversacion_id');
+            $fichas = [];
+            try {
+                if (\App\Models\AsistenteFicha::hayTabla()) {
+                    $fichas = \App\Models\AsistenteFicha::whereIn('conversacion_id', $cand)->pluck('estado', 'conversacion_id')->all();
+                }
+            } catch (\Throwable $e) {
+            }
             foreach ($cand as $id) {
                 $u = $ultimos[$id] ?? null;
-                if ($u && $u->direccion === 'saliente' && ! $u->automatico) continue;   // ya le contestó una persona
+                if (! $u) continue;
+                // Le contestó una persona: resuelto.
+                if ($u->direccion === 'saliente' && ! $u->automatico) continue;
+                // Le contestó el asistente y NO se lo pasó a nadie: la clienta
+                // no está esperando a una persona → sin apuro, sin gastar IA.
+                if ($u->direccion === 'saliente' && $u->automatico && ($fichas[$id] ?? '') !== 'wil') {
+                    $hechos[$id] = ['nivel' => 3, 'motivo' => 'el asistente ya le contestó; ella no ha vuelto a escribir'];
+                    continue;
+                }
                 $ids[] = $id;
             }
         }
-        $run = ['ids' => $ids, 'hechos' => [], 'inicio' => now()->timestamp];
+        $run = ['ids' => array_merge($ids, array_keys($hechos)), 'hechos' => $hechos, 'inicio' => now()->timestamp];
         Cache::put('prioridad:run', $run, now()->addHours(2));
-        return ['total' => count($ids), 'hechos' => 0, 'falta' => count($ids)];
+        return ['total' => count($run['ids']), 'hechos' => count($hechos), 'falta' => count($ids)];
     }
 
     /** Lee la siguiente tanda. Al terminar, publica la lista en ⭐ Prioridad. */
@@ -157,7 +173,13 @@ class IaOrdenar
             'GRUPO 2 (importante): está interesada y tiene una pregunta concreta SIN contestar (precio de una talla, envío a su municipio, si le queda, diferencia entre presentaciones, ubicación), o mandó audio/foto que hay que revisar.',
             'GRUPO 3 (sin apuro): solo saluda, solo mandó el texto del anuncio y no siguió, vio las tarjetas y no contestó, dice gracias/ok/después le aviso, ya se le contestó todo y no pide nada, spam o cadenas.',
             '',
-            'Importante: si la TIENDA o el ASISTENTE ya le contestaron lo último que preguntó y ella no volvió a escribir, es grupo 3.',
+            'REGLAS CLAVE (para no dar prioridad a lo que no es):',
+            '- "¿Cuál es las promociones de Diciembre?" es el texto automático del anuncio, NO es una pregunta real. Si solo mandó eso (o eso y un saludo) y no siguió, es grupo 3.',
+            '- Si la TIENDA o el ASISTENTE ya le contestaron lo último que preguntó y ella no volvió a escribir, es grupo 3.',
+            '- Si el pedido ya se hizo (ya tiene orden de envío, enlace o guía, "va en camino") y ella solo agradece o dice ok/entiendo/vaya, es grupo 3.',
+            '- "Ok", "gracias", "vaya", "entiendo", "está bien", emojis o stickers como ÚLTIMO mensaje, sin pregunta ni pedido, es grupo 3.',
+            '- Grupo 1 SOLO si en sus ÚLTIMOS mensajes hay algo que necesita acción de la tienda ya: datos para la orden, confirmación de orden sin enlace, pago, reclamo, pregunta por su pedido.',
+            '- Si el ASISTENTE le dijo "En un momento le atiendo" y ella ya eligió o mandó datos, es grupo 1; si solo preguntó algo, grupo 2.',
             '',
             'Responde SOLO un JSON, un objeto por chat:',
             '[{"chat": 123, "grupo": 1, "motivo": "confirmó la orden, falta mandarle el enlace"}]',
