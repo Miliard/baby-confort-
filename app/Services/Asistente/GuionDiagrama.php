@@ -2263,7 +2263,8 @@ trait GuionDiagrama
             $nom = preg_replace('/\s*📌.*$|\s*\(.*$/u', '', $nom);                 // sin "📌 Tipo Cinta (…)"
             $nom = trim(preg_replace('/[^\p{L}\p{N}\s.\-]/u', '', $nom));          // sin emojis
             $nom = trim(preg_replace('/^(pa[ñn]ales|pañal)\s+/iu', '', $nom));
-            $nom = trim(preg_replace('/\s+para\s+beb[eé]s$/iu', '', $nom));
+            $nom = trim(preg_replace('/\s+tipo\s+(cinta|calzoncito|pants).*$/iu', '', $nom));   // "… Tipo Cinta"
+            $nom = trim(preg_replace('/\s+para\s+beb[eé]s\b/iu', '', $nom));
             if ($nom === '' || preg_match('/^para\b/iu', $nom)) $nom = trim('Pañales ' . $nom);
             $l[] = '• Opción ' . $o['opcion'] . ': ' . $nom . ' (' . mb_strtolower((string) $o['tipo']) . ')'
                 . (! empty($o['unidades']) ? ' · ' . (int) $o['unidades'] . ' u' : '')
