@@ -1083,6 +1083,10 @@ class Whatsapp extends Page
         try { $hizoAlgo = $this->avisarCalientes() || $hizoAlgo; } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('calientes: ' . $e->getMessage());
         }
+        // 🔔 Recordatorio a las que vieron las tarjetas y se quedaron calladas
+        // (como mucho cada 5 minutos; también lo dispara el webhook).
+        try { \App\Services\Seguimiento::siToca(); } catch (\Throwable $e) {}
+
         // 📅 Pedidos para otro día: la víspera, la alerta de mandarlo.
         try { $hizoAlgo = $this->avisarEntregas() || $hizoAlgo; } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('entregas por fecha: ' . $e->getMessage());

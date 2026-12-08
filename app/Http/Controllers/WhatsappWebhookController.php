@@ -265,6 +265,12 @@ class WhatsappWebhookController extends Controller
         // El asistente de ventas. Solo deja anotado que tiene que contestar:
         // lo hace DESPUÉS de devolverle el 200 a Meta, porque mandar fotos y
         // precios toma varios segundos y Meta no espera.
+        // 🔔 Recordatorios pendientes (cada 5 minutos como mucho), después de
+        // contestarle a Meta: así funciona aunque el panel esté cerrado.
+        app()->terminating(function () {
+            try { \App\Services\Seguimiento::siToca(); } catch (\Throwable $e) {}
+        });
+
         $loAtiende = false;
         try {
             $loAtiende = \App\Services\Asistente\Asistente::alLlegar($conv, $mensaje, $idBoton);
