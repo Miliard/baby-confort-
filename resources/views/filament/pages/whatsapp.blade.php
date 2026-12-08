@@ -1406,6 +1406,29 @@
                 @php $nCalientes = $this->cuantasCalientes(); @endphp
                 {{-- ⭐ Prioridad: la lista que arma Claude leyendo los chats (desde la
                      computadora de Wil). Sale de acá el chat que ya contestaste. --}}
+                {{-- ⭐ Ordenar con IA: lee los sin leer (modelo barato, por tandas) y
+                     los agrupa en ⭐ Prioridad. Funciona también desde el teléfono. --}}
+                @if($this->puedeOrdenarIa())
+                    <button type="button" class="wa-fil" style="--c:#7c3aed" x-data="{ txt: '⭐ Ordenar con IA', yendo: false }"
+                            x-bind:disabled="yendo" x-text="txt"
+                            x-on:click="if (yendo) return; yendo = true; (async () => {
+                                const url = '{{ route('chat.iaordenar') }}';
+                                try {
+                                    let r = await (await fetch(url + '?empezar=1', {credentials: 'same-origin', headers: {Accept: 'application/json'}})).json();
+                                    if (r.error) { txt = '⚠️ ' + r.error; yendo = false; return; }
+                                    let vueltas = 0;
+                                    while (r.falta > 0 && vueltas < 40) {
+                                        txt = '⭐ Leyendo ' + r.hechos + ' de ' + r.total + '…';
+                                        r = await (await fetch(url, {credentials: 'same-origin', headers: {Accept: 'application/json'}})).json();
+                                        vueltas++;
+                                    }
+                                    txt = '⭐ Listo (' + r.total + ')';
+                                    await $wire.verPrioridad();
+                                } catch (e) { txt = '⚠️ No se pudo, pruebe otra vez'; }
+                                yendo = false;
+                            })()">⭐ Ordenar con IA</button>
+                @endif
+
                 @php $nPri = count($this->prioridades()); @endphp
                 @if($nPri || $soloPrioridad)
                     <button type="button" wire:click="alternarPrioridad"
@@ -1463,7 +1486,25 @@
                     <button type="button" class="wa-mini" wire:click="alternarModoSeleccion">Cancelar</button>
                 </div>
             @endif
+            {{-- ⭐ Prioridad: limpiar de una vez los que la IA dejó sin apuro. --}}
+            @if($soloPrioridad)
+                @php $nSinApuro = count(array_filter($this->prioridades(), fn ($p) => (int) $p['nivel'] === 3)); @endphp
+                <div class="wa-selbar">
+                    <b>⭐ Ordenado {{ $this->prioridadGenerada() ? 'el ' . $this->prioridadGenerada() : '' }}</b>
+                    @if($nSinApuro)
+                        <button type="button" class="wa-mini" wire:click="leerSinApuro"
+                                title="Marca como leídos los chats ⚪ que no necesitan nada">✓ Marcar leídos los ⚪ ({{ $nSinApuro }})</button>
+                    @endif
+                </div>
+            @endif
             @forelse($this->conversaciones() as $c)
+                {{-- ⭐ Títulos de grupo en la pestaña Prioridad. --}}
+                @if($soloPrioridad && ($priG = $this->prioridades()[$c->id] ?? null) && ($priG['nivel'] ?? 0) !== ($priGrupoAnt ?? null))
+                    @php $priGrupoAnt = $priG['nivel']; @endphp
+                    <div style="padding:8px 13px 4px;font-size:12px;font-weight:800;letter-spacing:.02em;color:{{ [1 => '#dc2626', 2 => '#d97706', 3 => '#64748b'][$priG['nivel']] ?? '#64748b' }}">
+                        {{ [1 => '🔴 URGENTES: ya deciden, pagan o reclaman', 2 => '🟠 IMPORTANTES: preguntas sin contestar', 3 => '⚪ SIN APURO'][$priG['nivel']] ?? '' }}
+                    </div>
+                @endif
                 {{-- Esta fila era un <button>. Dejó de serlo para que el chinche
                      de fijar pueda ser un botón de verdad adentro: un botón
                      dentro de otro botón no es HTML válido y los navegadores

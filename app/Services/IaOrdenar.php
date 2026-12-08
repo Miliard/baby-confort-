@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\WaConversacion;
+use App\Models\WaMensaje;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * ⭐ "Ordenar con IA": un modelo barato (Haiku) lee los chats SIN LEER y los
+ * agrupa por prioridad para la pestaña ⭐ Prioridad:
+ *
+ *   1 🔴 Urgente     ya decidió / confirmó / mandó datos / pago / reclamo / su pedido
+ *   2 🟠 Importante  pregunta concreta sin contestar, está interesada
+ *   3 ⚪ Sin apuro   saludo, gracias, solo vio las tarjetas, ya atendido, spam
+ *
+ * No contesta, no cambia etiquetas. Se corre con el botón del panel (también
+ * desde el teléfono), por tandas de 10 chats, fuera del panel para no frenarlo.
+ */
+class IaOrdenar
+{
+    private const POR_TANDA = 10;
+
+    public static function disponible(): bool
+    {
+        return filled(env('ANTHROPIC_API_KEY'));
+    }
+
+    public static function modelo(): string
+    {
+        return (string) (env('ANTHROPIC_MODEL_ORDENAR') ?: env('ANTHROPIC_MODEL') ?: 'claude-haiku-5-5');
+    }
+
+    /** Empieza una vuelta nueva: anota qué chats sin leer hay que leer. */
+    public static function empezar(): array
+    {
+        $ids = WaConversacion::where('archivada', false)->where('sin_leer', '>', 0)
+            ->where('ultimo_mensaje_at', '>=', now()->subDays(7))
+            ->orderByDesc('ultimo_mensaje_at')->limit(200)->pluck('id')->all();
+        $run = ['ids' => $ids, 'hechos' => [], 'inicio' => now()->timestamp];
+        Cache::put('prioridad:run', $run, now()->addHours(2));
+        return ['total' => count($ids), 'hechos' => 0, 'falta' => count($ids)];
+    }
+
+    /** Lee la siguiente tanda. Al terminar, publica la lista en ⭐ Prioridad. */
+    public static function tanda(): array
+    {
+        $run = Cache::get('prioridad:run');
+        if (! is_array($run)) return ['total' => 0, 'hechos' => 0, 'falta' => 0, 'listo' => true];
+
+        $pend = array_values(array_filter($run['ids'], fn ($id) => ! isset($run['hechos'][$id])));
+        $lote = array_slice($pend, 0, self::POR_TANDA);
+
+        if ($lote) {
+            $res = static::clasificar($lote);
+            foreach ($lote as $id) {
+                // Si la IA no devolvió ese chat, queda "sin apuro" para no trabar la vuelta.
+                $run['hechos'][$id] = $res[$id] ?? ['nivel' => 3, 'motivo' => '(no se pudo leer)'];
+            }
+            Cache::put('prioridad:run', $run, now()->addHours(2));
+        }
+
+        $falta = count($run['ids']) - count($run['hechos']);
+        if ($falta <= 0) static::publicar($run);
+
+        return ['total' => count($run['ids']), 'hechos' => count($run['hechos']), 'falta' => max(0, $falta), 'listo' => $falta <= 0];
+    }
+
+    /** Arma la lista final: por grupo (1, 2, 3) y, dentro, el que más espera primero. */
+    private static function publicar(array $run): void
+    {
+        $esperas = WaConversacion::whereIn('id', array_keys($run['hechos']))->pluck('ultimo_del_cliente_at', 'id');
+        $filas = [];
+        foreach ($run['hechos'] as $id => $h) {
+            $t = $esperas[$id] ?? null;
+            $filas[] = ['conv' => (int) $id, 'nivel' => (int) $h['nivel'], 'motivo' => (string) $h['motivo'],
+                'ts' => $t ? \Carbon\Carbon::parse($t)->timestamp : PHP_INT_MAX];
+        }
+        usort($filas, fn ($a, $b) => [$a['nivel'], $a['ts']] <=> [$b['nivel'], $b['ts']]);
+        foreach ($filas as $i => &$f) { $f['orden'] = $i; unset($f['ts']); }
+        unset($f);
+        Cache::forever('prioridad:wil', ['generado' => now()->timestamp, 'chats' => $filas, 'por' => 'ia']);
+        Cache::forget('prioridad:hechos');
+    }
+
+    /** [convId => ['nivel','motivo']] para un grupo de chats, en UNA llamada. */
+    private static function clasificar(array $ids): array
+    {
+        $bloques = [];
+        foreach (WaConversacion::whereIn('id', $ids)->get() as $c) {
+            $bloques[] = '=== CHAT ' . $c->id . " ===\n" . static::resumen($c);
+        }
+        if (! $bloques) return [];
+
+        try {
+            $r = IA::claude([
+                'model'      => static::modelo(),
+                'max_tokens' => 2500,
+                'system'     => [['type' => 'text', 'text' => static::reglas(), 'cache_control' => ['type' => 'ephemeral']]],
+                'messages'   => [['role' => 'user', 'content' => implode("\n\n", $bloques) . "\n\nDevuelve SOLO el JSON."]],
+            ], 60);
+            if (! $r->successful()) {
+                Log::warning('IA ordenar: ' . $r->status() . ' ' . mb_substr($r->body(), 0, 200));
+                return [];
+            }
+            $txt = preg_replace('/^```(?:json)?|```$/m', '', trim(IA::textoClaude($r)));
+            if (preg_match('/\[.*\]/s', $txt, $m)) $txt = $m[0];
+            $lista = json_decode($txt, true);
+            if (! is_array($lista)) return [];
+            $out = [];
+            foreach ($lista as $o) {
+                if (! is_array($o)) continue;
+                $id = (int) preg_replace('/\D/', '', (string) ($o['chat'] ?? ''));
+                if (! in_array($id, $ids, true)) continue;
+                $out[$id] = [
+                    'nivel'  => max(1, min(3, (int) ($o['grupo'] ?? 3))),
+                    'motivo' => mb_substr(trim((string) ($o['motivo'] ?? '')), 0, 140),
+                ];
+            }
+            return $out;
+        } catch (\Throwable $e) {
+            Log::warning('IA ordenar: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    private static function reglas(): string
+    {
+        return implode("\n", [
+            'Eres el asistente de Baby-Confort, tienda de pañales por WhatsApp en El Salvador. Te paso chats que están SIN LEER en el panel. Para cada uno decide en qué grupo va, para que el dueño atienda primero lo importante:',
+            '',
+            'GRUPO 1 (urgente): la clienta ya decidió o está comprando: dice cuántos, "lo quiero", eligió una presentación, mandó nombre/dirección, confirmó la orden ("sí, está bien") y falta el enlace, habla de un pago o mandó comprobante, pregunta por SU pedido o cuándo le llega, tiene un reclamo, o insiste porque nadie le contesta.',
+            'GRUPO 2 (importante): está interesada y tiene una pregunta concreta SIN contestar (precio de una talla, envío a su municipio, si le queda, diferencia entre presentaciones, ubicación), o mandó audio/foto que hay que revisar.',
+            'GRUPO 3 (sin apuro): solo saluda, solo mandó el texto del anuncio y no siguió, vio las tarjetas y no contestó, dice gracias/ok/después le aviso, ya se le contestó todo y no pide nada, spam o cadenas.',
+            '',
+            'Importante: si la TIENDA o el ASISTENTE ya le contestaron lo último que preguntó y ella no volvió a escribir, es grupo 3.',
+            '',
+            'Responde SOLO un JSON, un objeto por chat:',
+            '[{"chat": 123, "grupo": 1, "motivo": "confirmó la orden, falta mandarle el enlace"}]',
+            'motivo: máximo 12 palabras, concreto, sin inventar nada que no esté en el chat.',
+        ]);
+    }
+
+    private static function resumen(WaConversacion $conv): string
+    {
+        $l = [];
+        foreach (WaMensaje::where('conversacion_id', $conv->id)->orderByDesc('id')->limit(12)->get()->reverse() as $m) {
+            $quien = $m->direccion === 'entrante' ? 'CLIENTA' : ($m->automatico ? 'ASISTENTE' : 'TIENDA');
+            $t = trim((string) $m->texto);
+            if (mb_strlen($t) > 220) $t = mb_substr($t, 0, 220) . '…';
+            if ($m->tipo !== 'text') $t = '[' . $m->tipo . ']' . ($t !== '' ? ' ' . $t : '');
+            if ($t === '') continue;
+            $hace = $m->created_at ? $m->created_at->diffForHumans(null, true, true) : '';
+            $l[] = '(' . $hace . ') ' . $quien . ': ' . preg_replace('/\s+/u', ' ', $t);
+        }
+        return implode("\n", $l);
+    }
+}

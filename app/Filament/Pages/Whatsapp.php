@@ -216,6 +216,35 @@ class Whatsapp extends Page
         return is_array($p) && ! empty($p['generado']) ? \Carbon\Carbon::createFromTimestamp((int) $p['generado'])->timezone('America/El_Salvador')->format('d/m H:i') : null;
     }
 
+    /** ¿Se ve el botón "⭐ Ordenar con IA"? (administrador y clave puesta) */
+    public function puedeOrdenarIa(): bool
+    {
+        $u = auth()->user();
+        return $u && ! (bool) ($u->solo_chat ?? false) && \App\Services\IaOrdenar::disponible();
+    }
+
+    /** Después de ordenar: abre la pestaña ⭐ Prioridad. */
+    public function verPrioridad(): void
+    {
+        $this->prioridadCache = null;
+        $this->soloPrioridad = true;
+        $this->soloCalientes = false;
+        $this->soloSinLeer = false;
+        $this->limiteLista = 200;
+    }
+
+    /** "✓ Marcar leídos los ⚪": los que la IA dejó sin apuro, de una vez. */
+    public function leerSinApuro(): void
+    {
+        $ids = array_keys(array_filter($this->prioridades(), fn ($p) => (int) $p['nivel'] === 3));
+        if (! $ids) return;
+        $n = WaConversacion::whereIn('id', $ids)->where('sin_leer', '>', 0)->update(['sin_leer' => 0]);
+        $h = (array) \Illuminate\Support\Facades\Cache::get('prioridad:hechos', []);
+        \Illuminate\Support\Facades\Cache::put('prioridad:hechos', array_values(array_unique(array_merge($h, $ids))), now()->addDays(3));
+        $this->prioridadCache = null;
+        Notification::make()->title($n . ' chats sin apuro marcados como leídos')->success()->send();
+    }
+
     public function prioridadHecho(int $id): void
     {
         $h = (array) \Illuminate\Support\Facades\Cache::get('prioridad:hechos', []);

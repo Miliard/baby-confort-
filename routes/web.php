@@ -114,6 +114,16 @@ Route::middleware(['web', 'auth'])->group(function () {
         return response()->json(['limpieza' => $hecho] + \App\Services\Limpieza::espacio(), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     })->name('chat.espacio');
 
+    // ⭐ "Ordenar con IA": lee los sin leer por tandas (Haiku) y arma la pestaña
+    // ⭐ Prioridad. Aparte del panel para no frenarlo. Solo el administrador.
+    Route::get('/chat/ia-ordenar', function (\Illuminate\Http\Request $r) {
+        $u = auth()->user();
+        abort_if(! $u || (bool) ($u->solo_chat ?? false), 403);
+        if (! \App\Services\IaOrdenar::disponible()) return response()->json(['error' => 'Falta ANTHROPIC_API_KEY en Railway'], 422);
+        @set_time_limit(120);
+        return response()->json($r->boolean('empezar') ? \App\Services\IaOrdenar::empezar() : \App\Services\IaOrdenar::tanda());
+    })->middleware('throttle:60,1')->name('chat.iaordenar');
+
     // ⏱️ Cuánto tarda cada clic del panel en el servidor (últimas 30). Solo admin.
     Route::get('/chat/rendimiento', function () {
         $u = auth()->user();
