@@ -33,45 +33,86 @@ class IaOrdenar
         return (string) (env('ANTHROPIC_MODEL_ORDENAR') ?: env('ANTHROPIC_MODEL') ?: 'claude-haiku-5-5');
     }
 
-    /** Empieza una vuelta nueva: anota qué chats sin leer hay que leer. */
+    /**
+     * Empieza una vuelta nueva.
+     *
+     * Entran TODOS los chats donde la clienta escribió en las últimas 24 horas
+     * (estén o no "sin leer": abrir un chat no lo resuelve). Antes de la IA se
+     * deciden con reglas fijas, que no fallan:
+     *   🔴 mandó sus datos y todavía no tiene orden de envío
+     *   🔴 confirmó la orden y todavía no tiene enlace
+     *   (fuera) lo último lo escribió una persona y no hay nada de lo de arriba
+     *   ⚪ lo último lo dijo el asistente y no se lo pasó a nadie
+     * Lo demás lo lee la IA.
+     */
     public static function empezar(): array
     {
-        // Solo lo de las últimas 24 horas (Wil: lo de antes ya lo resolvió) y
-        // solo donde lo último NO lo escribió una persona del equipo: si ya le
-        // contestaste vos, está resuelto aunque haya quedado "sin leer".
-        $cand = WaConversacion::where('archivada', false)->where('sin_leer', '>', 0)
+        $cand = WaConversacion::where('archivada', false)
             ->where('ultimo_del_cliente_at', '>=', now()->subDay())
-            ->orderByDesc('ultimo_mensaje_at')->limit(200)->pluck('id')->all();
-        $ids = [];
-        $hechos = [];   // los que se deciden sin IA (más barato y sin errores)
-        if ($cand) {
-            $ultimos = WaMensaje::whereIn('id', WaMensaje::whereIn('conversacion_id', $cand)
-                    ->groupBy('conversacion_id')->selectRaw('MAX(id)'))
-                ->get(['conversacion_id', 'direccion', 'automatico'])->keyBy('conversacion_id');
-            $fichas = [];
-            try {
-                if (\App\Models\AsistenteFicha::hayTabla()) {
-                    $fichas = \App\Models\AsistenteFicha::whereIn('conversacion_id', $cand)->pluck('estado', 'conversacion_id')->all();
-                }
-            } catch (\Throwable $e) {
+            ->orderByDesc('ultimo_mensaje_at')->limit(250)->pluck('id')->all();
+
+        $fichas = [];
+        try {
+            if ($cand && \App\Models\AsistenteFicha::hayTabla()) {
+                $fichas = \App\Models\AsistenteFicha::whereIn('conversacion_id', $cand)->pluck('estado', 'conversacion_id')->all();
             }
-            foreach ($cand as $id) {
-                $u = $ultimos[$id] ?? null;
-                if (! $u) continue;
-                // Le contestó una persona: resuelto.
-                if ($u->direccion === 'saliente' && ! $u->automatico) continue;
-                // Le contestó el asistente y NO se lo pasó a nadie: la clienta
-                // no está esperando a una persona → sin apuro, sin gastar IA.
-                if ($u->direccion === 'saliente' && $u->automatico && ($fichas[$id] ?? '') !== 'wil') {
-                    $hechos[$id] = ['nivel' => 3, 'motivo' => 'el asistente ya le contestó; ella no ha vuelto a escribir'];
-                    continue;
-                }
-                $ids[] = $id;
-            }
+        } catch (\Throwable $e) {
         }
-        $run = ['ids' => array_merge($ids, array_keys($hechos)), 'hechos' => $hechos, 'inicio' => now()->timestamp];
+
+        $ids = [];
+        $hechos = [];
+        foreach ($cand as $id) {
+            $ms = WaMensaje::where('conversacion_id', $id)->where('created_at', '>=', now()->subDays(2))
+                ->orderBy('id')->get(['id', 'direccion', 'automatico', 'tipo', 'texto']);
+            if ($ms->isEmpty()) continue;
+
+            $ultOrden = null; $ultEnlace = null; $ultDatos = null; $ultSiTrasOrden = null;
+            foreach ($ms as $i => $m) {
+                $t = (string) $m->texto;
+                if ($m->direccion === 'saliente') {
+                    if (preg_match('/ORDEN DE ENV[IÍ]O/iu', $t)) $ultOrden = $i;
+                    if (preg_match('/\*Tu pedido:\*|Segu[ií] tu paquete|Tu paquete ya va en camino/u', $t)) $ultEnlace = $i;
+                } else {
+                    if (static::traeDatos($t)) $ultDatos = $i;
+                    if ($ultOrden !== null && $i > $ultOrden && \App\Services\Asistente\Entender::siNo($t) === true) $ultSiTrasOrden = $i;
+                }
+            }
+
+            // 🔴 Mandó sus datos y no se le ha hecho la orden.
+            if ($ultDatos !== null && ($ultOrden === null || $ultOrden < $ultDatos) && ($ultEnlace === null || $ultEnlace < $ultDatos)) {
+                $hechos[$id] = ['nivel' => 1, 'motivo' => '📦 mandó sus datos, falta hacerle la orden'];
+                continue;
+            }
+            // 🔴 Confirmó la orden y no se le ha mandado el enlace.
+            if ($ultSiTrasOrden !== null && ($ultEnlace === null || $ultEnlace < $ultOrden)) {
+                $hechos[$id] = ['nivel' => 1, 'motivo' => '🔗 confirmó la orden, falta mandarle el enlace'];
+                continue;
+            }
+
+            $u = $ms->last();
+            // Le contestó una persona de último: resuelto.
+            if ($u->direccion === 'saliente' && ! $u->automatico) continue;
+            // Le contestó el asistente y no se lo pasó a nadie: sin apuro.
+            if ($u->direccion === 'saliente' && $u->automatico && ($fichas[$id] ?? '') !== 'wil') {
+                $hechos[$id] = ['nivel' => 3, 'motivo' => 'el asistente ya le contestó; ella no ha vuelto a escribir'];
+                continue;
+            }
+            $ids[] = $id;
+        }
+
+        $run = ['ids' => array_merge(array_keys($hechos), $ids), 'hechos' => $hechos, 'inicio' => now()->timestamp];
         Cache::put('prioridad:run', $run, now()->addHours(2));
+        if (! $ids) static::publicar($run);
         return ['total' => count($run['ids']), 'hechos' => count($hechos), 'falta' => count($ids)];
+    }
+
+    /** ¿El mensaje trae los datos para la orden? (dirección, o la plantilla de orden pegada) */
+    private static function traeDatos(string $t): bool
+    {
+        $n = \App\Services\Asistente\Entender::normalizar($t);
+        if (preg_match('/orden de envio|nombre completo|direccion exacta/', $n)) return true;
+        if (mb_strlen($n) < 25) return false;
+        return (bool) preg_match('/\b(colonia|col|calle|pasaje|pje|barrio|canton|caserio|residencial|avenida|av|casa\\s*(#|n|no|numero)?\\s*\\d+|lotificacion|urbanizacion|block|poligono|km|kilometro|frente a|punto de referencia|referencia)\b/', $n);
     }
 
     /** Lee la siguiente tanda. Al terminar, publica la lista en ⭐ Prioridad. */
