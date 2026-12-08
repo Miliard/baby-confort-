@@ -1493,7 +1493,7 @@
                     <b>⭐ Ordenado {{ $this->prioridadGenerada() ? 'el ' . $this->prioridadGenerada() : '' }}</b>
                     @if($nSinApuro)
                         <button type="button" class="wa-mini" wire:click="leerSinApuro"
-                                title="Marca como leídos los chats ⚪ que no necesitan nada">✓ Marcar leídos los ⚪ ({{ $nSinApuro }})</button>
+                                title="Saca de esta lista los ⚪ que no necesitan nada">✓ Quitar los ⚪ ({{ $nSinApuro }})</button>
                     @endif
                 </div>
             @endif

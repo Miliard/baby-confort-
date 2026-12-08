@@ -82,6 +82,14 @@ class IaOrdenar
         unset($f);
         Cache::forever('prioridad:wil', ['generado' => now()->timestamp, 'chats' => $filas, 'por' => 'ia']);
         Cache::forget('prioridad:hechos');
+
+        // Ya los leyó la IA: salen de "Sin leer" (Wil). Quedan en ⭐ Prioridad,
+        // agrupados, hasta que se les conteste. Si la clienta vuelve a
+        // escribir, regresa a "Sin leer" sola.
+        try {
+            WaConversacion::whereIn('id', array_keys($run['hechos']))->where('sin_leer', '>', 0)->update(['sin_leer' => 0]);
+        } catch (\Throwable $e) {
+        }
     }
 
     /** [convId => ['nivel','motivo']] para un grupo de chats, en UNA llamada. */
