@@ -243,8 +243,9 @@ trait GuionDiagrama
         }
         // "Para el viernes se puede", "¿para mañana?", "para el sábado me lo
         // manda": también es el día de entrega.
-        if (preg_match('/\bpara (el |este |el otro |el proximo )?(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana|otra semana|la otra semana|la proxima semana|la otra quincena|la quincena)\b/', $n)
-            && (str_contains($texto, '?') || preg_match('/\b(se puede|puede|podria|podrian|seria|serian|me lo|me los|lo tendria|los tendria|quiero|ocupo|necesito|lo ocupo|los ocupo|reservar|reserva|aparta|apartar)\b/', $n) || mb_strlen($n) <= 30)) {
+        if ((preg_match('/\bpara (el |este |el otro |el proximo )?(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana|otra semana|la otra semana|la proxima semana|la otra quincena|la quincena)\b/', $n)
+                || preg_match('/\b(dentro de|en) (\d{1,2}|un|una|dos|tres|quince|ocho) (dias|semanas?|quincenas?)\b|\bpara (el|la) (\d{1,2})( de \w+)?\b(?! (libras|lb|kilos|anos|meses|unidades|paquetes))/', $n))
+            && (str_contains($texto, '?') || preg_match('/\b(se puede|puede|podria|podrian|seria|serian|me lo|me los|lo tendria|los tendria|quiero|quisiera|ocupo|necesito|lo ocupo|los ocupo|reservar|reserva|aparta|apartar|pedido|mandar|enviar|envie|mande)\b/', $n) || mb_strlen($n) <= 30)) {
             $this->pasarAWil('pregunta o pide un día de entrega', false);
             return;
         }
@@ -2481,6 +2482,8 @@ trait GuionDiagrama
                     $lin[] = '• ' . $nro . '*' . trim(preg_replace('/\s*\(.*$/u', '', $h['nombre'])) . '* (' . $this->tipoDe($h['nombre']) . ')'
                         . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '') . ': *$' . number_format($h['precio'], 2) . '*';
                 }
+                // Una sola: se recuerda; si después dice "sí, me interesa", es esa.
+                if (count($hallados) === 1) $f->poner('senalada', (string) $hallados[0]['id']); else $f->quitar('senalada');
                 $this->dgDecir((count($lin) === 1 ? 'Es esta 😊' : 'Son estas 😊') . "\n" . implode("\n", $lin), 'opciones');
                 return;
             }
@@ -2724,6 +2727,14 @@ trait GuionDiagrama
             if (! $eligeConCita) $citada = null;
         }
         $id = ($esPregunta || $soloTipo) ? null : ($citada ?: Entender::opcion($texto, $vistas));
+        // Se le acababa de decir "Es esta 😊 Opción 4…" y contesta "sí, me
+        // interesa", "esa", "ok": eligió ESA (antes se le volvía a preguntar
+        // de cuál, con toda la lista).
+        if (! $id && ! $esPregunta && ($sen = (string) $f->dato('senalada')) !== ''
+            && (Entender::siNo($texto) === true || Entender::quiereComprar($texto) || preg_match('/\b(me interesa|esa|ese|esa misma|ese mismo)\b/', Entender::normalizar($texto)))) {
+            $id = $sen;
+        }
+        $f->quitar('senalada');
         if ($soloTipo) $f->quitar('citada');
 
         // Hay una sola opción y dice "quiero 2", "sí", "lo quiero": es esa.
