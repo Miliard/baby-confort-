@@ -2982,7 +2982,12 @@ class Asistente
         $dijoQueNo = str_starts_with($motivo, 'dijo que no') || str_starts_with($motivo, 'no aceptó');
         $respondeAviso = ! $dijoQueNo && static::avisoDespuesDe($this->conv, now()->subDays(7));
         $seEchoAtras = str_starts_with($motivo, 'cambió de idea');
-        if (! $seEchoAtras && ($this->f->dato('carrito') || $this->f->dato('tallas') || $respondeAviso)) {
+        // (Antes también bastaba con que se le hubiera dicho una talla o que
+        // eligiera una foto: casi todo terminaba en Pedidos aunque no comprara.
+        // Wil: falsos positivos. Ahora a Pedidos solo cuando la clienta
+        // confirma (Etiquetado), o si responde al aviso de "ya llegó". Los
+        // demás quedan en 🤖 Revisar, que es donde se los pasa.)
+        if (! $seEchoAtras && $respondeAviso) {
             static::$hablando = false;
             try {
                 Etiquetado::marcarIntencion($this->conv);
