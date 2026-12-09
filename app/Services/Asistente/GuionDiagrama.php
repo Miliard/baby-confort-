@@ -1774,6 +1774,16 @@ trait GuionDiagrama
                     return;
                 }
             }
+            // "De 40 a 60 libras" (no es el rango de una talla): se toma el
+            // punto medio (50 lb → XXXL). Antes se tomaba el mayor (60 → 8 a 14).
+            $a = (float) $rg[1]; $b = (float) $rg[3];
+            if ($b > $a && $b - $a <= 30) {
+                $medio = ($a + $b) / 2;
+                $lb = $enKg ? $medio * 2.2046 : $medio;
+                $this->dgAnotarTipo($texto);
+                $this->dgConPeso(['kg' => round($lb * 0.4536, 2), 'dicho' => rtrim(rtrim(number_format($lb, 1), '0'), '.') . ' lb'], $hola);
+                return;
+            }
         }
 
         // "4XL", "5XL": no existen. La más grande de bebé es la XXXL; después, la de niño.
@@ -2513,6 +2523,26 @@ trait GuionDiagrama
                 $this->dgDecir((count($lin) === 1 ? 'Es esta 😊' : 'Son estas 😊') . "\n" . implode("\n", $lin), 'opciones');
                 return;
             }
+        }
+
+        // "¿Y qué ofertas hay para la opción 1?": PREGUNTA por la oferta, no
+        // elige. Si esa presentación tiene oferta, se le dice; si no, te lo
+        // pasa a vos (no se le dice "no hay").
+        if (preg_match('/\b(ofertas?|promo\w*|descuentos?|rebajas?)\b/', $n0)
+            && (str_contains($texto, '?') || preg_match('/\b(que|cual|cuales|hay|tiene|tienen|habra)\b/', $n0))
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme)\b/', $n0)) {
+            $f->quitar('citada');
+            $ops = $this->guionOpcionesVistas();
+            $cual = preg_match('/\bopcion\s*(\d)\b/', $n0, $mo) ? (int) $mo[1] : null;
+            $lin = [];
+            foreach ($ops as $o) {
+                if ($cual !== null && (int) $o['opcion'] !== $cual) continue;
+                $of = $this->dgOferta($this->dgIdDeOpcion($o['opcion']));
+                if ($of !== '') $lin[] = '• Opción ' . $o['opcion'] . ': ' . trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre'])) . $of;
+            }
+            if ($lin) { $this->dgDecir("¡Sí! 😊\n" . implode("\n", $lin), 'opciones'); return; }
+            $this->pasarAWil('pregunta por ofertas' . ($cual ? ' de la opción ' . $cual : ''), false);
+            return;
         }
 
         // "Quiero la promoción de 3 x 25", "deme la oferta": elige la que tiene
