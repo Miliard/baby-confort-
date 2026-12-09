@@ -1426,6 +1426,15 @@ trait GuionEnsayado
             $lineas[] = '• *De noche* (' . (count($noche) > 1 ? 'opciones ' : 'opción ') . $num($noche) . '): más absorción para toda la noche.';
         }
 
+        // Dos o más del mismo tipo y del mismo uso (p. ej. Calzoncito de día y
+        // Magic): lo que decís vos, "técnicamente son lo mismo, cambia el diseño".
+        foreach (['Cinta', 'Calzoncito'] as $tp) {
+            $mismos = array_values(array_filter($ops, fn ($o) => $o['tipo'] === $tp && ! $o['noche']));
+            if (count($mismos) >= 2) {
+                $lineas[] = '• Las de *' . mb_strtolower($tp) . '* de día (' . (count($mismos) === 2 ? 'opciones ' : 'opciones ') . $num($mismos) . ') son prácticamente iguales en calidad y absorción; lo que cambia es el diseño y cuántas unidades trae cada paquete.';
+            }
+        }
+
         $conCu = array_values(array_filter($ops, fn ($o) => $o['c_u']));
         if (count($conCu) > 1) {
             usort($conCu, fn ($a, $b) => $a['c_u'] <=> $b['c_u']);

@@ -135,6 +135,9 @@ trait GuionDiagrama
         $paso = (string) ($f->dato('dpaso') ?: 'talla');
         $n = Entender::normalizar($texto);
         $hola = $primero ? '¡Hola! 😊 ' : '';
+        // La edad queda anotada ("pesa 20 kilos y tiene 6 años"): sirve para
+        // sumar la talla de niño a las opciones (ver dgTallasPorPeso).
+        try { if (($em = $this->dgEdadEnMeses($n)) !== null && $em >= 12) $f->poner('edad_meses', $em); } catch (\Throwable $e) {}
 
         // Solo un enlace de otro sitio ("https://cashapp-megaprizes.com/…"): es
         // spam. No se contesta nada.
@@ -143,6 +146,11 @@ trait GuionDiagrama
         // tú también https://…"): no se contesta.
         if (preg_match('/https?:\/\/\S+/iu', $texto) && ! preg_match('/baby-?confort|facebook\.com|fb\.(me|com)|instagram\.com|wa\.me|maps\.(google|app)|goo\.gl/i', $texto)
             && preg_match('/\b(regalaron|regalan|gratis|premio|ganaste|gana|pruebalo|reclama|datos moviles|\d+\s?gb)\b/', $n)) return;
+
+        // Cadena reenviada sin enlace ("Presidente Nayib Bukele: Regalo Navideño
+        // de $100 para todos…"): se le contestaba la forma de pago. Nada.
+        if (count(explode(" ", $n)) >= 25 && preg_match('/\b(bukele|presidente|gobierno|regalo navideno|bono|subsidio|para todos los salvadorenos|comparte|compartelo|reenvia|reenvialo|cadena|anuncio oficial)\b/', $n)
+            && ! preg_match('/\b(talla|panal|panales|pampers?|libras|kilos|calzoncito)\b/', $n)) return;
 
         // "Recibido, no lo esperaba tan rápido, muchísimas gracias", "ya me
         // llegó, gracias": agradece una entrega. No se le saluda ni se le
@@ -836,6 +844,26 @@ trait GuionDiagrama
             if ($meses >= 180) {
                 $this->pasarAWil('edad de adulto (' . intdiv($meses, 12) . ' años): pañal de adulto', false);
                 return true;
+            }
+            // Ya dijo el peso antes ("64 libras" y después "la que usa es para 7
+            // años"): manda el peso, no se le vuelve a preguntar.
+            if (($lbYa = (float) $this->f->dato('peso_lb')) > 0) {
+                $tp = array_values(array_intersect($this->dgTallasPorPeso($lbYa), array_map('mb_strtoupper', $this->tallasDisponibles())));
+                if ($tp) {
+                    $v = rtrim(rtrim(number_format($lbYa, 1), '0'), '.');
+                    $this->texto("Con las {$v} libras que me dijo, le queda la talla *" . $this->bonita(end($tp)) . "* 😊 Lo que manda es el peso, más que la edad.");
+                    return true;
+                }
+            }
+            // De 5 a 7 años: lo que hacés vos, la talla "4 a 7 años" directo (y si
+            // es delgadito, la XXXL), en vez de preguntar un peso que casi nunca saben.
+            if ($meses >= 60 && $meses < 96) {
+                $nino = null;
+                foreach ($this->tallasDisponibles() as $td) if (preg_match('/^4\s*a\s*7/u', mb_strtolower($td))) $nino = $td;
+                if ($nino) {
+                    $this->dgConTalla($nino, $hola . "Con {$edad} lo más seguro es la talla *" . $this->bonita($nino) . "* (37–64 lb) 😊 Si es delgadito, también le puede quedar la *XXXL*. Si me dice cuánto pesa, se lo confirmo 👇\n\n");
+                    return true;
+                }
             }
             // 8 años o más: la talla de niño "8 a 14 años" (antes decía "XXL o
             // XXXL", que a esa edad ya no le quedan).
@@ -2039,6 +2067,18 @@ trait GuionDiagrama
             $t = $hay[count($hay) - 1];
             $this->f->poner('tallas', [$t]);
             $this->dgMostrar($hola . "Con {$v} libras le queda la talla *" . $this->bonita($t) . "* 😊\n\n");
+            // Niño grande (44 lb o más, o 4 años o más) y también le queda la
+            // "4 a 7 años": se le avisa que existe (lo que hacés vos), sin
+            // mandarle más fotos. Si la quiere, escribe "4 a 7".
+            if (! preg_match('/\d+\s*A\s*\d+/u', $t) && ($lb >= 44 || (int) $this->f->dato('edad_meses') >= 48)) {
+                foreach ($this->tallasDisponibles() as $td) {
+                    $r = $this->guionRangoLb(mb_strtoupper($td));
+                    if (preg_match('/^4\s*a\s*7/u', mb_strtolower($td)) && $r && $lb >= $r[0] && $lb <= $r[1]) {
+                        $this->texto('👦 Como ya está grandecito, también tenemos la *talla especial ' . $this->bonita($td) . '* (calzoncito). Si la quiere ver, escríbame *4 a 7* 😊');
+                        break;
+                    }
+                }
+            }
             return;
         }
 
@@ -2747,6 +2787,38 @@ trait GuionDiagrama
         if ($vistas && $this->dgPreguntaSoloHay(Entender::normalizar($texto))) {
             $f->quitar('citada');
             $this->dgSoloHayEsa($vistas, (string) ($faltan[0] ?? ''));
+            return;
+        }
+
+        // "Es un niño especial", "no camina", "tiene autismo": cuenta algo de su
+        // niño, no pregunta. Antes se le repetía "Solo tenemos esta presentación".
+        if (! str_contains($texto, '?')
+            && preg_match('/\b(es (un|una) (nino|nina|bebe|joven|muchacho|muchacha)? ?(especial|espesial)|nino especial|nina especial|tiene (autismo|paralisis|discapacidad|sindrome)|no camina|no habla|es especial)\b/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|cuanto|precio|cuantos)\b/', $n0)) {
+            $f->quitar('citada');
+            return;
+        }
+
+        // Hay UNA sola presentación y pregunta cuántos trae, cuánto cuesta, o
+        // confirma la promo ("o sea 30 pañales por 25"): se le contesta con los
+        // datos de esa presentación (antes se quedaba callado o la repetía).
+        $opsU = $this->guionOpcionesVistas();
+        if (count($opsU) === 1
+            && preg_match('/\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\bcuanto (cuesta|vale|sale|es)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
+            && ! $this->dgTallas($texto)) {
+            $o = $opsU[0];
+            $f->quitar('citada');
+            $s1 = ($id1 = $this->dgIdDeOpcion((int) $o['opcion'])) ? ProductSize::find($id1) : null;
+            $combo = $s1 && (int) $s1->combo_qty > 1 && (float) $s1->combo_price > 0
+                ? "\n🎁 *Promoción:* " . (int) $s1->combo_qty . ' paquetes'
+                    . (! empty($o['unidades']) ? ' (' . ((int) $s1->combo_qty * (int) $o['unidades']) . ' pañales)' : '')
+                    . ' por *$' . number_format((float) $s1->combo_price, 2) . '*'
+                : '';
+            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
+            $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
+            $this->dgDecir($si . 'Cada paquete de *' . $nom . '*' . (! empty($o['unidades']) ? ' trae *' . (int) $o['unidades'] . ' unidades*' : '')
+                . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.' . $combo, 'opciones');
             return;
         }
 

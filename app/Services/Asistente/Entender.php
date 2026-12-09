@@ -22,6 +22,8 @@ class Entender
         // "emvio", "embio", "enbio": envío mal escrito (antes no se entendía y
         // "¿cuánto cuesta el emvio?" recibía la lista de precios).
         $t = preg_replace('/\b(emvio|embio|enbio)(s?)\b/u', 'envio$2', $t);
+        // "precio con en vio": envío partido en dos.
+        $t = preg_replace('/\ben vio(s?)\b/u', 'envio$1', $t);
         // "presio", "presios": precio mal escrito.
         $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
         // "la tala más pequeña": talla mal escrita.
@@ -120,9 +122,10 @@ class Entender
             'XXXL' => ['/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
             'XXL'  => ['/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
             'XL'   => ['/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
-            'L'    => ['/\btallas? (l|g|grande)\b/', '*/\bla (l|g)\b/'],
-            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/'],
-            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/'],
+            // "¿Qué precio tienen los pañales L?": la letra pegada a pañales/pampers.
+            'L'    => ['/\btallas? (l|g|grande)\b/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
+            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
+            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
         ];
 
         // Sueltas, solo en mensajes cortos: "m", "l", "g", "grande".
