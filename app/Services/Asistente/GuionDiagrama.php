@@ -3096,6 +3096,31 @@ trait GuionDiagrama
     private function dgElegir(ProductSize $s, ?int $cant): void
     {
         $f = $this->f;
+
+        // 🔷 El rombo: ¿de verdad está pidiendo, o solo pregunta / agradece /
+        // se despide? Decide la IA (Haiku) leyendo el chat, en vez de reglas
+        // de palabras. Si dice que no pide → no se da por elegida y el chat
+        // pasa a 🤖 Revisar, sin decirle nada al cliente. Si la IA no contesta,
+        // sigue la regla de siempre. Lo obvio ("1", "la 2", "el primero") no
+        // se pregunta.
+        $eligio = trim((string) $s->product->name) . ' talla ' . trim((string) $s->size);
+        try {
+            $ultimo = Entender::normalizar((string) optional(\App\Models\WaMensaje::where('conversacion_id', $this->conv->id)
+                ->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto);
+            $obvio = (bool) preg_match('/^(la |el )?(opcion |numero |# ?)?\d{1,2}$|^(la |el )?(primer[oa]?|segund[oa]|tercer[oa]|cuart[oa])( opcion)?$/', trim($ultimo));
+            $modo = \App\Services\SombraElegir::modo();
+            if (! $obvio && $modo === 'decide') {
+                [$pide, $porQue] = \App\Services\SombraElegir::decidir($this->conv, $eligio);
+                if ($pide === false) {
+                    $f->quitar('citada');
+                    $this->pasarAWil('IA: no está pidiendo todavía (' . $eligio . ') — ' . $porQue, false);
+                    return;
+                }
+            } elseif (! $obvio && $modo === 'sombra') {
+                \App\Services\SombraElegir::anotar($this->conv, $eligio);
+            }
+        } catch (\Throwable $e) {
+        }
         if ($cant && $cant > (int) config('asistente.max_paquetes', 10)) { $this->pasarAWil("pide {$cant} paquetes"); return; }
 
         $carrito = (array) $f->dato('carrito', []);
@@ -3109,8 +3134,6 @@ trait GuionDiagrama
 
         $que = '*' . $this->nombreLimpio((string) $s->product->name) . '* talla ' . $this->bonita(trim((string) $s->size));
 
-        // 🕶 Segunda opinión en sombra (Haiku): solo se anota, no cambia nada.
-        try { \App\Services\SombraElegir::anotar($this->conv, trim((string) $s->product->name) . ' talla ' . trim((string) $s->size)); } catch (\Throwable $e) {}
 
         // Quedan tallas por elegir y no dijo cuántos de esta: se pregunta ya,
         // antes de pasar a la otra.

@@ -7,6 +7,9 @@ use App\Models\WaMensaje;
 use Illuminate\Support\Facades\Cache;
 
 /**
+ * 🔷 El rombo "¿escogió o solo pregunta?" lo decide Claude Haiku (modo
+ * 'decide', ver modo()). En modo 'sombra' solo anota, como se explica abajo.
+ *
  * 🕶 Segunda opinión EN SOMBRA: cada vez que el asistente da por hecho que el
  * cliente escogió una presentación, Claude Haiku lee el chat y dice si de
  * verdad la pidió o solo estaba preguntando / agradeciendo / despidiéndose.
@@ -24,16 +27,44 @@ class SombraElegir
     private const CLAVE = 'sombra:elegir';
     private const MAX = 300;
 
+    /**
+     * ELEGIR_IA: 'decide' (por defecto: la IA decide en el rombo), 'sombra'
+     * (solo anota) u 'off'. SOMBRA_ELEGIR=false también lo apaga.
+     */
+    public static function modo(): string
+    {
+        if ((string) env('ANTHROPIC_API_KEY') === '') return 'off';
+        if (! filter_var(env('SOMBRA_ELEGIR', true), FILTER_VALIDATE_BOOLEAN)) return 'off';
+        $m = strtolower(trim((string) env('ELEGIR_IA', 'decide')));
+        return in_array($m, ['decide', 'sombra', 'off'], true) ? $m : 'decide';
+    }
+
     public static function activa(): bool
     {
-        return filter_var(env('SOMBRA_ELEGIR', true), FILTER_VALIDATE_BOOLEAN)
-            && (string) env('ANTHROPIC_API_KEY') !== '';
+        return static::modo() !== 'off';
+    }
+
+    /**
+     * 🔷 EL ROMBO: ¿de verdad está pidiendo? La IA decide y el algoritmo
+     * sigue por un lado o por el otro. Devuelve [pide (bool|null), por_que].
+     * null = la IA no contestó → manda la regla de siempre.
+     * La misma decisión vale 2 minutos para ese chat (varias tallas seguidas).
+     */
+    public static function decidir(WaConversacion $conv, string $eligio): array
+    {
+        $clave = 'elegir:ia:' . $conv->id;
+        if (is_array($ya = Cache::get($clave))) return $ya;
+        $r = static::consultar((int) $conv->id, $eligio, now(), 8);
+        $res = [$r['pide'], $r['por_que']];
+        if ($r['pide'] !== null) Cache::put($clave, $res, 120);
+        static::guardar($r + ['modo' => 'decide']);
+        return $res;
     }
 
     /** Lo llama el asistente justo cuando da por elegida una presentación. */
     public static function anotar(WaConversacion $conv, string $eligio): void
     {
-        if (! static::activa()) return;
+        if (static::modo() !== 'sombra') return;
         $id = (int) $conv->id;
         // Una sola revisión por chat cada 2 minutos (varias tallas seguidas).
         if (! Cache::add('sombra:elegir:' . $id, 1, 120)) return;
@@ -46,8 +77,17 @@ class SombraElegir
 
     public static function revisar(int $id, string $eligio, $hasta): void
     {
+        $r = static::consultar($id, $eligio, $hasta, 25);
+        if ($r['tel'] !== '') static::guardar($r + ['modo' => 'sombra']);
+    }
+
+    /** Le pregunta a Haiku. Siempre devuelve el registro (pide null si falló). */
+    private static function consultar(int $id, string $eligio, $hasta, int $timeout): array
+    {
         $conv = WaConversacion::find($id);
-        if (! $conv) return;
+        $base = ['chat' => $id, 'tel' => '', 'cliente' => '', 'eligio' => mb_substr($eligio, 0, 120), 'pide' => null, 'por_que' => ''];
+        if (! $conv) return $base;
+        $base['tel'] = WaConversacion::telefonoCorto((string) $conv->telefono);
 
         $msgs = WaMensaje::where('conversacion_id', $id)
             ->where('created_at', '<=', $hasta)
@@ -61,20 +101,28 @@ class SombraElegir
             return $quien . ': ' . mb_substr($t, 0, 400);
         })->implode("\n");
         $ultimo = trim((string) optional($msgs->where('direccion', 'entrante')->last())->texto);
+        $base['cliente'] = mb_substr($ultimo, 0, 200);
 
         $sistema = "Sos revisor de una tienda de pañales por WhatsApp en El Salvador. "
             . "La tienda le mostró opciones al cliente y el sistema automático cree que el cliente YA ESCOGIÓ una para comprar.\n"
             . "Leé el chat y decí si el cliente de verdad está escogiendo/pidiendo esa presentación, "
             . "o si solo pregunta (precio, ofertas, envío, otra talla, otra edad, diferencias), agradece, se despide o dice que después avisa.\n"
+            . "Es pide=true si dice que lo quiere aunque también pregunte algo (\"quiero 2 de esos, ¿cuánto es con envío?\", \"sí me interesa\", \"el de 17 dólares\", \"mándeme ese\").\n"
+            . "Es pide=false si solo pregunta por una opción (\"¿qué ofertas hay para la opción 1?\", \"¿y ese cuánto trae?\"), pide otra talla o edad, o dice gracias/feliz noche/luego le aviso.\n"
             . "Contestá SOLO un JSON: {\"pide\": true|false, \"por_que\": \"máximo 15 palabras\"}";
         $entrada = "Lo que el sistema cree que eligió: {$eligio}\n\nChat (lo último abajo):\n{$chat}";
 
-        $r = IA::claude([
-            'model'      => (string) env('ANTHROPIC_MODEL_SOMBRA', 'claude-haiku-5-5'),
-            'max_tokens' => 200,
-            'system'     => $sistema,
-            'messages'   => [['role' => 'user', 'content' => $entrada]],
-        ], 25);
+        try {
+            $r = IA::claude([
+                'model'      => (string) env('ANTHROPIC_MODEL_SOMBRA', 'claude-haiku-5-5'),
+                'max_tokens' => 200,
+                'system'     => $sistema,
+                'messages'   => [['role' => 'user', 'content' => $entrada]],
+            ], $timeout);
+        } catch (\Throwable $e) {
+            $base['por_que'] = 'sin respuesta';
+            return $base;
+        }
 
         $texto = $r->successful() ? IA::textoClaude($r) : '';
         $pide = null;
@@ -87,16 +135,15 @@ class SombraElegir
             }
         }
 
+        $base['pide'] = $pide;
+        $base['por_que'] = $porQue;
+        return $base;
+    }
+
+    private static function guardar(array $r): void
+    {
         $lista = (array) Cache::get(self::CLAVE, []);
-        $lista[] = [
-            'cuando'  => now('America/El_Salvador')->format('Y-m-d H:i'),
-            'chat'    => $id,
-            'tel'     => WaConversacion::telefonoCorto((string) $conv->telefono),
-            'cliente' => mb_substr($ultimo, 0, 200),
-            'eligio'  => mb_substr($eligio, 0, 120),
-            'pide'    => $pide,
-            'por_que' => $porQue,
-        ];
+        $lista[] = ['cuando' => now('America/El_Salvador')->format('Y-m-d H:i')] + $r;
         Cache::put(self::CLAVE, array_slice($lista, -self::MAX), now()->addDays(30));
     }
 
