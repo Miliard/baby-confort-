@@ -2157,7 +2157,7 @@ trait GuionDiagrama
                 $s = ProductSize::with('product')->find($e['id']);
                 if (! $s) continue;
                 $lineas[] = '• *Opción ' . $e['opcion'] . '*: ' . trim(preg_replace('/\s*\(.*$/u', '', (string) $s->product->name))
-                    . ((int) $s->unidades ? ' (' . (int) $s->unidades . ' unidades)' : '') . ': *$' . number_format((float) $s->price, 2) . '*';
+                    . ((int) $s->unidades ? ' (' . (int) $s->unidades . ' unidades)' : '') . ': *$' . number_format((float) $s->price, 2) . '*' . $this->dgOferta($s->id);
             }
             // "Talla l" y "L" seguidos (o mientras se mandaban): no se le repite nada.
             if ($lineas && (now()->timestamp - (int) $f->dato('mostrado_ts', 0)) < 120) {
@@ -2249,10 +2249,35 @@ trait GuionDiagrama
         $todas = $cintas ?: $calzon;
         $tipo = $cintas ? 'cinta (de pegar a los lados)' : 'calzoncito';
 
-        if (count($todas) <= 1) { $this->texto('Solo tenemos esta presentación de ' . $tipo . ' 😊'); return; }
+        if (count($todas) <= 1) {
+            // Con oferta (tallas especiales: 3 por $25): se le dice de una vez.
+            $of = '';
+            $s1 = $todas ? ProductSize::find($this->dgIdDeOpcion($todas[0]['opcion'])) : null;
+            if ($s1 && (int) $s1->combo_qty > 1 && (float) $s1->combo_price > 0) {
+                $of = "\n\n🎁 *Promoción:* " . (int) $s1->combo_qty . ' paquetes por *$' . number_format((float) $s1->combo_price, 2) . '*';
+            }
+            $this->texto('Solo tenemos esta presentación de ' . $tipo . ' 😊' . $of);
+            return;
+        }
 
         // Sin "¿Cuál desea?": no se presiona. El cliente elige cuando quiera.
         $this->texto($resumen . 'Solo tenemos estas presentaciones de ' . $tipo . ' 😊');
+    }
+
+    /**
+     * " · 🎁 *3 por $25.00*" si esa presentación tiene oferta (Wil: cuando
+     * preguntan el precio se decía "10 unidades $10" y no la promoción).
+     */
+    private function dgOferta($id): string
+    {
+        try {
+            $s = $id ? ProductSize::find($id) : null;
+            if ($s && (int) $s->combo_qty > 1 && (float) $s->combo_price > 0) {
+                return ' · 🎁 *' . (int) $s->combo_qty . ' por $' . number_format((float) $s->combo_price, 2) . '*';
+            }
+        } catch (\Throwable $e) {
+        }
+        return '';
     }
 
     /** "📋 En resumen: • Opción 1: Comfy Care (cinta) · 50 u · $17.00 …" */
@@ -2269,7 +2294,8 @@ trait GuionDiagrama
             if ($nom === '' || preg_match('/^para\b/iu', $nom)) $nom = trim('Pañales ' . $nom);
             $l[] = '• Opción ' . $o['opcion'] . ': ' . $nom . ' (' . mb_strtolower((string) $o['tipo']) . ')'
                 . (! empty($o['unidades']) ? ' · ' . (int) $o['unidades'] . ' u' : '')
-                . ' · *$' . number_format((float) $o['precio'], 2) . '*';
+                . ' · *$' . number_format((float) $o['precio'], 2) . '*'
+                . $this->dgOferta($this->dgIdDeOpcion($o['opcion']));
         }
         return "📋 En resumen:\n" . implode("\n", $l);
     }
@@ -2358,7 +2384,7 @@ trait GuionDiagrama
                 $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
                 $txt = 'Con gusto 😊 La *opción ' . $o['opcion'] . '* es *' . $nom . '* (' . mb_strtolower((string) $o['tipo']) . ')'
                     . (! empty($o['unidades']) ? ': trae *' . (int) $o['unidades'] . ' unidades*' : '')
-                    . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.'
+                    . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*' . $this->dgOferta($this->dgIdDeOpcion($o['opcion'])) . '.'
                     . (! empty($o['rasgos']) ? "\n" . $o['rasgos'] : '')
                     . (! empty($o['noche']) ? "\n🌙 Es de noche: más gruesa y absorbente, para dormir toda la noche." : '');
                 $this->dgDecir($txt, 'opciones');
@@ -2480,7 +2506,7 @@ trait GuionDiagrama
                     $nro = '';
                     foreach ($ops as $o) if ($this->dgIdDeOpcion($o['opcion']) === (string) $h['id']) $nro = 'Opción ' . $o['opcion'] . ': ';
                     $lin[] = '• ' . $nro . '*' . trim(preg_replace('/\s*\(.*$/u', '', $h['nombre'])) . '* (' . $this->tipoDe($h['nombre']) . ')'
-                        . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '') . ': *$' . number_format($h['precio'], 2) . '*';
+                        . ($h['unidades'] ? ', ' . $h['unidades'] . ' unidades' : '') . ': *$' . number_format($h['precio'], 2) . '*' . $this->dgOferta($h['id']);
                 }
                 // Una sola: se recuerda; si después dice "sí, me interesa", es esa.
                 if (count($hallados) === 1) $f->poner('senalada', (string) $hallados[0]['id']); else $f->quitar('senalada');
@@ -2551,7 +2577,7 @@ trait GuionDiagrama
             $lin = [];
             foreach ($this->guionOpcionesVistas() as $o) {
                 $lin[] = '• *Opción ' . $o['opcion'] . '* (' . $o['tipo'] . '): ' . trim(preg_replace('/\s*\(.*$/u', '', $o['nombre']))
-                    . (! empty($o['unidades']) ? ', ' . $o['unidades'] . ' unidades' : '') . ': *$' . number_format((float) $o['precio'], 2) . '*';
+                    . (! empty($o['unidades']) ? ', ' . $o['unidades'] . ' unidades' : '') . ': *$' . number_format((float) $o['precio'], 2) . '*' . $this->dgOferta($this->dgIdDeOpcion($o['opcion']));
             }
             if ($lin) { $this->dgDecir("Con gusto 😊 Estas son todas las de su talla:\n" . implode("\n", $lin), 'opciones'); return; }
         }
@@ -2931,7 +2957,7 @@ trait GuionDiagrama
         // Pregunta el precio o cuántos trae: el de cada opción, y nada más.
         if ($ops && (Entender::preguntaPrecio($texto) || preg_match('/\b(precio|cuanto (me )?sale|en total|cuantos trae)\b/', $nn))) {
             $l = array_map(fn ($o) => '• *Opción ' . $o['opcion'] . '* (' . trim(preg_replace('/\s*\(.*$/u', '', $o['nombre'])) . '): $'
-                . number_format($o['precio'], 2) . ' · ' . $o['unidades'] . ' unidades', $ops);
+                . number_format($o['precio'], 2) . ' · ' . $o['unidades'] . ' unidades' . $this->dgOferta($this->dgIdDeOpcion($o['opcion'])), $ops);
             $this->dgDecir("Con gusto 😊\n\n" . implode("\n", $l), 'opciones');
             return;
         }
