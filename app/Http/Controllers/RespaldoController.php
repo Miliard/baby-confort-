@@ -64,6 +64,8 @@ class RespaldoController extends Controller
             'generado'  => now($zona)->format('Y-m-d H:i:s'),
             'orden'     => $orden,
             'chats'     => $out,
+            // 🕶 Segunda opinión en sombra sobre cada "eligió" (ver SombraElegir).
+            'sombra'    => \App\Services\SombraElegir::lista(),
         ], 200, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'no-store'], JSON_UNESCAPED_UNICODE);
     }
 

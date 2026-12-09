@@ -3109,6 +3109,9 @@ trait GuionDiagrama
 
         $que = '*' . $this->nombreLimpio((string) $s->product->name) . '* talla ' . $this->bonita(trim((string) $s->size));
 
+        // 🕶 Segunda opinión en sombra (Haiku): solo se anota, no cambia nada.
+        try { \App\Services\SombraElegir::anotar($this->conv, trim((string) $s->product->name) . ' talla ' . trim((string) $s->size)); } catch (\Throwable $e) {}
+
         // Quedan tallas por elegir y no dijo cuántos de esta: se pregunta ya,
         // antes de pasar a la otra.
         if ($this->dgTallasSinElegir() && $cant === null) {
