@@ -1040,6 +1040,9 @@ trait GuionDiagrama
 
         // "Sí, por favor, estaré a la espera" (de que entre lo agotado): no elige.
         if (preg_match('/\b(estare a la espera|quedo a la espera|estamos a la espera|a la espera|estare pendiente|estaremos pendientes|quedo pendiente|quedo atenta|quedo atento|espero su aviso|me avisa cuando|me avisan cuando|avisenme cuando|aviseme cuando)\b/', $n)) return true;
+        // "Muchas gracias por la información, pronto me comunicaré, feliz noche".
+        if (preg_match('/\b(gracias por la informacion|pronto me comunic\w*|me comunicare|luego me comunic\w*|despues me comunic\w*|feliz (noche|tarde|dia)|que tenga (buena noche|buen dia|buena tarde|feliz)|bendiciones|lo platico|lo consulto con|le pregunto a mi)\b/', $n)
+            && ! preg_match('/\?/', $n)) return true;
         // "Ok, yo le voy avisar", "le voy a escribir", "después le confirmo".
         if (preg_match('/\b(le|les)\s+(voy|vamos)\s+(a\s+)?(avisar|escribir|confirmar|decir|hablar|mandar mensaje)\b/', $n)) return true;
         return (bool) preg_match('/\b((yo )?(le|les) (aviso|escribo|confirmo|digo|avisaria|avisare|escribiria|escribire|confirmaria|confirmare)|lo (voy a )?pienso|lo pensare|voy a pensarlo|lo voy a pensar|despues (le|les) (escribo|aviso|confirmo)|mas tarde (le|les)|luego (le|les) (escribo|aviso)|si (lo|los|la|las) voy a querer|cualquier cosa (le|les) (aviso|escribo))\b/', $n);
@@ -2366,6 +2369,16 @@ trait GuionDiagrama
             && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme)\b/', $n0)) {
             $f->quitar('citada');
             $this->pasarAWil('pregunta cómo es el producto: "' . mb_substr(trim($texto), 0, 80) . '"', false);
+            return;
+        }
+
+        // "¿Y para una niña de 9 años?", "y para un bebé de 3 meses": pide OTRA
+        // talla por la edad (antes se tomaba como que elegía la opción 1).
+        if (preg_match('/^(y )?(para|pa) (una?|mi|el|la|otr[oa])?\s*(nina|nino|bebe|bb|hija|hijo|nieta|nieto|sobrin[oa]|nena|nene)?\s*(de|d)?\s*\d{1,2}\s*(anos|ano|meses|mes)\b/', $n0)
+            || preg_match('/^(y )?(tallas? especiales?|la especial|talla especial)\b/', $n0)) {
+            $f->quitar('citada');
+            $f->poner('dpaso', 'talla');
+            $this->dgTalla($texto, '');
             return;
         }
 
