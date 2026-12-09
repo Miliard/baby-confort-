@@ -892,6 +892,16 @@ trait GuionDiagrama
             return true;
         }
         if (Entender::preguntaPrecio($texto) || preg_match('/\b(precio|promo|promocion|oferta|3 x|3x)\b/', $n)) {
+            // Ya se le preguntó el peso 2 veces y sigue pidiendo precios ("voy a
+            // llevarlo a pesar… solo me gustaría saber precios"): no se le
+            // pregunta una tercera vez, lo atiende Wil.
+            $yaPregunto = \App\Models\WaMensaje::where('conversacion_id', $this->conv->id)->where('direccion', 'saliente')
+                ->where('created_at', '>=', now()->subHours(6))->latest('id')->limit(6)->pluck('texto')
+                ->filter(fn ($t) => preg_match('/cu[aá]nto pesa/u', (string) $t))->count();
+            if ($yaPregunto >= 2) {
+                $this->pasarAWil('pide precios y no sabe el peso: "' . mb_substr(trim($texto), 0, 80) . '"', false);
+                return true;
+            }
             $this->dgDecir('Con gusto 😊 El precio depende de la talla. ' . $pregunta, $paso);
             return true;
         }
