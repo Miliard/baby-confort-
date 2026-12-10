@@ -152,6 +152,17 @@ trait GuionDiagrama
         if (count(explode(" ", $n)) >= 25 && preg_match('/\b(bukele|presidente|gobierno|regalo navideno|bono|subsidio|para todos los salvadorenos|comparte|compartelo|reenvia|reenvialo|cadena|anuncio oficial)\b/', $n)
             && ! preg_match('/\b(talla|panal|panales|pampers?|libras|kilos|calzoncito)\b/', $n)) return;
 
+        // Contesta al recordatorio ("¿Le quedó alguna duda?") con una despedida o
+        // "la otra semana le hago el pedido": no se le vuelve a saludar ni a
+        // preguntar la talla (antes: "¡Hola! ¿Para qué talla o peso…?").
+        if (! str_contains($texto, '?') && $this->dgDespide($n)) {
+            try {
+                $ult = WaMensaje::where('conversacion_id', $this->conv->id)->where('direccion', 'saliente')->latest('id')->value('texto');
+                if (trim((string) $ult) === \App\Services\Seguimiento::TEXTO) return;
+            } catch (\Throwable $e) {
+            }
+        }
+
         // "Recibido, no lo esperaba tan rápido, muchísimas gracias", "ya me
         // llegó, gracias": agradece una entrega. No se le saluda ni se le
         // pregunta la talla; lo ves vos.
@@ -1085,6 +1096,13 @@ trait GuionDiagrama
 
         // "Sí, por favor, estaré a la espera" (de que entre lo agotado): no elige.
         if (preg_match('/\b(estare a la espera|quedo a la espera|estamos a la espera|a la espera|estare pendiente|estaremos pendientes|quedo pendiente|quedo atenta|quedo atento|espero su aviso|me avisa cuando|me avisan cuando|avisenme cuando|aviseme cuando)\b/', $n)) return true;
+        // "La otra semana le haré el pedido porque aún tiene un paquete", "el
+        // viernes le pido", "más adelante le compro": lo deja para después.
+        if (preg_match('/\b(la otra semana|la proxima semana|la semana que viene|el otro mes|el proximo mes|mas adelante|otro dia|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|cuando me paguen|cuando cobre|en la quincena|a fin de mes)\b.{0,40}\b(le )?(hare|hago|hacemos|pido|pedire|pedimos|compro|comprare|encargo|confirmo|aviso|escribo|hablo)\b/', $n)
+            || preg_match('/\b(le )?(hare|hago|pido|pedire|compro|comprare|confirmo|aviso|escribo)\b.{0,30}\b(la otra semana|la proxima semana|mas adelante|otro dia|despues|luego|en la quincena|a fin de mes)\b/', $n)
+            || preg_match('/\b(aun|todavia) (tiene|tengo|le queda|me queda|hay) (un |una )?(paquete|bolsa|pampers?|panales)\b/', $n)) {
+            if (! preg_match('/\?/', $n)) return true;
+        }
         // "Muchas gracias por la información, pronto me comunicaré, feliz noche".
         if (preg_match('/\b(gracias por la informacion|pronto me comunic\w*|me comunicare|luego me comunic\w*|despues me comunic\w*|feliz (noche|tarde|dia)|que tenga (buena noche|buen dia|buena tarde|feliz)|bendiciones|lo platico|lo consulto con|le pregunto a mi)\b/', $n)
             && ! preg_match('/\?/', $n)) return true;
