@@ -154,10 +154,11 @@ trait GuionDiagrama
 
         // Contesta la cintura ("mide 80 cm", "88 centímetros") cuando le quedaban
         // las dos tallas especiales: se le dice cuál, sin elegirla por él.
-        if ((preg_match('/\b(\d{2,3})\s*(cm|cms|centimetros?|centimetro)\b/', $n, $mc)
-                && ($f->dato('pide_cintura') || (preg_match('/\bcintura\b/', $n) && (int) $mc[1] >= 70)))
+        if (in_array($paso, ['talla', 'peso', 'opciones', 'sugerencia'], true)
+            && (preg_match('/\b(\d{2,3})\s*(cm|cms|centimetros?|centimetro)\b/', $n, $mc)
+                && ($f->dato('pide_cintura') || (preg_match('/\b(cintura|mide|cadera)\b/', $n) && (int) $mc[1] >= 30))
             || ($f->dato('pide_cintura') && preg_match('/^\D{0,25}\b(\d{2,3})\b\D{0,15}$/', $n, $mc) && (int) $mc[1] >= 55 && (int) $mc[1] <= 120
-                && ! preg_match('/\b(libras?|lbs?|lb|kilos?|kg|anos|meses|paquetes?|dolares)\b/', $n))) {
+                && ! preg_match('/\b(libras?|lbs?|lb|kilos?|kg|anos|meses|paquetes?|dolares)\b/', $n)))) {
             $f->quitar('pide_cintura');
             $cm = (int) $mc[1];
             $cabe = [];
@@ -165,15 +166,19 @@ trait GuionDiagrama
                 if ($cm >= $a1 && $cm <= $b1) $cabe[] = $t;
             }
             $f->quitar('citada');
-            if (count($cabe) === 1) {
-                $this->dgDecir('Con ' . $cm . ' cm de cintura le queda la talla *' . $this->bonita($cabe[0]) . '* 😊', 'opciones');
+            // En el límite entre dos (50, 53, 56…) se toma la más grande (le dura más).
+            $aprox = in_array($cabe ? $cabe[0] : '', (array) config('asistente.cintura_aprox', []), true) ? ' aproximadamente' : '';
+            $sigue = in_array($paso, ['talla', 'peso'], true) ? "\n\nSi me dice cuánto pesa, se lo confirmo 😊" : '';
+            $esp = array_values(array_filter($cabe, fn ($t) => preg_match('/^(4|8)\s*A/u', $t)));
+            if (count($esp) >= 2) {
+                $this->dgDecir('Con ' . $cm . ' cm de cintura le quedan las dos 😊 La *' . $this->bonita(end($esp)) . '* le dura más tiempo; la *' . $this->bonita($esp[0]) . '* le queda más ajustada.', $paso === 'opciones' ? 'opciones' : $paso);
                 return;
             }
-            if (count($cabe) >= 2) {
-                $this->dgDecir('Con ' . $cm . ' cm de cintura le quedan las dos 😊 La *' . $this->bonita(end($cabe)) . '* le dura más tiempo; la *' . $this->bonita($cabe[0]) . '* le queda más ajustada.', 'opciones');
+            if ($cabe) {
+                $this->dgDecir('Con ' . $cm . ' cm de cintura le queda' . $aprox . ' la talla *' . $this->bonita(end($cabe)) . '* 😊' . $sigue, $paso);
                 return;
             }
-            $this->pasarAWil('dio la cintura (' . $cm . ' cm) y no entra en las tallas especiales', false);
+            $this->pasarAWil('dio la cintura (' . $cm . ' cm) y no entra en ninguna talla', false);
             return;
         }
 
@@ -2486,6 +2491,25 @@ trait GuionDiagrama
             $f->quitar('citada');
             if (! $hecho) $this->pasarAWil('pide un video (ese producto no tiene video subido)', false);
             return;
+        }
+
+        // "¿De cuánto es la cintura?", "¿qué medida de cintura tiene?": se le
+        // dice la cintura de la talla que está viendo (las de bebé, aprox.).
+        if (preg_match('/\b(cintura|medida|mide|miden|centimetros|cm)\b/', $n0) && ! preg_match('/\b(ajustable|ajustables|elastic\w*|\d{2,3}\s*(cm|centimetros))\b/', $n0)
+            && preg_match('/\b(cuanto|cuantos|que|de cuanto|cual|para)\b/', $n0)) {
+            $cin = (array) config('asistente.cintura_cm', []);
+            $vistasT = array_values(array_unique(array_map('mb_strtoupper', (array) $f->dato('tallas', []))));
+            $lin = [];
+            foreach ($vistasT as $t) {
+                if (! isset($cin[$t])) continue;
+                $ap = in_array($t, (array) config('asistente.cintura_aprox', []), true) ? ' (aprox.)' : '';
+                $lin[] = 'La talla *' . $this->bonita($t) . '* es para cintura de *' . $cin[$t][0] . ' a ' . $cin[$t][1] . ' cm*' . $ap . '.';
+            }
+            if ($lin) {
+                $f->quitar('citada');
+                $this->dgDecir('Con gusto 😊 ' . implode("\n", $lin), 'opciones');
+                return;
+            }
         }
 
         // "¿Los de cinta traen cintura ajustable?", "¿son suaves?": pregunta CÓMO

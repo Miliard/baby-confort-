@@ -178,12 +178,22 @@ return [
     */
     'tallas' => ['RN', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4 A 7 AÑOS', '8 A 14 AÑOS'],
 
-    // Cintura (cm) de las tallas especiales, según Wil. Cuando por el peso le
-    // quedan las dos (60–62 lb), se le pregunta la cintura para decidir.
+    // Cintura (cm) de cada talla. Las especiales son las de Wil; las de bebé
+    // son APROXIMADAS (tabla de Aiwibi), por eso se dicen como "aprox.".
+    // Cuando por el peso le quedan las dos especiales (60–62 lb), se le
+    // pregunta la cintura para decidir.
     'cintura_cm' => [
+        'S'           => [34, 50],
+        'M'           => [50, 53],
+        'L'           => [53, 56],
+        'XL'          => [56, 59],
+        'XXL'         => [59, 65],
+        'XXXL'        => [65, 75],
         '4 A 7 AÑOS'  => [75, 90],
         '8 A 14 AÑOS' => [85, 95],
     ],
+    // Las que se dicen como aproximadas.
+    'cintura_aprox' => ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
 
     // Hasta este peso (kg) se sugiere recién nacido, mientras config/tallas_peso.php
     // no tenga el rango de RN. Cuando lo pongas ahí, manda ese.
