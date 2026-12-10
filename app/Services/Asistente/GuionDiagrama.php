@@ -851,7 +851,14 @@ trait GuionDiagrama
                 $tp = array_values(array_intersect($this->dgTallasPorPeso($lbYa), array_map('mb_strtoupper', $this->tallasDisponibles())));
                 if ($tp) {
                     $v = rtrim(rtrim(number_format($lbYa, 1), '0'), '.');
-                    $this->texto("Con las {$v} libras que me dijo, le queda la talla *" . $this->bonita(end($tp)) . "* 😊 Lo que manda es el peso, más que la edad.");
+                    $tt = end($tp);
+                    $msgP = "Con las {$v} libras que me dijo, le queda la talla *" . $this->bonita($tt) . "* 😊 Lo que manda es el peso, más que la edad.";
+                    // Si es otra talla de la que ya vio, se le muestran sus fotos.
+                    if (! in_array($tt, array_map('mb_strtoupper', (array) $this->f->dato('tallas', [])), true)) {
+                        $this->dgConTalla($tt, $msgP . "\n\n");
+                    } else {
+                        $this->texto($msgP);
+                    }
                     return true;
                 }
             }
@@ -2095,6 +2102,15 @@ trait GuionDiagrama
             $r = $this->guionRangoLb($t);
             if ($r && $lb >= $r[0] && $lb <= $r[1]) $out[] = $t;
         }
+
+        // Al límite de una talla (55 lb y la XXXL llega a 55): ya no le va a
+        // quedar, se pasa a la siguiente que le quede con holgura. Con 2 libras
+        // o menos de margen se considera al límite.
+        $holgadas = array_values(array_filter($out, function ($t) use ($lb) {
+            $r = $this->guionRangoLb($t);
+            return $r && $lb <= $r[1] - 2;
+        }));
+        if ($holgadas) $out = $holgadas;
 
         // Las tallas de niño grande ("4 a 7 años", "8 a 14 años") solo si no
         // le queda ninguna normal. Con 40 libras le quedan XXL, XXXL y "4 a 7
