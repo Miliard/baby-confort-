@@ -156,7 +156,7 @@ trait GuionDiagrama
         // las dos tallas especiales: se le dice cuál, sin elegirla por él.
         if (in_array($paso, ['talla', 'peso', 'opciones', 'sugerencia'], true)
             && (preg_match('/\b(\d{2,3})\s*(cm|cms|centimetros?|centimetro)\b/', $n, $mc)
-                && ($f->dato('pide_cintura') || (preg_match('/\b(cintura|mide|cadera)\b/', $n) && (int) $mc[1] >= 30))
+                && ($f->dato('pide_cintura') || (preg_match('/\b(cintura|mide|cadera)\b/', $n) && (int) $mc[1] >= 70))
             || ($f->dato('pide_cintura') && preg_match('/^\D{0,25}\b(\d{2,3})\b\D{0,15}$/', $n, $mc) && (int) $mc[1] >= 55 && (int) $mc[1] <= 120
                 && ! preg_match('/\b(libras?|lbs?|lb|kilos?|kg|anos|meses|paquetes?|dolares)\b/', $n)))) {
             $f->quitar('pide_cintura');
