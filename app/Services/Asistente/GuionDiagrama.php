@@ -152,6 +152,31 @@ trait GuionDiagrama
         if (count(explode(" ", $n)) >= 25 && preg_match('/\b(bukele|presidente|gobierno|regalo navideno|bono|subsidio|para todos los salvadorenos|comparte|compartelo|reenvia|reenvialo|cadena|anuncio oficial)\b/', $n)
             && ! preg_match('/\b(talla|panal|panales|pampers?|libras|kilos|calzoncito)\b/', $n)) return;
 
+        // Contesta la cintura ("mide 80 cm", "88 centímetros") cuando le quedaban
+        // las dos tallas especiales: se le dice cuál, sin elegirla por él.
+        if ((preg_match('/\b(\d{2,3})\s*(cm|cms|centimetros?|centimetro)\b/', $n, $mc)
+                && ($f->dato('pide_cintura') || (preg_match('/\bcintura\b/', $n) && (int) $mc[1] >= 70)))
+            || ($f->dato('pide_cintura') && preg_match('/^\D{0,25}\b(\d{2,3})\b\D{0,15}$/', $n, $mc) && (int) $mc[1] >= 55 && (int) $mc[1] <= 120
+                && ! preg_match('/\b(libras?|lbs?|lb|kilos?|kg|anos|meses|paquetes?|dolares)\b/', $n))) {
+            $f->quitar('pide_cintura');
+            $cm = (int) $mc[1];
+            $cabe = [];
+            foreach ((array) config('asistente.cintura_cm', []) as $t => [$a1, $b1]) {
+                if ($cm >= $a1 && $cm <= $b1) $cabe[] = $t;
+            }
+            $f->quitar('citada');
+            if (count($cabe) === 1) {
+                $this->dgDecir('Con ' . $cm . ' cm de cintura le queda la talla *' . $this->bonita($cabe[0]) . '* 😊', 'opciones');
+                return;
+            }
+            if (count($cabe) >= 2) {
+                $this->dgDecir('Con ' . $cm . ' cm de cintura le quedan las dos 😊 La *' . $this->bonita(end($cabe)) . '* le dura más tiempo; la *' . $this->bonita($cabe[0]) . '* le queda más ajustada.', 'opciones');
+                return;
+            }
+            $this->pasarAWil('dio la cintura (' . $cm . ' cm) y no entra en las tallas especiales', false);
+            return;
+        }
+
         // Contesta al recordatorio ("¿Le quedó alguna duda?") con una despedida o
         // "la otra semana le hago el pedido": no se le vuelve a saludar ni a
         // preguntar la talla (antes: "¡Hola! ¿Para qué talla o peso…?").
@@ -2086,6 +2111,23 @@ trait GuionDiagrama
         $disp = array_map('mb_strtoupper', $this->tallasDisponibles());
         $hay = array_values(array_intersect($quedan, $disp));
         $v = rtrim(rtrim(number_format($lb, 1), '0'), '.');
+
+        // Le quedan las DOS tallas especiales (60–62 lb): se le muestran las dos
+        // con la cintura de cada una, y se le pregunta cuánto mide de cintura.
+        $esp = array_values(array_filter($hay, fn ($t) => preg_match('/^(4|8)\s*A\s*(7|14)/u', $t)));
+        if (count($esp) >= 2) {
+            $cin = (array) config('asistente.cintura_cm', []);
+            $lin = [];
+            foreach ($esp as $t) {
+                $c = $cin[$t] ?? null;
+                $lin[] = '• *' . $this->bonita($t) . '*' . ($c ? ' — cintura de ' . $c[0] . ' a ' . $c[1] . ' cm' : '');
+            }
+            $this->f->poner('tallas', $esp);
+            $this->f->poner('pide_cintura', true);
+            $this->dgMostrar($hola . "Con {$v} libras le pueden quedar las dos tallas especiales 😊\n" . implode("\n", $lin)
+                . "\n\nSi me dice cuánto mide de cintura, le digo cuál le queda mejor 👇\n\n");
+            return;
+        }
 
         if ($quedan && $hay && $hay[count($hay) - 1] === $quedan[count($quedan) - 1]) {
             // La más grande que le queda (le dura más) y hay.

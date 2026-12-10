@@ -178,6 +178,13 @@ return [
     */
     'tallas' => ['RN', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '4 A 7 AÑOS', '8 A 14 AÑOS'],
 
+    // Cintura (cm) de las tallas especiales, según Wil. Cuando por el peso le
+    // quedan las dos (60–62 lb), se le pregunta la cintura para decidir.
+    'cintura_cm' => [
+        '4 A 7 AÑOS'  => [75, 90],
+        '8 A 14 AÑOS' => [85, 95],
+    ],
+
     // Hasta este peso (kg) se sugiere recién nacido, mientras config/tallas_peso.php
     // no tenga el rango de RN. Cuando lo pongas ahí, manda ese.
     'rn_hasta_kg' => 4.5,
