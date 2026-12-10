@@ -81,6 +81,42 @@ class GuiaBorrador extends Model
     }
 
     /**
+     * ¿Ya se le armó una guía a ese teléfono en los últimos días? (pendiente o
+     * ya descargada en un lote). Sirve para avisar antes de mandar el mismo
+     * pedido dos veces: pasó con una orden corregida (la primera y la
+     * corregida salieron en dos envíos seguidos, dos guías de Express).
+     * Compara los últimos 8 dígitos del teléfono del cliente y del que recibe.
+     */
+    public static function recientePara(?string $tel, ?string $telRecibe = null, int $horas = 72): ?self
+    {
+        try {
+            $nums = [];
+            foreach ([$tel, $telRecibe] as $t) {
+                $d = substr(preg_replace('/\D/', '', (string) $t), -8);
+                if (strlen($d) === 8) $nums[] = $d;
+            }
+            if (! $nums) return null;
+            return static::where('created_at', '>=', now()->subHours($horas))
+                ->where(function ($q) use ($nums) {
+                    foreach (array_unique($nums) as $d) {
+                        $q->orWhereRaw("REPLACE(REPLACE(REPLACE(telefono, ' ', ''), '-', ''), '+', '') LIKE ?", ['%' . $d])
+                          ->orWhereRaw("REPLACE(REPLACE(REPLACE(COALESCE(telefono_recibe, ''), ' ', ''), '-', ''), '+', '') LIKE ?", ['%' . $d]);
+                    }
+                })
+                ->orderByDesc('id')->first();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** "pendiente, va en el próximo envío" / "ya salió en el envío #12". */
+    public function estadoCorto(): string
+    {
+        $lote = $this->lote ?? null;
+        return $lote === null ? 'está en la cola, todavía sin enviar' : 'ya salió en el envío #' . $lote;
+    }
+
+    /**
      * Cuándo se armó, en hora de El Salvador y en formato de 12 horas.
      *
      * Hoy se dice la hora sola, ayer se dice "Ayer", y más atrás la fecha:

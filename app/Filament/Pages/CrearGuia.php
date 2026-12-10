@@ -713,6 +713,24 @@ class CrearGuia extends Page implements HasForms
             }
         }
 
+        // ¿Ya salió una guía a ese teléfono en los últimos 3 días (en un envío
+        // anterior)? Pasó: una orden corregida salió dos días seguidos. Se
+        // avisa; si es otro pedido, se agrega igual.
+        if (! $forzar && ($dup = \App\Models\GuiaBorrador::recientePara($d['telefono'] ?? '', $d['telefono_recibe'] ?? null))) {
+            Notification::make()
+                ->title('⚠️ Este cliente ya tuvo guía hace poco')
+                ->body(trim((string) $dup->nombre) . ' · ' . $dup->cuando() . ' · ' . $dup->estadoCorto() . '. '
+                    . mb_substr(trim((string) $dup->descripcion), 0, 120) . ' — Si es otro pedido, agregala igual.')
+                ->warning()->persistent()
+                ->actions([
+                    \Filament\Notifications\Actions\Action::make('forzar')
+                        ->label('Sí, agregar de todos modos')
+                        ->button()->close()->dispatch('agregar-forzado'),
+                ])
+                ->send();
+            return;
+        }
+
         // Se guarda en la base: así no se pierde aunque se caiga el internet,
         // se reinicie la página o se cambie de aplicación.
         \App\Models\GuiaBorrador::create([

@@ -4977,6 +4977,24 @@ class Whatsapp extends Page
         }
         $this->telDudosoVisto = null;
 
+        // ¿Ya se le armó una guía a este teléfono en los últimos 3 días? Se
+        // avisa una vez (con cuándo, qué llevaba y si ya salió); si es otro
+        // pedido de verdad, se guarda al presionar otra vez.
+        if ($dup = \App\Models\GuiaBorrador::recientePara(trim($this->pedTelefono), trim($this->pedTelefonoRecibe))) {
+            $claveDup = $dup->id . '|' . trim($this->pedTelefono) . '|' . trim($this->pedTelefonoRecibe);
+            if ($this->guiaDupVista !== $claveDup) {
+                $this->guiaDupVista = $claveDup;
+                Notification::make()
+                    ->title('⚠️ Este cliente ya tiene una orden')
+                    ->body(trim((string) $dup->nombre) . ' · ' . $dup->cuando() . ' · ' . $dup->estadoCorto() . '. '
+                        . mb_substr(trim((string) $dup->descripcion), 0, 120)
+                        . ' — Si es OTRO pedido, presioná guardar otra vez. Si es el mismo (o una corrección), no lo guardes: corregí el que ya está.')
+                    ->warning()->persistent()->send();
+                return;
+            }
+        }
+        $this->guiaDupVista = null;
+
         $fila = [
             'nombre'       => trim($this->pedNombre),
             'telefono'     => trim($this->pedTelefono),
@@ -5161,6 +5179,9 @@ class Whatsapp extends Page
 
     /** El teléfono dudoso que ya se avisó (al segundo guardar, pasa). */
     public ?string $telDudosoVisto = null;
+
+    /** La guía repetida que ya se avisó (al presionar otra vez, se guarda). */
+    public ?string $guiaDupVista = null;
 
     /**
      * ¿El teléfono de la orden es el del WhatsApp con un dígito mal escrito?
