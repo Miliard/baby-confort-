@@ -142,6 +142,24 @@ class SombraElegir
 
     private static function guardar(array $r): void
     {
+        // En la base (la caché se borra en cada actualización del servidor).
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('ia_decisiones')) {
+                \Illuminate\Support\Facades\DB::table('ia_decisiones')->insert([
+                    'conversacion_id' => $r['chat'] ?? null,
+                    'telefono'        => mb_substr((string) ($r['tel'] ?? ''), 0, 20),
+                    'cliente'         => mb_substr((string) ($r['cliente'] ?? ''), 0, 255),
+                    'eligio'          => mb_substr((string) ($r['eligio'] ?? ''), 0, 160),
+                    'pide'            => $r['pide'],
+                    'por_que'         => mb_substr((string) ($r['por_que'] ?? ''), 0, 255),
+                    'modo'            => mb_substr((string) ($r['modo'] ?? ''), 0, 10),
+                    'created_at'      => now(),
+                    'updated_at'      => now(),
+                ]);
+                return;
+            }
+        } catch (\Throwable $e) {
+        }
         $lista = (array) Cache::get(self::CLAVE, []);
         $lista[] = ['cuando' => now('America/El_Salvador')->format('Y-m-d H:i')] + $r;
         Cache::put(self::CLAVE, array_slice($lista, -self::MAX), now()->addDays(30));
@@ -149,6 +167,22 @@ class SombraElegir
 
     public static function lista(): array
     {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('ia_decisiones')) {
+                return \Illuminate\Support\Facades\DB::table('ia_decisiones')->orderByDesc('id')->limit(self::MAX)->get()
+                    ->reverse()->map(fn ($x) => [
+                        'cuando'  => \Carbon\Carbon::parse($x->created_at)->timezone('America/El_Salvador')->format('Y-m-d H:i'),
+                        'chat'    => $x->conversacion_id,
+                        'tel'     => $x->telefono,
+                        'cliente' => $x->cliente,
+                        'eligio'  => $x->eligio,
+                        'pide'    => $x->pide === null ? null : (bool) $x->pide,
+                        'por_que' => $x->por_que,
+                        'modo'    => $x->modo,
+                    ])->values()->all();
+            }
+        } catch (\Throwable $e) {
+        }
         return array_values((array) Cache::get(self::CLAVE, []));
     }
 }

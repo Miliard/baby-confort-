@@ -39,6 +39,9 @@ class Entender
         // "talla 4 años a 7 años", "de 8 años a 14 años": la talla "4 a 7 años"
         // (antes se tomaba como edad de 4 años y se preguntaba el peso).
         $t = preg_replace('/\b(4|8)\s*anos?\s*(a|al|hasta|-)\s*(7|14)\s*anos?\b/u', '$1 a $3 anos', $t);
+        // "talla 4-8 años", "de 4 a 8": es la de 4 a 7 (antes se tomaba "8 años"
+        // y se le daba la de 8 a 14).
+        $t = preg_replace('/\b4\s*(a|al|hasta)?\s*8\s*anos?\b/u', '4 a 7 anos', $t);
         // "7 libras y media(o)": se suma el medio.
         $t = preg_replace_callback('/\b(\d{1,2})\s*(libras?|lbs?|lb)\s*y\s*medi[oa]\b/u', fn ($m) => ($m[1] + 0.5) . ' libras', $t);
 
