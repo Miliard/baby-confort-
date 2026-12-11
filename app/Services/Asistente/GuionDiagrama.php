@@ -777,6 +777,16 @@ trait GuionDiagrama
         // "sí", "ok", "claro", "si está bien": nada que contestar.
         if (preg_match('/^(si+|claro|ok|okay|oki|si\s+(esta bien|claro|gracias|por favor|porfavor|perfecto|exacto|asi es|creo que si|creo q si))[\s!.]*$/u', $n)) return true;
 
+        // "Talla especial", "tallas especiales" sin edad ni peso: hay DOS (antes
+        // se le daba siempre la de 8 a 14). Se le dicen las dos y se pregunta.
+        if (in_array($paso, ['talla', 'peso'], true) && preg_match('/\btallas? especial(es)?\b|\bla especial\b/', $n)
+            && ! $this->dgTallas($texto) && ! Entender::peso($texto) && $this->dgEdadEnMeses($n) === null) {
+            $this->dgDecir('Con gusto 😊 Tenemos dos tallas especiales (calzoncito):' . "\n"
+                . '• *4 a 7 años* — de 37 a 64 libras' . "\n" . '• *8 a 14 años* — de 60 a 126 libras' . "\n\n"
+                . '¿Qué edad tiene o cuánto pesa? Así le digo cuál le queda 😊', 'peso');
+            return true;
+        }
+
         // "Me avisa cuando tenga", "estaré pendiente", "a la espera": queda en
         // Agotados y se le confirma. No hace falta pasártelo.
         if (in_array($paso, ['talla', 'peso', 'opciones', 'sugerencia'], true) && $this->dgPideAviso($n)) {
