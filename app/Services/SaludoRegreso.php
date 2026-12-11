@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\WaConversacion;
+use App\Models\WaMensaje;
+
+/**
+ * 👋 Cliente que vuelve a escribir (ya compró, o tiene el chat con vos) y el
+ * asistente no lo atiende: antes se quedaba sin respuesta hasta que alguien
+ * lo viera. Ahora se le saluda una vez, como lo hacés vos:
+ *   "Hola" / "Buenos días"          → "¡Hola, buenas! 😊 ¿Cómo le podemos servir?"
+ *   "Quiero un paquete de XXXL…"    → "¡Hola, buenas! 😊 Con gusto, en un momento le atendemos."
+ *
+ * Solo si:
+ *  - el asistente NO tomó el mensaje (si lo toma, contesta él);
+ *  - es el primer mensaje después de un rato (6 h sin nada en el chat);
+ *  - no es un "gracias", "ok", reacción ni sticker;
+ *  - nadie del equipo escribió en los últimos 30 minutos.
+ * Se apaga con SALUDO_REGRESO=false.
+ */
+class SaludoRegreso
+{
+    public const HOLA     = '¡Hola, buenas! 😊 ¿Cómo le podemos servir?';
+    public const ENSEGUIDA = '¡Hola, buenas! 😊 Con gusto, en un momento le atendemos.';
+
+    public static function quizas(WaConversacion $conv, WaMensaje $mensaje, string $tipo, ?string $texto): void
+    {
+        if (! filter_var(env('SALUDO_REGRESO', true), FILTER_VALIDATE_BOOLEAN)) return;
+        if (in_array($tipo, ['reaction', 'sticker', 'unsupported', 'location', 'contacts'], true)) return;
+
+        $t = trim((string) $texto);
+        if ($tipo === 'text' && ($t === '' || \App\Services\Asistente\Entender::esCortesia($t))) return;
+
+        // Cadena o enlace raro (spam): nada.
+        if (preg_match('/https?:\/\//i', $t) && ! preg_match('/baby-?confort/i', $t)) return;
+
+        try {
+            // El mensaje anterior del chat (de quien sea): tiene que haber pasado un rato.
+            $anterior = WaMensaje::where('conversacion_id', $conv->id)->where('id', '<', $mensaje->id)
+                ->orderByDesc('id')->first(['id', 'created_at']);
+            if (! $anterior) return;   // cliente nuevo: lo atiende el asistente (o la bienvenida)
+            $horas = (int) env('SALUDO_REGRESO_HORAS', 6);
+            if ($anterior->created_at && $anterior->created_at->gt(now()->subHours($horas))) return;
+
+            // Alguien del equipo escribió hace poco: ya lo están atendiendo.
+            if (WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
+                ->where('automatico', false)->where('created_at', '>=', now()->subMinutes(30))->exists()) return;
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        $n = \App\Services\Asistente\Entender::normalizar($t);
+        $soloSaludo = $tipo === 'text'
+            && preg_match('/^(hola+|ola|buen(o|a)?s?( dias| tardes| noches)?|buenas|buen dia|que tal|hola buen(o|a)s?( dias| tardes| noches)?|hola que tal|saludos|disculpe|hola disculpe)(\s+(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como esta|como estan|bendiciones|disculpe))*\s*$/', $n);
+
+        $cuerpo = $soloSaludo ? self::HOLA : self::ENSEGUIDA;
+
+        app()->terminating(function () use ($conv, $cuerpo) {
+            try {
+                WhatsappApi::enviarTexto($conv, $cuerpo, null, true);
+            } catch (\Throwable $e) {
+            }
+        });
+    }
+}

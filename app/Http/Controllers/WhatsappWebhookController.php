@@ -296,6 +296,12 @@ class WhatsappWebhookController extends Controller
             AutoRespuestas::quizasResponder($conv, $texto);
         }
 
+        // 👋 Cliente que vuelve a escribir y el asistente no lo atiende (ya
+        // compró, tiene nombre puesto, te lo pasó…): se le saluda una vez.
+        if (! $loAtiende) {
+            try { \App\Services\SaludoRegreso::quizas($conv, $mensaje, (string) $tipo, $texto); } catch (\Throwable $e) {}
+        }
+
         // Y el aviso a los teléfonos del equipo, aunque tengan el panel
         // cerrado. Si falla, no importa: el mensaje ya quedó guardado.
         try {
