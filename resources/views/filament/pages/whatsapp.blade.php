@@ -3052,7 +3052,8 @@
 
         @php
             $grupoNom = $grupoElegido ? (\App\Filament\Pages\Whatsapp::GRUPOS[$grupoElegido] ?? $grupoElegido) : null;
-            $listaGrupo = $grupoElegido && $grupoElegido !== 'bebe';
+            $conTalla = $grupoElegido && in_array($grupoElegido, \App\Filament\Pages\Whatsapp::GRUPOS_CON_TALLA, true);
+            $listaGrupo = $grupoElegido && ! $conTalla;
         @endphp
         <div class="wa-modal-cab">
             @if($tallaElegida)
@@ -3093,9 +3094,9 @@
                         style="width:100%;text-align:center">
                     📋 Mandar solo la lista de precios, sin fotos
                 </button>
-            @elseif($grupoElegido === 'bebe' && ! $tallaElegida)
-                {{-- 2a. Pañales de bebé: la talla. --}}
-                @php $tallas = $this->tallasDisponibles('bebe'); @endphp
+            @elseif($conTalla && ! $tallaElegida)
+                {{-- 2a. Pañales de bebé o de adulto: primero la talla. --}}
+                @php $tallas = $this->tallasDisponibles($grupoElegido); @endphp
                 <div style="font-size:13px;color:var(--wa-suave);margin-bottom:12px">
                     Elegí la talla que te pidió. Solo aparecen las que tienen existencia.
                 </div>

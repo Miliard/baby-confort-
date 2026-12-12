@@ -2253,8 +2253,9 @@ class Whatsapp extends Page
             $tallas[$t] = ($tallas[$t] ?? 0) + 1;
         }
 
-        // Primero las de bebé en su orden natural, después lo demás alfabético.
-        $orden = ['RN', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+        // Primero las de bebé en su orden natural (y las de adulto: G, XG,
+        // XXG), después lo demás alfabético.
+        $orden = ['RN', 'S', 'M', 'L', 'G', 'XL', 'XG', 'XXL', 'XXG', 'XXXL', 'XXXG'];
 
         uksort($tallas, function ($a, $b) use ($orden) {
             $ia = array_search(mb_strtoupper($a), $orden, true);
@@ -2644,6 +2645,9 @@ class Whatsapp extends Page
         'mujer'       => '🌸 Para mujer',
         'otros'       => '📦 Otros',
     ];
+
+    /** Los grupos que se abren por talla (bebé y adulto); los demás, lista directa. */
+    public const GRUPOS_CON_TALLA = ['bebe', 'adulto'];
 
     /** A qué grupo del catálogo va un producto (por su categoría; toallitas aparte). */
     public static function grupoDe($p): string
