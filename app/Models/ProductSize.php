@@ -33,6 +33,13 @@ class ProductSize extends Model
                 $s->video_media_id = null;
                 $s->video_media_at = null;
             }
+            // ♾️ Producto "siempre disponible": la talla nunca queda agotada.
+            try {
+                if ($s->product_id && \App\Models\Product::where('id', $s->product_id)->value('siempre_disponible') && (int) $s->quantity < 999) {
+                    $s->quantity = 999;
+                }
+            } catch (\Throwable $e) {
+            }
         });
     }
 

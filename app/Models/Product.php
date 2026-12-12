@@ -11,7 +11,7 @@ class Product extends Model
 {
     protected $fillable = [
         'orden', 'name', 'brand', 'categoria', 'description', 'image', 'image_upload',
-        'gallery', 'features', 'made_in', 'badge', 'oferta', 'stock_warning', 'active',
+        'gallery', 'features', 'made_in', 'badge', 'oferta', 'stock_warning', 'active', 'siempre_disponible',
         'video_uso',
     ];
 
@@ -22,6 +22,17 @@ class Product extends Model
             if ($p->isDirty('video_uso') && \App\Models\WaConversacion::columnaExiste('products', 'video_media_id')) {
                 $p->video_media_id = null;
                 $p->video_media_at = null;
+            }
+        });
+
+        // ♾️ Siempre disponible: todas sus tallas quedan con 999 (no se llevan
+        // existencias). Al apagarlo, las cantidades quedan como estén.
+        static::saved(function (Product $p) {
+            try {
+                if ($p->siempre_disponible ?? false) {
+                    \App\Models\ProductSize::where('product_id', $p->id)->where('quantity', '<', 999)->update(['quantity' => 999]);
+                }
+            } catch (\Throwable $e) {
             }
         });
     }

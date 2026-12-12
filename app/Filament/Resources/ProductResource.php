@@ -67,7 +67,8 @@ class ProductResource extends Resource
                                 ->schema([
                                     Forms\Components\TextInput::make('size')->label('Talla')->required()->placeholder('M, XL, 180 ML'),
                                     Forms\Components\TextInput::make('price')->label('Precio')->numeric()->prefix('$')->required(),
-                                    Forms\Components\TextInput::make('quantity')->label('Existencia')->numeric()->default(0)->required(),
+                                    Forms\Components\TextInput::make('quantity')->label('Existencia')->numeric()->default(0)->required()
+                                        ->helperText('Con "♾️ Siempre disponible" encendido, esto se ignora.'),
                                     Forms\Components\TextInput::make('weight')->label('Peso')->placeholder('6-11 kg'),
                                     Forms\Components\TextInput::make('unidades')->label('Unidades')->numeric()->minValue(1),
                                 ])
@@ -116,6 +117,10 @@ class ProductResource extends Resource
                         ->icon('heroicon-o-eye')
                         ->schema([
                             Forms\Components\Toggle::make('active')->label('Visible en la tienda')->default(true),
+                            Forms\Components\Toggle::make('siempre_disponible')->label('♾️ Siempre disponible (sin contar existencias)')
+                                ->helperText('Encendido: no hace falta poner cantidades; nunca sale agotado.')
+                                ->default(false)
+                                ->visible(fn () => \Illuminate\Support\Facades\Schema::hasColumn('products', 'siempre_disponible')),
                             Forms\Components\TextInput::make('oferta')->label('Burbuja de oferta')
                                 ->placeholder('¡Oferta!  ·  -20%  ·  2x1')
                                 ->helperText('Vacío = sin burbuja.'),
