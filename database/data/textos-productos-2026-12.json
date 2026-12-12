@@ -1,0 +1,301 @@
+[
+ {
+  "id": 35,
+  "clave": "comfy",
+  "description": "Pañal de cinta (se pega a los lados) para el día a día. Su núcleo absorbente hecho con pulpa de madera natural certificada reparte el líquido rápido y lo retiene, y su capa exterior deja respirar la piel. La superficie con textura de perlas 3D toca menos la piel y reduce el roce. Cintura cómoda y doble barrera contra fugas. Paquete de 50 unidades.",
+  "features": [
+   {
+    "icon": "🌿",
+    "text": "Hecho con pulpa de madera natural certificada"
+   },
+   {
+    "icon": "💨",
+    "text": "Capa exterior transpirable: piel fresca y seca"
+   },
+   {
+    "icon": "🫧",
+    "text": "Superficie de perlas 3D: menos roce en la piel"
+   },
+   {
+    "icon": "🛡️",
+    "text": "Doble barrera contra fugas"
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "clave": "magic",
+  "description": "La línea más cómoda de Aiwibi. Su pretina ultrasuave casi no se siente y estira sin apretar, ideal para bebés que ya gatean o caminan. Absorbe rápido, deja respirar la piel y protege contra fugas, con materiales pensados para piel sensible.",
+  "features": [
+   {
+    "icon": "🪶",
+    "text": "Pretina ultrasuave que no marca la pancita"
+   },
+   {
+    "icon": "💨",
+    "text": "Deja respirar la piel"
+   },
+   {
+    "icon": "💧",
+    "text": "Absorción rápida y protección contra fugas"
+   },
+   {
+    "icon": "🌿",
+    "text": "Hipoalergénico, para piel sensible"
+   }
+  ]
+ },
+ {
+  "id": 37,
+  "clave": "dia",
+  "description": "Calzoncito de día, delgado y ligero: su núcleo absorbente de solo 1 mm no se apelotona y deja respirar la piel, así tu bebé se mueve con libertad todo el día. Con cintura cómoda, doble barrera contra fugas, capa de secado rápido e indicador de humedad que te avisa cuándo cambiarlo. Soporta hasta 1.5 litros.",
+  "features": [
+   {
+    "icon": "🪶",
+    "text": "Ultradelgado: núcleo de 1 mm que no se apelotona"
+   },
+   {
+    "icon": "💨",
+    "text": "Superficie 3D que mejora la ventilación"
+   },
+   {
+    "icon": "🔵",
+    "text": "Indicador de humedad: sabés cuándo cambiarlo"
+   },
+   {
+    "icon": "🏃",
+    "text": "Ideal para bebés activos, día a día"
+   }
+  ]
+ },
+ {
+  "id": 36,
+  "clave": "noche",
+  "description": "Calzoncito de noche, más grueso y absorbente que el de día: soporta hasta 2 litros. Diseñado para uso prolongado, como durante el sueño, con mayor retención para evitar fugas y mantener a tu bebé seco hasta la mañana. Tipo pants: se sube como ropa interior, fácil de poner.",
+  "features": [
+   {
+    "icon": "🌙",
+    "text": "Para toda la noche: soporta hasta 2 litros"
+   },
+   {
+    "icon": "🛡️",
+    "text": "Mayor retención: menos fugas nocturnas"
+   },
+   {
+    "icon": "😴",
+    "text": "Mantiene a tu bebé seco hasta la mañana"
+   },
+   {
+    "icon": "🩲",
+    "text": "Tipo pants: se pone como ropa interior"
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "clave": "jumbo",
+  "description": "El paquete más grande, de cinta (se pega a los lados). Hecho con pulpa de madera natural certificada, absorbe rápido y retiene el líquido. Su cintura cómoda de 360° y la capa exterior transpirable mantienen a tu bebé fresco, y la superficie de perlas 3D reduce el roce. Con doble barrera contra fugas, capa de secado rápido e indicador de humedad.",
+  "features": [
+   {
+    "icon": "📦",
+    "text": "Paquete jumbo: el que más unidades trae"
+   },
+   {
+    "icon": "🌿",
+    "text": "Pulpa de madera natural certificada"
+   },
+   {
+    "icon": "🔵",
+    "text": "Indicador de humedad"
+   },
+   {
+    "icon": "🛡️",
+    "text": "Doble barrera contra fugas y secado rápido"
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "clave": "noche",
+  "description": "Pañal de cinta de noche (se pega a los lados), más grueso y absorbente que el de día: soporta hasta 2 litros. Pensado para uso prolongado, como durante el sueño, con mayor retención para evitar fugas y mantener a tu bebé seco hasta la mañana.",
+  "features": [
+   {
+    "icon": "🌙",
+    "text": "Para toda la noche: soporta hasta 2 litros"
+   },
+   {
+    "icon": "🛡️",
+    "text": "Mayor retención: menos fugas nocturnas"
+   },
+   {
+    "icon": "😴",
+    "text": "Mantiene a tu bebé seco hasta la mañana"
+   },
+   {
+    "icon": "📌",
+    "text": "De cinta: se ajusta a los lados"
+   }
+  ]
+ },
+ {
+  "id": 19,
+  "clave": "nacido",
+  "description": "Hecho para los primeros días del bebé. Trae un corte en forma de U a la altura del ombligo para no rozar el cordón mientras sana. Núcleo absorbente suave, capa exterior que deja respirar la piel, indicador de humedad y doble barrera contra fugas. Materiales de origen vegetal, seguros para piel sensible.",
+  "features": [
+   {
+    "icon": "👶",
+    "text": "Corte en U para cuidar el ombligo"
+   },
+   {
+    "icon": "🔵",
+    "text": "Indicador de humedad"
+   },
+   {
+    "icon": "💨",
+    "text": "Transpirable: piel seca y fresca"
+   },
+   {
+    "icon": "🌿",
+    "text": "Materiales de origen vegetal, para piel sensible"
+   }
+  ]
+ },
+ {
+  "id": 1,
+  "clave": "especial",
+  "description": "Calzoncito para niños grandes que todavía mojan la cama de noche. Está pensado no solo para proteger, sino para que el niño se sienta cómodo y con dignidad: discreto, se pone como ropa interior y protege toda la noche. Viene en talla 4 a 7 años y 8 a 14 años.",
+  "features": [
+   {
+    "icon": "🌙",
+    "text": "Protección para toda la noche"
+   },
+   {
+    "icon": "🤫",
+    "text": "Discreto: se ve y se siente como ropa interior"
+   },
+   {
+    "icon": "🧒",
+    "text": "Para niños de 4 a 14 años"
+   },
+   {
+    "icon": "🎁",
+    "text": "Promoción: 3 paquetes por $25"
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "clave": "nataci",
+  "description": "Calzoncito desechable para la piscina o la playa. Su capa impermeable no se infla en el agua y su doble barrera contra fugas protege mientras juega. Cintura elástica de 360°, transpirable y fácil de poner y quitar.",
+  "features": [
+   {
+    "icon": "🏊",
+    "text": "No se infla en el agua"
+   },
+   {
+    "icon": "🛡️",
+    "text": "Doble barrera contra fugas"
+   },
+   {
+    "icon": "🤸",
+    "text": "Cintura elástica 360°: se mueve con libertad"
+   },
+   {
+    "icon": "⚡",
+    "text": "Fácil de poner y quitar"
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "clave": "vidrio",
+  "description": "Pacha de vidrio que ayuda a pasar del pecho a la pacha. Su sistema anticólicos reduce las molestias al comer y la tetina con forma de pecho se siente natural. La funda de silicona da un buen agarre y evita que el vidrio se esparza si se cae. Libre de BPA, BPS y plomo.",
+  "features": [
+   {
+    "icon": "🍼",
+    "text": "Tetina con forma de pecho"
+   },
+   {
+    "icon": "😌",
+    "text": "Sistema anticólicos"
+   },
+   {
+    "icon": "🛡️",
+    "text": "Funda de silicona protectora"
+   },
+   {
+    "icon": "✅",
+    "text": "Libre de BPA, BPS y plomo"
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "clave": "leche",
+  "description": "Bolsas para guardar la leche materna de forma práctica e higiénica. Vienen preesterilizadas: se usan directo del empaque, sin lavarlas antes.",
+  "features": [
+   {
+    "icon": "🧼",
+    "text": "Preesterilizadas, listas para usar"
+   },
+   {
+    "icon": "❄️",
+    "text": "Para guardar la leche extraída"
+   },
+   {
+    "icon": "🔒",
+    "text": "Higiénicas y prácticas"
+   },
+   {
+    "icon": "🤱",
+    "text": "Ideales para mamás que trabajan"
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "clave": "pez",
+  "description": "Almohadillas desechables para mamás que dan pecho. Absorben hasta 25 veces su peso y retienen el líquido al instante para que te mantengas seca. Su forma se ajusta al pecho sin rozar y son suaves, transpirables y discretas bajo la ropa.",
+  "features": [
+   {
+    "icon": "💧",
+    "text": "Absorben hasta 25 veces su peso"
+   },
+   {
+    "icon": "🤱",
+    "text": "Se ajustan al pecho, sin roces"
+   },
+   {
+    "icon": "💨",
+    "text": "Suaves y transpirables"
+   },
+   {
+    "icon": "👚",
+    "text": "Discretas bajo la ropa"
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "clave": "adulto",
+  "description": "Pants para adulto AIWINA MegaAbsorb, para incontinencia. Su material absorbente antibacteriano reduce los malos olores y mantiene la piel seca por más tiempo. Cintura elástica de 360° para un buen ajuste, superficie suave y transpirable, y barreras 3D contra fugas.",
+  "features": [
+   {
+    "icon": "🛡️",
+    "text": "Antibacteriano: menos malos olores"
+   },
+   {
+    "icon": "💧",
+    "text": "Núcleo superabsorbente: seco por más tiempo"
+   },
+   {
+    "icon": "🩲",
+    "text": "Cintura elástica 360°: se pone como ropa interior"
+   },
+   {
+    "icon": "🎁",
+    "text": "Promoción: 3 paquetes por $25"
+   }
+  ]
+ }
+]
