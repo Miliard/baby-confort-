@@ -2651,7 +2651,15 @@ class Whatsapp extends Page
         $n = mb_strtolower((string) ($p->name ?? ''));
         if (preg_match('/toallit|toallas? h[uú]medas/u', $n)) return 'toallitas';
         $c = (string) ($p->categoria ?? '');
-        return isset(static::GRUPOS[$c]) ? $c : 'otros';
+        if (isset(static::GRUPOS[$c]) && $c !== 'otros') return $c;
+        // Sin categoría (o una que no es de las de la tienda): se adivina por
+        // el nombre. Antes la Cinta Jumbo caía en "Otros" y no salía en las
+        // tallas de bebé.
+        if (preg_match('/adulto|aiwina/u', $n)) return 'adulto';
+        if (preg_match('/pa[ñn]al|pamper|calzoncit|cinta|jumbo|comfy|magic|nataci|reci[eé]n nacid|prematur/u', $n)) return 'bebe';
+        if (preg_match('/sanitari|protector(es)? diario|posparto|panti/u', $n)) return 'mujer';
+        if (preg_match('/pacha|biber|termo|botella|tetina|kit|bolsa|chup|comedero|cepillo|porta|caminador|mordedor|pez[oó]n|lactancia|almohadilla/u', $n)) return 'accesorios';
+        return 'otros';
     }
 
     /** Los grupos que tienen algo con existencia: [clave => cuántas presentaciones]. */
