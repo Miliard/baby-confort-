@@ -95,6 +95,10 @@ class Etiquetado
         '/\bme\s+(envie|envien|mande|manden|traiga|traigan)\s+(otro|otra|un|uno|una|dos|tres|cuatro|\d+|el|la|los|las|ese|esa|esos|esas|este|esta|estos|estas|paquet\w*|talla)\b(?!\s+(el\s+|la\s+|los\s+|las\s+|su\s+|sus\s+)?(foto|fotos|imagen|imagenes|informacion|info|precio|precios|ubicacion|captura|video|audio|lista|catalogo|cotizacion|numero|cuenta|mensaje|datos|direccion|link|enlace))/',
         '/\b(para\s+(que|q)\s+)?me\s+(lo|los|la|las)\s+(envie|envien|mande|manden|traiga|traigan)\b/',
 
+        // "Si es así, me pueden hacer el envío de un paquete por favor", "me
+        // hace el envío de dos", "mañana me pueden hacer el envío de un paquete".
+        '/^(?!.*(cuanto|precio|costo|cobran|vale|cuesta)).*\b(hacer|hacerme|hacen|hace|haga|hagan|realizar|realicen)\s+(el\s+|un\s+)?(envio|despacho)\s+de\s+(un|una|uno|dos|tres|cuatro|cinco|\d+|el|la|los|las|otro|otra|mi|ese|esa|esos|este|estos)\b/',
+
         // "quiero hacer un pedido", "cómo hago el pedido", "otro pedido"
         '/\b(hacer|hago|realizar|poner)\s+(un|el|mi|otro|nuevo)?\s*pedido\b/',
         '/\b(otro|nuevo)\s+(pedido|paquete)\b/',
