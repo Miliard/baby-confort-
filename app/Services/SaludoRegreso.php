@@ -10,7 +10,7 @@ use App\Models\WaMensaje;
  * asistente no lo atiende: antes se quedaba sin respuesta hasta que alguien
  * lo viera. Ahora se le saluda una vez, como lo hacés vos:
  *   "Hola" / "Buenos días"          → "¡Hola, buenas! 😊 ¿Cómo le podemos servir?"
- *   "Quiero un paquete de XXXL…"    → "¡Hola, buenas! 😊 Con gusto, en un momento le atendemos."
+ *   (siempre la pregunta; nunca "en un momento le atendemos": el cliente se iba)
  *
  * Solo si:
  *  - el asistente NO tomó el mensaje (si lo toma, contesta él);
@@ -54,7 +54,10 @@ class SaludoRegreso
         $soloSaludo = $tipo === 'text'
             && preg_match('/^(hola+|ola|buen(o|a)?s?( dias| tardes| noches)?|buenas|buen dia|que tal|hola buen(o|a)s?( dias| tardes| noches)?|hola que tal|saludos|disculpe|hola disculpe)(\s+(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como esta|como estan|bendiciones|disculpe))*\s*$/', $n);
 
-        $cuerpo = $soloSaludo ? self::HOLA : self::ENSEGUIDA;
+        // Siempre la pregunta (Wil): "en un momento le atendemos" hace que el
+        // cliente se vaya del chat; "¿cómo le podemos servir?" lo deja
+        // escribiendo lo que ocupa, y cuando alguien entra ya está dicho.
+        $cuerpo = self::HOLA;
 
         app()->terminating(function () use ($conv, $cuerpo) {
             try {
