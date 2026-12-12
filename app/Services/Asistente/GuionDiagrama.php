@@ -2621,7 +2621,18 @@ trait GuionDiagrama
 
         // "Con este lo puedo dejar durmiendo de noche": pregunta si sirve para
         // la noche (aunque no ponga "?"). Se le contesta, no se elige.
-        if (preg_match('/\b(puedo|se puede|sirve|aguanta|dura)\b.*\b(noche|dormir|durmiendo|toda la noche)\b/', $n0)
+        // "¿Cuánto tiempo les dura puesto?", "¿cuántas horas aguanta?": cuánto
+        // absorbe (antes se contestaba la entrega por el "cuánto tiempo").
+        if (preg_match('/\b(dura|duran|aguanta|aguantan|cuantas horas)\b/', $n0)
+            && ! preg_match('/\b(noche|dormir|durmiendo)\b/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|entrega|llega|llegan|envio)\b/', $n0)) {
+            $f->quitar('citada');
+            $dn = (array) config('asistente.dia_noche', []);
+            $this->dgDecir("Con gusto 😊\n🌙 *De noche:* " . (string) ($dn['noche'] ?? '') . "\n☀️ *De día:* " . (string) ($dn['dia'] ?? ''), 'opciones');
+            return;
+        }
+        if ((preg_match('/\b(puedo|se puede|sirve|aguanta|aguantan|dura|duran|cuanto tiempo|cuantas horas)\b.*\b(noche|dormir|durmiendo|toda la noche)\b/', $n0)
+                || preg_match('/\b(noche)\b.*\b(aguanta|aguantan|dura|duran|cuanto tiempo|cuantas horas)\b/', $n0))
             && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme)\b/', $n0)) {
             $f->quitar('citada');
             $dn = (array) config('asistente.dia_noche', []);

@@ -585,6 +585,9 @@ class Entender
         if (trim($n) === '') return null;
 
         foreach ($respuestas as $r) {
+            // "excepto": si el mensaje dice esto, esa respuesta no va ("¿cuánto
+            // tiempo les DURA puesto?" no es la pregunta de la entrega).
+            if (! empty($r['excepto']) && @preg_match((string) $r['excepto'], $n)) continue;
             foreach ((array) ($r['palabras'] ?? []) as $p) {
                 $p = static::normalizar($p);
                 if ($p !== '' && preg_match('/\b' . preg_quote($p, '/') . '\b/', $n)) {

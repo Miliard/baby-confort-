@@ -360,6 +360,8 @@ return [
             // "¿Llega mañana / hoy / el domingo?" no se contesta (caso 6).
             'palabras' => ['cuanto tarda', 'cuanto tardan', 'tiempo de entrega', 'cuantos dias', 'en cuanto tiempo', 'cuanto tiempo', 'dentro de cuanto', 'en cuantos dias', 'cuanto se tarda', 'cuanto demora', 'cuanto se demora', 'cuanto dura la entrega'],
             'texto'    => 'La entrega es en {entrega} 🚚',
+            // "¿Cuánto tiempo les dura puesto?" es del pañal, no de la entrega.
+            'excepto'  => '/\b(dura|duran|durar|puesto|puestos|aguanta|aguantan|absorbe|cambiar|cambio)\b/',
         ],
         [
             // "¿Qué significa cinta jumbo?"
