@@ -1279,6 +1279,19 @@
                 🤖 Asistente: {{ $botOn ? 'ENCENDIDO' : 'APAGADO' }}
             </button>
 
+            {{-- 📢 Estado del día: qué producto publicaste en tu estado de
+                 WhatsApp. Abajo, los que están activos ahora. --}}
+            @php $estAct = $this->estadosActivos(); @endphp
+            <button type="button" wire:click="abrirEstado" class="wa-fil {{ $estAct->isNotEmpty() ? 'on' : '' }}"
+                    style="--c:#d97706;margin-top:8px;font-weight:700">
+                📢 Estado del día{{ $estAct->isNotEmpty() ? ' (' . $estAct->count() . ')' : '' }}
+            </button>
+            @if($estAct->isNotEmpty())
+                <div style="font-size:12px;color:var(--wa-suave);margin-top:4px">
+                    📢 Hoy: {{ $estAct->map(fn ($e) => trim((string) $e->product->name))->implode(' · ') }}
+                </div>
+            @endif
+
             {{-- Se quitaron (Wil, 12/12): 🔊 Probar sonido, 📥 Descargar chats
                  (el respaldo de la PC ya baja todo), 📋 Agotados, 📣 Avisar y
                  🧠 Ejemplos. Las rutas siguen existiendo por si se necesitan. --}}
@@ -3041,6 +3054,50 @@
                 </span>
             </div>
         @endif
+    </div>
+</div>
+@endif
+
+{{-- ═══ 📢 Estado del día ═══════════════════════════════════════════════════ --}}
+@if($estadoAbierto)
+<div class="wa-modal-fondo" wire:click="cerrarEstado">
+    <div class="wa-modal" wire:click.stop>
+        <div class="wa-modal-cab">
+            <b>📢 Estado del día</b>
+            <button type="button" class="wa-modal-x" wire:click="cerrarEstado">✕</button>
+        </div>
+        <div class="wa-modal-cuerpo">
+            <div style="font-size:13px;color:var(--wa-suave);margin-bottom:12px;line-height:1.5">
+                Cuando publiques un estado en el teléfono, anotá aquí qué producto es.
+                Si alguien responde "Precio" o "Foto", el asistente le contesta con el precio y el enlace de ese producto.
+                Dura 24 horas, como el estado.
+            </div>
+
+            @php $act = $this->estadosActivos(); @endphp
+            @foreach($act as $e)
+                <div class="wa-pres on" wire:key="est-{{ $e->id }}" style="cursor:default">
+                    <span style="flex:1">
+                        <span class="wa-pres-t">{{ $e->product->name }}</span>
+                        <span class="wa-pres-p">{{ $e->resumenPrecio() }}@if($e->nota) · {{ $e->nota }}@endif · hasta {{ $e->expira_at->timezone('America/El_Salvador')->format('d/m h:i a') }}</span>
+                    </span>
+                    <button type="button" class="wa-fijado-x" wire:click="quitarEstado({{ $e->id }})" title="Quitar">✕</button>
+                </div>
+            @endforeach
+
+            <div class="wa-sep"></div>
+
+            <label style="font-size:13px;font-weight:700">Producto del estado</label>
+            <select wire:model="estadoProducto" class="wa-fil" style="--c:#94a3b8;width:100%;margin:6px 0 10px;padding:8px">
+                <option value="">— Escogé el producto —</option>
+                @foreach($this->productosParaEstado() as $pid => $pnom)
+                    <option value="{{ $pid }}">{{ $pnom }}</option>
+                @endforeach
+            </select>
+            <label style="font-size:13px;font-weight:700">Nota (opcional)</label>
+            <input type="text" wire:model="estadoNota" maxlength="160" placeholder="Ej.: precio especial de diciembre"
+                   class="wa-fil" style="--c:#94a3b8;width:100%;margin:6px 0 12px;padding:8px">
+            <x-filament::button wire:click="agregarEstado" icon="heroicon-m-plus">Agregar (24 horas)</x-filament::button>
+        </div>
     </div>
 </div>
 @endif

@@ -296,10 +296,19 @@ class WhatsappWebhookController extends Controller
         });
 
         $loAtiende = false;
+        // 📢 ¿Responde a un estado de WhatsApp? (ver EstadoResponde). Si lo
+        // contestó, el asistente y el saludo no contestan encima.
         try {
-            $loAtiende = \App\Services\Asistente\Asistente::alLlegar($conv, $mensaje, $idBoton);
+            $loAtiende = \App\Services\EstadoResponde::quizas($conv, $mensaje, (string) $tipo, $texto);
         } catch (\Throwable $e) {
-            Log::warning('Asistente al llegar: ' . $e->getMessage());
+            Log::warning('Estado responde: ' . $e->getMessage());
+        }
+        if (! $loAtiende) {
+            try {
+                $loAtiende = \App\Services\Asistente\Asistente::alLlegar($conv, $mensaje, $idBoton);
+            } catch (\Throwable $e) {
+                Log::warning('Asistente al llegar: ' . $e->getMessage());
+            }
         }
 
         // Respuesta automática (por ahora, solo la tabla de tallas). Si el

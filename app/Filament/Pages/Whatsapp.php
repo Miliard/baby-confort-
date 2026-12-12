@@ -2548,6 +2548,60 @@ class Whatsapp extends Page
         return \App\Services\Asistente\Asistente::encendidoGeneral();
     }
 
+    // ── 📢 Estado del día ────────────────────────────────────────────────────
+    // Lo que Wil publicó en su estado de WhatsApp (24 h), para que el
+    // asistente sepa de qué le hablan cuando responden "Precio".
+
+    public bool $estadoAbierto = false;
+    public string $estadoProducto = '';
+    public string $estadoNota = '';
+
+    public function abrirEstado(): void { $this->estadoAbierto = true; $this->estadoProducto = ''; $this->estadoNota = ''; }
+    public function cerrarEstado(): void { $this->estadoAbierto = false; }
+
+    public function estadosActivos()
+    {
+        return \App\Models\EstadoDia::activos();
+    }
+
+    /** Productos visibles para escoger: [id => nombre]. */
+    public function productosParaEstado(): array
+    {
+        try {
+            return \App\Models\Product::where('active', true)->orderBy('name')->pluck('name', 'id')
+                ->map(fn ($n) => trim((string) $n))->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    public function agregarEstado(): void
+    {
+        if (! \App\Models\EstadoDia::hayTabla()) {
+            Notification::make()->title('Falta actualizar el servidor (git push)')->warning()->send();
+            return;
+        }
+        $id = (int) $this->estadoProducto;
+        if (! $id || ! \App\Models\Product::where('id', $id)->exists()) {
+            Notification::make()->title('Escogé el producto del estado')->warning()->send();
+            return;
+        }
+        \App\Models\EstadoDia::create([
+            'product_id' => $id,
+            'nota'       => mb_substr(trim($this->estadoNota), 0, 160) ?: null,
+            'user_id'    => auth()->id(),
+            'expira_at'  => now()->addDay(),
+        ]);
+        $this->estadoProducto = '';
+        $this->estadoNota = '';
+        Notification::make()->title('📢 Estado anotado por 24 horas')->success()->send();
+    }
+
+    public function quitarEstado(int $id): void
+    {
+        try { \App\Models\EstadoDia::where('id', $id)->delete(); } catch (\Throwable $e) {}
+    }
+
     public function asistenteGeneralAlternar(): void
     {
         if (! config('asistente.activo')) {
