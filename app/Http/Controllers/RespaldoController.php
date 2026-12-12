@@ -115,9 +115,15 @@ class RespaldoController extends Controller
             ->where('id', '>', $desde)
             ->where('created_at', '<=', now()->subMinute())
             ->orderBy('id')->limit($limite)
-            ->get(['id', 'conversacion_id', 'direccion', 'tipo', 'texto', 'automatico', 'user_id', 'estado', 'created_at']);
+            ->get(['id', 'conversacion_id', 'direccion', 'tipo', 'texto', 'automatico', 'user_id', 'estado', 'created_at', 'responde_a']);
 
-        $out = $ms->map(function ($m) use ($zona, $nombres) {
+        // 📢 La "marca" de respuesta: a qué mensaje responde. Si ese mensaje no
+        // está en ningún chat, casi seguro es la respuesta a un ESTADO.
+        $citas = $ms->pluck('responde_a')->filter()->unique()->values();
+        $conocidas = $citas->isEmpty() ? collect()
+            : WaMensaje::whereIn('wa_message_id', $citas)->pluck('wa_message_id')->flip();
+
+        $out = $ms->map(function ($m) use ($zona, $nombres, $conocidas) {
             $c = $m->conversacion;
             $quien = $m->direccion === 'entrante' ? 'CLIENTE'
                 : ($m->automatico ? 'ASISTENTE' : 'TIENDA' . ($m->user_id && isset($nombres[$m->user_id]) ? '·' . trim(explode(' ', (string) $nombres[$m->user_id])[0]) : ''));
@@ -131,6 +137,8 @@ class RespaldoController extends Controller
                 'tipo'    => $m->tipo,
                 'texto'   => (string) $m->texto,
                 'estado'  => $m->estado,
+                'responde_a'      => $m->responde_a ?: null,
+                'responde_estado' => $m->direccion === 'entrante' && filled($m->responde_a) && ! isset($conocidas[$m->responde_a]),
             ];
         })->values();
 

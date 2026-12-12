@@ -1931,6 +1931,12 @@
                                 <div class="wa-cita-q">{{ $cita->esDelCliente() ? $conv->titulo() : 'Vos' }}</div>
                                 {{ $cita->resumen() }}
                             </div>
+                        @elseif($m->direccion === 'entrante' && filled($m->responde_a))
+                            {{-- Responde a algo que no está en el chat: casi
+                                 seguro a un estado de WhatsApp. --}}
+                            <div class="wa-cita" title="Respondió a algo que no está en este chat (casi seguro, a tu estado)">
+                                <div class="wa-cita-q">📢 Respondió a un estado</div>
+                            </div>
                         @endif
 
                         @if($m->esAudio())

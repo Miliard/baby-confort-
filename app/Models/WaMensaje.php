@@ -263,6 +263,15 @@ class WaMensaje extends Model
         }
     }
 
+    /**
+     * 📢 ¿Responde a algo que no está en el chat? (casi seguro, a un estado de
+     * WhatsApp). Solo para mensajes del cliente con marca de respuesta.
+     */
+    public function respondeAEstado(): bool
+    {
+        return $this->direccion === 'entrante' && filled($this->responde_a) && ! $this->citado();
+    }
+
     /** Un pedacito del texto, para mostrarlo dentro de la cita. */
     public function resumen(int $largo = 90): string
     {
