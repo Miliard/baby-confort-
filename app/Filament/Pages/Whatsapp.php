@@ -2231,7 +2231,7 @@ class Whatsapp extends Page
      * Se sacan del inventario y no de una lista fija: si mañana entra una talla
      * nueva, el botón aparece solo. Y si una se agota, desaparece.
      */
-    public function tallasDisponibles(): array
+    public function tallasDisponibles(?string $grupo = null): array
     {
         try {
             $filas = \App\Models\ProductSize::with('product')
@@ -2242,6 +2242,7 @@ class Whatsapp extends Page
         } catch (\Throwable $e) {
             return [];
         }
+        if ($grupo !== null) $filas = $filas->filter(fn ($s) => $s->product && static::grupoDe($s->product) === $grupo);
 
         $tallas = [];
 
@@ -2628,6 +2629,82 @@ class Whatsapp extends Page
     public bool $catalogoAbierto = false;
     public ?string $tallaElegida = null;
 
+    /**
+     * 🗂️ El catálogo agrupado (Wil): primero el grupo (pañales de bebé,
+     * adulto, pachas y accesorios, toallitas, mujer) y después lo de adentro.
+     * En pañales de bebé se elige la talla; en los demás, el producto.
+     */
+    public ?string $grupoElegido = null;
+
+    public const GRUPOS = [
+        'bebe'        => '👶 Pañales de bebé',
+        'adulto'      => '🧑 Adulto',
+        'accesorios'  => '🍼 Pachas y accesorios',
+        'toallitas'   => '🧻 Toallitas húmedas',
+        'mujer'       => '🌸 Para mujer',
+        'otros'       => '📦 Otros',
+    ];
+
+    /** A qué grupo del catálogo va un producto (por su categoría; toallitas aparte). */
+    public static function grupoDe($p): string
+    {
+        $n = mb_strtolower((string) ($p->name ?? ''));
+        if (preg_match('/toallit|toallas? h[uú]medas/u', $n)) return 'toallitas';
+        $c = (string) ($p->categoria ?? '');
+        return isset(static::GRUPOS[$c]) ? $c : 'otros';
+    }
+
+    /** Los grupos que tienen algo con existencia: [clave => cuántas presentaciones]. */
+    public function gruposCatalogo(): array
+    {
+        try {
+            $filas = \App\Models\ProductSize::with('product')
+                ->where('price', '>', 0)->where('quantity', '>', 0)
+                ->whereHas('product', fn ($q) => $q->where('active', true))
+                ->get();
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $out = [];
+        foreach ($filas as $s) {
+            if (! $s->product) continue;
+            $g = static::grupoDe($s->product);
+            $out[$g] = ($out[$g] ?? 0) + 1;
+        }
+        return array_intersect_key(array_merge(array_fill_keys(array_keys(static::GRUPOS), 0), $out), $out);
+    }
+
+    /** Todo lo de un grupo (menos pañales de bebé, que va por talla). */
+    public function presentacionesDelGrupo(string $grupo)
+    {
+        try {
+            return \App\Models\ProductSize::with('product')
+                ->where('price', '>', 0)->where('quantity', '>', 0)
+                ->whereHas('product', fn ($q) => $q->where('active', true))
+                ->get()
+                ->filter(fn ($s) => $s->product && static::grupoDe($s->product) === $grupo)
+                ->sortBy(fn ($s) => [($s->product->orden ?? 0), $s->product_id, $s->id])
+                ->values();
+        } catch (\Throwable $e) {
+            return collect();
+        }
+    }
+
+    public function elegirGrupo(string $grupo): void
+    {
+        $this->grupoElegido = $grupo;
+        $this->tallaElegida = null;
+        // Fuera de pañales se escoge uno por uno: nada viene marcado.
+        $this->elegidas = [];
+    }
+
+    public function volverAGrupos(): void
+    {
+        $this->grupoElegido = null;
+        $this->tallaElegida = null;
+        $this->elegidas = [];
+    }
+
     /** Los identificadores de presentación marcados para mandar. */
     public array $elegidas = [];
 
@@ -2637,6 +2714,7 @@ class Whatsapp extends Page
     public function abrirCatalogo(): void
     {
         $this->catalogoAbierto = true;
+        $this->grupoElegido = null;
         $this->tallaElegida = null;
         $this->elegidas = [];
     }
@@ -2644,6 +2722,7 @@ class Whatsapp extends Page
     public function cerrarCatalogo(): void
     {
         $this->catalogoAbierto = false;
+        $this->grupoElegido = null;
         $this->tallaElegida = null;
         $this->elegidas = [];
     }
@@ -2657,7 +2736,10 @@ class Whatsapp extends Page
     public function elegirTalla(string $talla): void
     {
         $this->tallaElegida = $talla;
-        $this->elegidas = $this->presentacionesDe($talla)->pluck('id')->map(fn ($i) => (string) $i)->all();
+        if ($this->grupoElegido === null) $this->grupoElegido = 'bebe';
+        $this->elegidas = $this->presentacionesDe($talla)
+            ->filter(fn ($s) => $s->product && static::grupoDe($s->product) === $this->grupoElegido)
+            ->pluck('id')->map(fn ($i) => (string) $i)->values()->all();
     }
 
     /**
