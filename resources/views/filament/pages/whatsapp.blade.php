@@ -1279,69 +1279,9 @@
                 🤖 Asistente: {{ $botOn ? 'ENCENDIDO' : 'APAGADO' }}
             </button>
 
-            {{-- Probar el sonido, siempre a la vista y no solo cuando falta dar
-                 permiso. Sin esto no hay cómo saber si el problema es que el
-                 sonido no funciona o que el aviso no se está disparando: son
-                 dos fallas distintas y se arreglan distinto. --}}
-            <button type="button" onclick="waProbarSonido()" class="wa-fil"
-                    style="--c:#94a3b8;margin-top:8px"
-                    aria-label="Probar el sonido del aviso">
-                🔊 Probar sonido
-            </button>
-
-            {{-- Todas las conversaciones en un archivo, sin datos personales,
-                 para analizarlas y mejorar el asistente. Se elige el período y
-                 se descarga de una vez. --}}
-            <span x-data="{ dias: '2', completo: false }" style="display:inline-flex;gap:4px;align-items:center;margin-top:8px;flex-wrap:wrap">
-                <select x-model="dias" class="wa-fil" style="--c:#94a3b8;padding-right:4px"
-                        aria-label="Período de los chats a descargar">
-                    <option value="1">Último día</option>
-                    <option value="2">2 días</option>
-                    <option value="3">3 días</option>
-                    <option value="7">7 días</option>
-                    <option value="30">30 días</option>
-                    <option value="60">60 días</option>
-                    <option value="90">90 días</option>
-                    <option value="0">Todos</option>
-                </select>
-                {{-- Marcada: sale con teléfonos, nombres y direcciones (para buscar
-                     clientes). Sin marcar: tapado, como antes. --}}
-                <label class="wa-fil" style="--c:#94a3b8;display:inline-flex;gap:4px;align-items:center;cursor:pointer"
-                       title="El archivo sale con teléfonos, nombres y direcciones sin tapar">
-                    <input type="checkbox" x-model="completo" style="margin:0">
-                    Con números
-                </label>
-                <a :href="'{{ route('chats.descargar') }}?dias=' + dias + (completo ? '&completo=1' : '')" class="wa-fil"
-                   style="--c:#94a3b8;text-decoration:none"
-                   aria-label="Descargar todos los chats">
-                    📥 Descargar chats
-                </a>
-                {{-- A quién se le dijo "agotado": teléfono y lo que pidió, para
-                     avisarles cuando llegue. Mismo período elegido al lado. --}}
-                <a :href="'{{ route('agotados.descargar') }}?dias=' + (dias === '0' ? 365 : dias)" class="wa-fil"
-                   style="--c:#94a3b8;text-decoration:none"
-                   target="_blank" rel="noopener"
-                   title="PDF con los clientes a los que les dijiste que algo estaba agotado">
-                    📋 Agotados
-                </a>
-                {{-- Mandarles la plantilla de "ya llegó" de un solo botón. --}}
-                {{-- En la misma pestaña: en el teléfono (app instalada) una pestaña
-                     nueva a veces no se abría y parecía que el botón no hacía nada. --}}
-                <a href="{{ route('agotados.avisar') }}" class="wa-fil"
-                   style="--c:#16a34a;text-decoration:none"
-                   onclick="this.textContent='⏳ Cargando lista…'"
-                   title="Mandar la plantilla de 'ya llegó' a los clientes de agotados">
-                    📣 Avisar
-                </a>
-                {{-- El banco de ejemplos del asistente: tus respuestas reales,
-                     de donde la IA aprende cómo contestás. --}}
-                <button type="button" wire:click="actualizarEjemplos" wire:loading.attr="disabled"
-                        class="wa-fil" style="--c:#94a3b8"
-                        title="Vuelve a juntar tus respuestas de los chats para que el asistente conteste como vos">
-                    <span wire:loading.remove wire:target="actualizarEjemplos">🧠 Ejemplos ({{ number_format($this->cuantosEjemplos()) }})</span>
-                    <span wire:loading wire:target="actualizarEjemplos">🧠 Juntando…</span>
-                </button>
-            </span>
+            {{-- Se quitaron (Wil, 12/12): 🔊 Probar sonido, 📥 Descargar chats
+                 (el respaldo de la PC ya baja todo), 📋 Agotados, 📣 Avisar y
+                 🧠 Ejemplos. Las rutas siguen existiendo por si se necesitan. --}}
 
             <div class="wa-filtros">
                 {{-- aria-pressed en los filtros: sin eso, un lector de pantalla
