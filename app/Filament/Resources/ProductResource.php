@@ -175,7 +175,11 @@ class ProductResource extends Resource
                     ->getStateUsing(fn (Product $r) => $r->sizes->count() ? '$' . number_format($r->precioDesde(), 2) : null)
                     ->placeholder('—')
                     ->toggleable(),
-                Tables\Columns\IconColumn::make('active')->label('Activo')->boolean(),
+                // Interruptores en la misma lista: se da de alta sin entrar al
+                // producto. ♾️ = se vende sin contar existencias (tallas en 999).
+                Tables\Columns\ToggleColumn::make('active')->label('Visible'),
+                Tables\Columns\ToggleColumn::make('siempre_disponible')->label('♾️ Siempre disp.')
+                    ->visible(fn () => \Illuminate\Support\Facades\Schema::hasColumn('products', 'siempre_disponible')),
             ])
             // OJO: el parámetro tiene que llamarse $query. Filament lo pasa por
             // nombre; con otro nombre llega una consulta vacía y la lista se cae.
