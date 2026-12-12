@@ -2946,7 +2946,7 @@ class Asistente
                 // "Si lleva más, me dice cuántos" es una pregunta: acá el
                 // asistente ya se despide y lo seguís vos.
                 $txt = trim((string) preg_replace('/\n?\(por 1 paquete; si lleva más, me dice cuántos\)/u', '', $txt));
-                $cierre = trim((string) config('asistente.solo_asesorar_cierre', ''));
+                $cierre = trim((string) config('asistente.confirmar_envio', '¿Le parece bien para enviárselo? 😊'));
                 $todo = trim($txt . ($txt !== '' && $cierre !== '' ? "\n\n" : '') . $cierre);
                 if ($todo !== '' && $this->conv->ventanaAbierta()) $this->texto($todo);
                 // NO a Pedidos todavía: solo cuando conteste que sí (Wil:

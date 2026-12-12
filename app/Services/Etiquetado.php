@@ -635,7 +635,7 @@ class Etiquetado
         if ($n === '') return false;
         $si = \App\Services\Asistente\Entender::siNo($texto) === true
             || static::quierePedir($texto)
-            || preg_match('/^(no hay problema|me parece|si me parece|esta bueno|si esta bien|ok esta bien|si gracias|si por favor|me interesa|si me interesa)\b/', $n);
+            || preg_match('/^(no hay problema|me parece|si me parece|esta bueno|si esta bien|ok esta bien|si gracias|si por favor|me interesa|si me interesa|de acuerdo|esta bien|perfecto|dale|vaya|claro)\b/', $n);
         if (! $si) return false;
         try {
             $ult = \App\Models\WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')

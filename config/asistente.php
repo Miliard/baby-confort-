@@ -45,6 +45,9 @@ return [
     */
     'solo_asesorar' => (bool) env('ASISTENTE_SOLO_ASESORAR', true),
     'solo_asesorar_cierre' => env('ASISTENTE_CIERRE', 'En un momento le atiendo para coordinar su envío 😊'),
+    // Después del precio del envío se le PREGUNTA (Wil): "En un momento le
+    // atiendo" daba por hecho que aceptó el envío sin que dijera que sí.
+    'confirmar_envio' => env('ASISTENTE_CONFIRMAR_ENVIO', '¿Le parece bien para enviárselo? 😊'),
 
     /*
     | Etapa 1 del envío (con solo_asesorar): al cliente NUEVO se le pregunta el
