@@ -46,6 +46,11 @@ class SaludoRegreso
             // Alguien del equipo escribió hace poco: ya lo están atendiendo.
             if (WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
                 ->where('automatico', false)->where('created_at', '>=', now()->subMinutes(30))->exists()) return;
+            // Ya venían hablando con alguien del equipo en las últimas 24 h y no
+            // es un saludo ("Mire, ¿y eso lo tiene usted?"): un "¡Hola! ¿Cómo le
+            // podemos servir?" ahí suena a robot. Se deja para el equipo.
+            $equipoHoy = WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
+                ->where('automatico', false)->where('created_at', '>=', now()->subDay())->exists();
         } catch (\Throwable $e) {
             return;
         }
@@ -53,6 +58,8 @@ class SaludoRegreso
         $n = \App\Services\Asistente\Entender::normalizar($t);
         $soloSaludo = $tipo === 'text'
             && preg_match('/^(hola+|ola|buen(o|a)?s?( dias| tardes| noches)?|buenas|buen dia|que tal|hola buen(o|a)s?( dias| tardes| noches)?|hola que tal|saludos|disculpe|hola disculpe)(\s+(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como esta|como estan|bendiciones|disculpe))*\s*$/', $n);
+
+        if (! empty($equipoHoy) && ! $soloSaludo) return;
 
         // Siempre la pregunta (Wil): "en un momento le atendemos" hace que el
         // cliente se vaya del chat; "¿cómo le podemos servir?" lo deja
