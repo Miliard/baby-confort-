@@ -349,9 +349,11 @@ trait GuionDiagrama
 
         // Etapa 1 del envío: con el cliente NUEVO esto sí se contesta (abajo:
         // primero el municipio, después la leyenda). Al antiguo, como siempre.
+        // El envío es $2.50 para todos (Wil): al cliente antiguo también se le
+        // contesta la leyenda (antes "¿costo por envío a Santa Tecla?" se
+        // quedaba esperando). Solo el TOTAL ("¿cuánto sería todo?") lo ves vos.
         if (static::soloAsesora() && ! $this->envioParaNuevo()) {
-            $faqE = Entender::respuesta($texto, (array) config('asistente.respuestas', []));
-            if ($this->dgPideTotal($n) || ($faqE !== null && str_contains($faqE, '{envio}'))) {
+            if ($this->dgPideTotal($n)) {
                 $this->pasarAWil('pregunta por el envío o el total', false);
                 return;
             }
