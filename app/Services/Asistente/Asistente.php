@@ -276,11 +276,19 @@ class Asistente
     private static function avisoDespuesDe(WaConversacion $conv, $cuando): bool
     {
         if (! $cuando) return false;
-        return WaMensaje::where('conversacion_id', $conv->id)
+        $salientes = WaMensaje::where('conversacion_id', $conv->id)
             ->where('direccion', 'saliente')
             ->where('created_at', '>', $cuando)
-            ->get(['id', 'texto'])
-            ->contains(fn ($m) => static::esAviso((string) $m->texto));
+            ->orderBy('id')
+            ->get(['id', 'texto', 'automatico', 'created_at']);
+        $aviso = $salientes->filter(fn ($m) => static::esAviso((string) $m->texto))->last();
+        if (! $aviso) return false;
+        // Un aviso viejo (más de 7 días) o que ya se atendió después (alguien del
+        // equipo escribió, o ya se le hizo la orden) no vuelve a encender el
+        // asistente.
+        if ($aviso->created_at && $aviso->created_at->lt(now()->subDays(7))) return false;
+        return ! $salientes->contains(fn ($m) => $m->id > $aviso->id
+            && (! $m->automatico || preg_match('/orden de env|tu pedido|va en camino/iu', (string) $m->texto)));
     }
 
     // ════════════════════════════════════════════════════════════════════════

@@ -552,7 +552,7 @@ trait GuionDiagrama
             $msjs = WaMensaje::where('conversacion_id', $this->conv->id)
                 ->where('created_at', '>=', now()->subDays(150))
                 ->orderByDesc('id')->limit(150)
-                ->get(['id', 'direccion', 'texto', 'created_at'])
+                ->get(['id', 'direccion', 'texto', 'created_at', 'automatico'])
                 ->sortBy('id')->values();
         } catch (\Throwable $e) {
             return null;
@@ -560,6 +560,11 @@ trait GuionDiagrama
 
         $aviso = $msjs->filter(fn ($m) => $m->direccion === 'saliente' && Asistente::esAviso((string) $m->texto))->last();
         if (! $aviso || ($aviso->created_at && $aviso->created_at->lt(now()->subDays(30)))) return null;
+        // Después del aviso ya se habló con alguien del equipo o ya pidió (orden,
+        // "Tu pedido", guía): ese aviso quedó atrás. Antes, un "Buenas noches"
+        // semanas después recibía "Le paso la talla L que nos había consultado".
+        if ($msjs->contains(fn ($m) => $m->id > $aviso->id && $m->direccion === 'saliente'
+            && (! $m->automatico || preg_match('/orden de env|tu pedido|va en camino/iu', (string) $m->texto)))) return null;
 
         $agotado = $msjs->filter(fn ($m) => $m->direccion === 'saliente' && $m->id < $aviso->id
             && Etiquetado::diceAgotado((string) $m->texto))->last();
