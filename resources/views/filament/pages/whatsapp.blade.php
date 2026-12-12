@@ -1044,7 +1044,10 @@
                   padding:16px 16px 12px;box-shadow:0 20px 50px rgba(10,16,26,.25);border:2px solid #f5c542;
                   animation:waFijIn .25s ease-out}
     html.dark .wa-fij-aviso{background:#16202f}
-    .wa-fij-t{font-size:15px;font-weight:800;margin-bottom:10px}
+    .wa-fij-aviso{position:relative}
+    .wa-fij-cerrar{position:absolute;top:8px;right:8px;border:none;background:rgba(127,127,127,.12);border-radius:50%;
+                   width:30px;height:30px;font-size:15px;cursor:pointer;color:var(--wa-suave)}
+    .wa-fij-t{font-size:15px;font-weight:800;margin-bottom:10px;padding-right:34px}
     .wa-fij-item{border:1px solid rgba(120,140,170,.3);border-radius:12px;padding:9px 10px;margin-bottom:8px;
                  background:rgba(245,197,66,.08)}
     .wa-fij-quien{font-size:11.5px;color:var(--wa-suave);font-weight:700;margin-bottom:3px}
@@ -2842,8 +2845,12 @@
 @if($avisoFijados && $avisoFijados === $abierta)
 @php $avFij = $this->mensajesFijados(); $avConv = $this->conversacion(); @endphp
 @if($avFij->isNotEmpty())
-<div class="wa-modal-fondo wa-fij-fondo" x-data x-on:keydown.escape.window="$wire.cerrarAvisoFijados()">
+{{-- Se cierra también tocando afuera (la orilla de la pantalla) o con la ✕,
+     al instante: no hay que esperar al servidor ni buscar "Entendido". --}}
+<div class="wa-modal-fondo wa-fij-fondo" x-data="{ v: true, cerrar() { this.v = false; $wire.cerrarAvisoFijados() } }" x-show="v"
+     x-on:keydown.escape.window="cerrar()" x-on:click.self="cerrar()">
     <div class="wa-fij-aviso" role="dialog" aria-modal="true" aria-label="Mensajes fijados de este chat">
+        <button type="button" class="wa-fij-cerrar" x-on:click="cerrar()" aria-label="Cerrar" title="Cerrar">✕</button>
         <div class="wa-fij-t">📌 Tenés {{ $avFij->count() === 1 ? 'un mensaje fijado' : $avFij->count() . ' mensajes fijados' }} en este chat</div>
         @foreach($avFij as $fm)
             <div class="wa-fij-item" wire:key="avfij-{{ $fm->id }}">
@@ -2859,7 +2866,7 @@
             </div>
         @endforeach
         <div style="text-align:right;margin-top:10px">
-            <button type="button" class="wa-fil on" style="--c:#2e9e6b" wire:click="cerrarAvisoFijados">Entendido</button>
+            <button type="button" class="wa-fil on" style="--c:#2e9e6b" x-on:click="cerrar()">Entendido</button>
         </div>
     </div>
 </div>
