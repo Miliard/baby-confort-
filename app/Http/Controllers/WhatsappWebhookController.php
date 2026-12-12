@@ -117,6 +117,18 @@ class WhatsappWebhookController extends Controller
 
         $tipo  = $m['type'] ?? 'text';
 
+        // 📣 Vino de un anuncio ("Click to WhatsApp"): Meta manda el título y
+        // el texto del anuncio. Se guarda 3 días para saber de QUÉ anuncio vino
+        // (pañales o termos): a los del anuncio de termos el asistente de
+        // pañales no les contesta ("¿qué talla usa su bebé?" no tiene sentido).
+        if (! empty($m['referral']) && is_array($m['referral'])) {
+            try {
+                $ref = trim(($m['referral']['headline'] ?? '') . ' ' . ($m['referral']['body'] ?? '') . ' ' . ($m['referral']['source_url'] ?? ''));
+                if ($ref !== '') \Illuminate\Support\Facades\Cache::put('anuncio:' . $conv->id, mb_substr($ref, 0, 500), now()->addDays(3));
+            } catch (\Throwable $e) {
+            }
+        }
+
         /*
          * Reacción (👍 ❤️ 🙏 sobre un mensaje): se pega al mensaje al que
          * reaccionó, como en WhatsApp. No es un mensaje nuevo: no suma a "sin

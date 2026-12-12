@@ -182,6 +182,8 @@ trait GuionDiagrama
             return;
         }
 
+        if ($paso === 'opciones' && ! str_contains($n, 'envio') && $this->dgUnaSolaInfo($texto)) return;
+
         // Contesta al recordatorio ("¿Le quedó alguna duda?") con una despedida o
         // "la otra semana le hago el pedido": no se le vuelve a saludar ni a
         // preguntar la talla (antes: "¡Hola! ¿Para qué talla o peso…?").
@@ -2419,6 +2421,41 @@ trait GuionDiagrama
     }
 
     /**
+     * Hay UNA sola presentación a la vista (tallas especiales) y pregunta
+     * cuántos trae, cuánto cuesta o confirma la promo: se contesta con los
+     * datos de esa presentación. Se mira ANTES que lo demás (antes, "¿cuántos
+     * calzoncitos trae el paquete?" se quedaba sin respuesta).
+     */
+    private function dgUnaSolaInfo(string $texto): bool
+    {
+        // Hay UNA sola presentación y pregunta cuántos trae, cuánto cuesta, o
+        // confirma la promo ("o sea 30 pañales por 25"): se le contesta con los
+        // datos de esa presentación (antes se quedaba callado o la repetía).
+        $f = $this->f;
+        $n0 = Entender::normalizar($texto);
+        $opsU = $this->guionOpcionesVistas();
+        if (count($opsU) === 1
+            && preg_match('/\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\bcuanto (cuesta|vale|sale|es)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
+            && ! $this->dgTallas($texto)) {
+            $o = $opsU[0];
+            $f->quitar('citada');
+            $s1 = ($id1 = $this->dgIdDeOpcion((int) $o['opcion'])) ? ProductSize::find($id1) : null;
+            $combo = $s1 && (int) $s1->combo_qty > 1 && (float) $s1->combo_price > 0
+                ? "\n🎁 *Promoción:* " . (int) $s1->combo_qty . ' paquetes'
+                    . (! empty($o['unidades']) ? ' (' . ((int) $s1->combo_qty * (int) $o['unidades']) . ' pañales)' : '')
+                    . ' por *$' . number_format((float) $s1->combo_price, 2) . '*'
+                : '';
+            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
+            $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
+            $this->dgDecir($si . 'Cada paquete de *' . $nom . '*' . (! empty($o['unidades']) ? ' trae *' . (int) $o['unidades'] . ' unidades*' : '')
+                . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.' . $combo, 'opciones');
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * " · 🎁 *3 por $25.00*" si esa presentación tiene oferta (Wil: cuando
      * preguntan el precio se decía "10 unidades $10" y no la promoción).
      */
@@ -2909,28 +2946,7 @@ trait GuionDiagrama
             return;
         }
 
-        // Hay UNA sola presentación y pregunta cuántos trae, cuánto cuesta, o
-        // confirma la promo ("o sea 30 pañales por 25"): se le contesta con los
-        // datos de esa presentación (antes se quedaba callado o la repetía).
-        $opsU = $this->guionOpcionesVistas();
-        if (count($opsU) === 1
-            && preg_match('/\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\bcuanto (cuesta|vale|sale|es)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
-            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
-            && ! $this->dgTallas($texto)) {
-            $o = $opsU[0];
-            $f->quitar('citada');
-            $s1 = ($id1 = $this->dgIdDeOpcion((int) $o['opcion'])) ? ProductSize::find($id1) : null;
-            $combo = $s1 && (int) $s1->combo_qty > 1 && (float) $s1->combo_price > 0
-                ? "\n🎁 *Promoción:* " . (int) $s1->combo_qty . ' paquetes'
-                    . (! empty($o['unidades']) ? ' (' . ((int) $s1->combo_qty * (int) $o['unidades']) . ' pañales)' : '')
-                    . ' por *$' . number_format((float) $s1->combo_price, 2) . '*'
-                : '';
-            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
-            $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
-            $this->dgDecir($si . 'Cada paquete de *' . $nom . '*' . (! empty($o['unidades']) ? ' trae *' . (int) $o['unidades'] . ' unidades*' : '')
-                . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.' . $combo, 'opciones');
-            return;
-        }
+        if ($this->dgUnaSolaInfo($texto)) return;
 
         // ¿Eligió una? (por número, por nombre, o respondiendo a la foto)
         // Una pregunta ("¿tendrán de más unidades?") no es elegir, aunque

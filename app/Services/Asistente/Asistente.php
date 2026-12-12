@@ -236,6 +236,30 @@ class Asistente
         return null;
     }
 
+    /**
+     * ¿Es de otro producto? Por el mensaje ("termo", "pacha", "toallitas",
+     * "kit", "parches") o porque vino de un anuncio que no habla de pañales.
+     */
+    public static function esOtroProducto(WaConversacion $conv, string $texto): bool
+    {
+        $n = Entender::normalizar($texto);
+        $panal = '/\b(panal\w*|pamper\w*|calzoncito\w*|talla|tallas|cinta|libras|kilos|bebe|bb|nino|nina|anos|meses)\b/';
+        if (preg_match('/\b(termos?|termito|pachas?|biberon\w*|toallitas?|toallas humedas|kits?|parches?|zancudos?|repelente|chupon\w*|mamila\w*)\b/', $n)
+            && ! preg_match($panal, $n)) {
+            return true;
+        }
+        try {
+            $anuncio = Entender::normalizar((string) \Illuminate\Support\Facades\Cache::get('anuncio:' . $conv->id, ''));
+            if ($anuncio !== '' && ! preg_match('/\b(panal\w*|pamper\w*|calzoncito\w*|talla\w*|aiwibi|comfy)\b/', $anuncio)
+                && preg_match('/\b(termos?|pachas?|biberon\w*|toallitas?|kits?|parches?)\b/', $anuncio)
+                && ! preg_match($panal, $n)) {
+                return true;
+            }
+        } catch (\Throwable $e) {
+        }
+        return false;
+    }
+
     /** ¿Es el aviso de "ya llegó" que mandás a los de agotados? */
     public static function esAviso(string $texto): bool
     {
@@ -273,6 +297,12 @@ class Asistente
         if (! static::numeroPermitido($conv) || ! AsistenteFicha::hayTabla()) return false;
 
         $f = AsistenteFicha::de($conv);
+
+        // Pregunta por otro producto (termos, pachas, toallitas, kit, parches…)
+        // o viene de un anuncio que no es de pañales: no es para el asistente
+        // de pañales. Antes a "¿qué precio tienen los termos?" le contestaba
+        // "el precio depende de la talla".
+        if (static::esOtroProducto($conv, (string) $m->texto)) return false;
 
         // Con nombre puesto (San Miguel): lo atendés vos, aunque estuviera a medias.
         if (trim((string) ($conv->alias ?? '')) !== '' && ! ($f && $f->a_mano)) return false;
