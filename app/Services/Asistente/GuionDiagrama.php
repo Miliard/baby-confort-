@@ -1266,6 +1266,8 @@ trait GuionDiagrama
         $dem = '(ese|esa|eso|esos|esas|este|esta|estos|estas|esa presentacion|ese tipo)';
         // "Solo así hay", "solo eso hay", "solo de esos tienen"
         if (preg_match('/^(y |o |entonces )?(solo|nada mas|nomas|unicamente|solamente) (asi|eso|esos|esas|esto|estos) (hay|tienen|tiene|les queda|les quedan)$/', $n)) return true;
+        // "Pero solo en forma de calzoncito tiene de esa talla", "solo de cinta hay"
+        if (preg_match('/\b(solo|nada mas|nomas|unicamente|solamente) (en forma de |de |en |tipo )?(calzoncito\w*|cinta\w*|pants|de pegar)\b.*\b(hay|tienen|tiene|viene|vienen)\b/', $n)) return true;
         return (bool) preg_match('/^(y |o |entonces )?(solo|nada mas|nomas|no mas|unicamente|solamente) (hay |tienen |tiene |queda |quedan )?(de )?' . $dem
                 . '( hay| tienen| tiene| les queda| les quedan| queda| quedan| nada mas| nomas| tienen nada mas)?$/', $n)
             || (bool) preg_match('/^(y |o )?(no )?(hay|tienen|tiene|tendran|les quedan?) (mas|otr[oa]s?|algun[oa]? otr[oa]|otra presentacion|otro tipo)( opciones?| presentaciones?| mas)?$/', $n)
@@ -2442,7 +2444,7 @@ trait GuionDiagrama
         $n0 = Entender::normalizar($texto);
         $opsU = $this->guionOpcionesVistas();
         if (count($opsU) === 1
-            && preg_match('/\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)(\s+(unidades|panales|pampers?|calzoncitos?))?\b|\bcuanto (cuesta|vale|sale|es)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && preg_match('/\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)(\s+(unidades|panales|pampers?|calzoncitos?))?\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
             && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
             && ! $this->dgTallas($texto)) {
             $o = $opsU[0];
@@ -2953,6 +2955,49 @@ trait GuionDiagrama
             $f->quitar('citada');
             $this->dgSoloHayEsa($vistas, (string) ($faltan[0] ?? ''));
             return;
+        }
+
+        // "¿Para cuánto peso es?", "¿de qué peso es la M?": el rango de la talla.
+        if (preg_match('/\b(para )?(cuanto|que|cual) (peso|libras|kilos)\b|\bhasta cuanto pesa\b|\bpara que peso\b/', $n0)
+            && ! Entender::peso($texto)) {
+            $ts = array_values(array_unique(array_map('mb_strtoupper', $this->dgTallas($texto) ?: (array) $f->dato('tallas', []))));
+            $lin = [];
+            foreach ($ts as $t) {
+                if ($r = $this->guionRangoLb($t)) $lin[] = 'La talla *' . $this->bonita($t) . '* es para bebés de *' . $r[0] . ' a ' . $r[1] . ' libras* (' . round($r[0] / 2.2046) . '–' . round($r[1] / 2.2046) . ' kg).';
+            }
+            if ($lin) { $f->quitar('citada'); $this->dgDecir('Con gusto 😊 ' . implode("\n", $lin), 'opciones'); return; }
+        }
+
+        // "¿Y si le quedan a niños gorditos?" viendo una talla especial: la
+        // cintura (lo que dice el empaque). Las de bebé no: lo ves vos.
+        if (preg_match('/\b(gordit\w*|gordo|gorda|llenit\w*|cadera\w*|ancho|anchit\w*|grueso de cintura|panzon\w*)\b/', $n0)) {
+            $cin = (array) config('asistente.cintura_cm', []);
+            $lin = [];
+            foreach (array_unique(array_map('mb_strtoupper', (array) $f->dato('tallas', []))) as $t) {
+                if (isset($cin[$t])) $lin[] = 'La talla *' . $this->bonita($t) . '* tiene cintura ajustable de *' . $cin[$t][0] . ' a ' . $cin[$t][1] . ' cm*.';
+            }
+            if ($lin) { $f->quitar('citada'); $this->dgDecir("Sí 😊 Son elásticos y se ajustan.\n" . implode("\n", $lin), 'opciones'); return; }
+        }
+
+        // "¿Los de noche se pueden poner de día?", "porque hace bastante pipí".
+        if (preg_match('/\bnoche\b.*\b(de dia|en el dia|durante el dia|en la manana|cualquier hora)\b|\b(de dia|durante el dia)\b.*\bnoche\b/', $n0)
+            && preg_match('/\b(puede|pueden|puedo|se les|sirven?|usar|poner)\b/', $n0)) {
+            $f->quitar('citada');
+            $this->dgDecir('Sí 😊 Los de noche se pueden usar a cualquier hora. Como aguantan más (hasta *2 litros*), son buena opción si el bebé hace bastante pipí 🌙', 'opciones');
+            return;
+        }
+
+        // "La opción 1 trae 50 unidades": lo confirma (antes iba al rombo y a vos).
+        if (preg_match('/\bopcion\s*(\d)\b.*\b(trae|tiene|son|viene|vienen)\s+(\d{1,3})\b/', $n0, $mu)
+            && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
+            foreach ($this->guionOpcionesVistas() as $o) {
+                if ((int) $o['opcion'] !== (int) $mu[1] || empty($o['unidades'])) continue;
+                $f->quitar('citada');
+                $ok = (int) $o['unidades'] === (int) $mu[3];
+                $this->dgDecir(($ok ? 'Así es 😊 ' : 'Con gusto 😊 ') . 'La *opción ' . $o['opcion'] . '* trae *' . (int) $o['unidades'] . ' unidades* y cuesta *$'
+                    . number_format((float) $o['precio'], 2) . '*' . $this->dgOferta($this->dgIdDeOpcion((int) $o['opcion'])) . '.', 'opciones');
+                return;
+            }
         }
 
         // "Es un niño especial", "no camina", "tiene autismo": cuenta algo de su
