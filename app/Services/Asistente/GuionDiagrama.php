@@ -1841,7 +1841,8 @@ trait GuionDiagrama
             try {
                 $ya = \App\Models\WaMensaje::where('conversacion_id', $this->conv->id)->where('direccion', 'saliente')
                     ->where('created_at', '>=', now()->subDay())
-                    ->where('texto', 'like', '%Como cada talla tiene un precio diferente%')->exists();
+                    ->where(fn ($q) => $q->where('texto', 'like', '%Como cada talla tiene un precio diferente%')
+                        ->orWhere('texto', 'like', '%Para qué talla o peso necesita la información%'))->exists();
                 if ($ya) {
                     $this->f->poner('tallas_vistas', true);
                     $this->dgDecir(trim($hola . '¿Para qué talla o peso necesita la información? 😊'), 'talla');
@@ -2444,7 +2445,7 @@ trait GuionDiagrama
         $n0 = Entender::normalizar($texto);
         $opsU = $this->guionOpcionesVistas();
         if (count($opsU) === 1
-            && preg_match('/\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)(\s+(unidades|panales|pampers?|calzoncitos?))?\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && preg_match('/\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene|tiene|tienen) (\d+|diez)(\s+(unidades|panales|pampers?|calzoncitos?))?\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
             && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
             && ! $this->dgTallas($texto)) {
             $o = $opsU[0];
@@ -2455,7 +2456,7 @@ trait GuionDiagrama
                     . (! empty($o['unidades']) ? ' (' . ((int) $s1->combo_qty * (int) $o['unidades']) . ' pañales)' : '')
                     . ' por *$' . number_format((float) $s1->combo_price, 2) . '*'
                 : '';
-            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
+            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b|\b(solo )?(son|trae|traen|vienen|viene|tiene|tienen) (\d+|diez)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
             $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
             $this->dgDecir($si . 'Cada paquete de *' . $nom . '*' . (! empty($o['unidades']) ? ' trae *' . (int) $o['unidades'] . ' unidades*' : '')
                 . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.' . $combo, 'opciones');
@@ -3384,6 +3385,10 @@ trait GuionDiagrama
                 [$pide, $porQue] = \App\Services\SombraElegir::decidir($this->conv, $eligio);
                 if ($pide === false) {
                     $f->quitar('citada');
+                    // Era una pregunta ("cada paquetito tiene 10?"): si se puede
+                    // contestar con los datos, se contesta; si no, a vos.
+                    if ($this->dgUnaSolaInfo((string) optional(\App\Models\WaMensaje::where('conversacion_id', $this->conv->id)
+                        ->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto)) return;
                     $this->pasarAWil('IA: no está pidiendo todavía (' . $eligio . ') — ' . $porQue, false);
                     return;
                 }

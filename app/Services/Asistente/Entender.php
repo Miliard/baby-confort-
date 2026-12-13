@@ -22,6 +22,11 @@ class Entender
         // "emvio", "embio", "enbio": envío mal escrito (antes no se entendía y
         // "¿cuánto cuesta el emvio?" recibía la lista de precios).
         $t = preg_replace('/\b(emvio|embio|enbio)(s?)\b/u', 'envio$2', $t);
+        // "le dicen ala G", "envío ala Unión": "a la" pegado.
+        $t = preg_replace('/\bala\b/u', 'a la', $t);
+        // "Usa G pero ya le quedan algo pequeños": quiere la talla que sigue
+        // (se agrega lo que entiende dgTallaRelativa).
+        $t = preg_replace('/\b(le|les|ya le|ya les)\s+(quedan|queda|estan|esta|vienen|viene)\s+(algo |muy |un poco |bien |ya )?(pequen\w*|chic\w*|apretad\w*|justit?\w*|ajustad\w*)\b/u', '$0 una talla mas grande', $t);
         // "precio con en vio": envío partido en dos.
         $t = preg_replace('/\ben vio(s?)\b/u', 'envio$1', $t);
         // "presio", "presios": precio mal escrito.
@@ -126,9 +131,9 @@ class Entender
             'XXL'  => ['/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
             'XL'   => ['/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
             // "¿Qué precio tienen los pañales L?": la letra pegada a pañales/pampers.
-            'L'    => ['/\btallas? (l|g|grande)\b/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
-            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
-            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
+            'L'    => ['/\btallas? (l|g|grande)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(l|g)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(l|g)\b/', '*/\b(de|en|la) (l|g)\s*$/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
+            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '/\btalla (es|seria|sera|que usa es) (la )?m\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?m\b/', '*/\b(de|en|la) m\s*$/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
+            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(s|p)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(s|p)\b/', '*/\b(de|en|la) (s|p)\s*$/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
         ];
 
         // Sueltas, solo en mensajes cortos: "m", "l", "g", "grande".
