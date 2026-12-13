@@ -19,6 +19,9 @@ class WaMensaje extends Model
 
     protected $casts = ['automatico' => 'boolean', 'fijado_at' => 'datetime'];
 
+    /** Mientras sea true, lo que se manda no saca el chat de "Sin leer". */
+    public static bool $noMarcarLeido = false;
+
     /**
      * El etiquetado automático se engancha acá y no en cada lugar que manda.
      *
@@ -55,7 +58,9 @@ class WaMensaje extends Model
             // desde el teléfono): deja de contar como "Sin leer". Si el
             // asistente después se lo pasa a Wil, ahí vuelve a quedar sin leer.
             // (Wil: "Sin leer" decía 100+ con chats que ya estaban atendidos.)
-            if ($m->direccion === 'saliente') {
+            // El saludo de regreso y la respuesta a un estado NO lo marcan
+            // leído (Wil: así sigue en "Sin leer" para que lo vea alguien).
+            if ($m->direccion === 'saliente' && ! static::$noMarcarLeido) {
                 try {
                     \App\Models\WaConversacion::where('id', $m->conversacion_id)->where('sin_leer', '>', 0)->update(['sin_leer' => 0]);
                 } catch (\Throwable $e) {

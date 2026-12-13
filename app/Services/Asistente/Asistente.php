@@ -204,6 +204,10 @@ class Asistente
             return 'tiene nombre puesto (lo atendés vos)';
         }
 
+        // Ya compró antes (Wil): lo atienden ustedes. El asistente le contestaba
+        // mal y, como el chat quedaba "leído", no lo veían en Sin leer.
+        if (static::yaCompro($conv)) return 'ya compró antes (lo atienden ustedes)';
+
         if ($f && $f->estado === 'terminado' && $f->updated_at && $f->updated_at->gt(now()->subDay())) {
             return 'acaba de cerrar un pedido';
         }
@@ -258,6 +262,27 @@ class Asistente
         } catch (\Throwable $e) {
         }
         return false;
+    }
+
+    /**
+     * ¿Ya compró alguna vez? Se le hizo orden de envío, se le mandó el "Tu
+     * pedido" o la guía, o está en la libreta de clientes. (ASISTENTE_COMPRADORES=true
+     * vuelve a atenderlos.)
+     */
+    public static function yaCompro(WaConversacion $conv): bool
+    {
+        if (filter_var(env('ASISTENTE_COMPRADORES', false), FILTER_VALIDATE_BOOLEAN)) return false;
+        try {
+            if ($conv->cliente()) return true;
+            return WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
+                ->where(fn ($q) => $q->where('texto', 'like', '%Tu pedido:%')
+                    ->orWhere('texto', 'like', '%va en camino%')
+                    ->orWhere('texto', 'like', '%ORDEN DE ENV%')
+                    ->orWhere('texto', 'like', '%Orden de Env%'))
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /** ¿Es el aviso de "ya llegó" que mandás a los de agotados? */

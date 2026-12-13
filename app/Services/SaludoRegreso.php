@@ -68,7 +68,8 @@ class SaludoRegreso
 
         app()->terminating(function () use ($conv, $cuerpo) {
             try {
-                WhatsappApi::enviarTexto($conv, $cuerpo, null, true);
+                \App\Models\WaMensaje::$noMarcarLeido = true;
+                try { WhatsappApi::enviarTexto($conv, $cuerpo, null, true); } finally { \App\Models\WaMensaje::$noMarcarLeido = false; }
             } catch (\Throwable $e) {
             }
         });

@@ -108,7 +108,8 @@ class EstadoResponde
     private static function mandar(WaConversacion $conv, string $txt): void
     {
         app()->terminating(function () use ($conv, $txt) {
-            try { WhatsappApi::enviarTexto($conv, $txt, null, true); } catch (\Throwable $e) {}
+            try { \App\Models\WaMensaje::$noMarcarLeido = true;
+                try { WhatsappApi::enviarTexto($conv, $txt, null, true); } finally { \App\Models\WaMensaje::$noMarcarLeido = false; } } catch (\Throwable $e) {}
         });
     }
 
