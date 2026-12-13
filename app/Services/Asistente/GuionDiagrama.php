@@ -2043,6 +2043,18 @@ trait GuionDiagrama
         $f = $this->f;
         $disp = array_map('mb_strtoupper', $this->tallasDisponibles());
 
+        // "Usa G pero ya le quedan pequeños": la que sigue, no la misma.
+        try {
+            $ult = Entender::normalizar((string) optional(WaMensaje::where('conversacion_id', $this->conv->id)
+                ->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto);
+            if (($sig = $this->dgTallaRelativa($ult, $talla)) && mb_strtoupper($sig) !== mb_strtoupper($talla)
+                && preg_match('/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro|es)\b/', $ult)) {
+                $hola = trim($hola . ' Si la *' . $this->bonita($talla) . '* ya le queda pequeña, la que sigue es la *' . $this->bonita($sig) . '* 😊') . "\n\n";
+                $talla = $sig;
+            }
+        } catch (\Throwable $e) {
+        }
+
         if (in_array(mb_strtoupper($talla), $disp, true)) {
             $f->poner('tallas', [mb_strtoupper($talla)]);
             $this->dgMostrar($hola);
