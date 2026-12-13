@@ -922,9 +922,9 @@ trait GuionDiagrama
                     return true;
                 }
             }
-            // De 5 a 7 años: lo que hacés vos, la talla "4 a 7 años" directo (y si
+            // De 4 a 7 años: lo que hacés vos, la talla "4 a 7 años" directo (y si
             // es delgadito, la XXXL), en vez de preguntar un peso que casi nunca saben.
-            if ($meses >= 60 && $meses < 96) {
+            if ($meses >= 48 && $meses < 96) {
                 $nino = null;
                 foreach ($this->tallasDisponibles() as $td) if (preg_match('/^4\s*a\s*7/u', mb_strtolower($td))) $nino = $td;
                 if ($nino) {
