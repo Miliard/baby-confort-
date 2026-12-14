@@ -110,6 +110,15 @@ class Municipios
             if (isset($tabla[$k]) && ! isset($tabla[$otro])) $tabla[$otro] = $tabla[$k];
         }
 
+        // "Ciudad Dolores", "Ciudad El Triunfo": la gente le pone "ciudad"
+        // adelante. Si no existe con ese nombre, vale el municipio sin "ciudad"
+        // (Ciudad Barrios, Ciudad Delgado, Ciudad Arce sí existen y no se tocan).
+        foreach (array_keys($tabla) as $k) {
+            if (str_starts_with($k, 'ciudad ')) continue;
+            $alias = 'ciudad ' . $k;
+            if (! isset($tabla[$alias])) $tabla[$alias] = $tabla[$k];
+        }
+
         // Y lo que traiga el catálogo de Sistrack que acá falte.
         //
         // Hay dos listas de municipios en el proyecto: esta, escrita para
