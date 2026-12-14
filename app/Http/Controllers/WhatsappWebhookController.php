@@ -71,6 +71,25 @@ class WhatsappWebhookController extends Controller
         } catch (\Throwable $e) {
             // Se anota y se sigue: un mensaje raro no puede tumbar el webhook.
             Log::error('WhatsApp webhook: ' . $e->getMessage());
+
+            // PERO si el mensaje del cliente NO quedó guardado, se le contesta
+            // a Meta con error para que lo vuelva a mandar en unos minutos (no
+            // se duplica: se busca por su id). Antes se contestaba "ok" igual
+            // y ese mensaje se perdía para siempre.
+            try {
+                foreach ($request->input('entry', []) as $entrada) {
+                    foreach ($entrada['changes'] ?? [] as $cambio) {
+                        foreach (($cambio['value']['messages'] ?? []) as $m) {
+                            $id = $m['id'] ?? null;
+                            if ($id && ! WaMensaje::where('wa_message_id', $id)->exists()) {
+                                return response()->json(['ok' => false], 500);
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e2) {
+                return response()->json(['ok' => false], 500);
+            }
         }
 
         // Con el largo dicho de antemano, Meta da la respuesta por completa
