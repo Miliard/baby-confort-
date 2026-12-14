@@ -274,7 +274,11 @@ class ExpressApi
             'recipient'         => [
                 'name'         => SistrackExcel::nombreConTelefono($g['telefono'] ?? '', $g['nombre'] ?? ''),
                 'phone'        => $tel,
-                'address'      => SistrackExcel::limpiar($g['direccion'] ?? ''),
+                // Wil manda puerta a puerta aunque la dirección sea la de una
+                // agencia ("retiro en Agencia Express Metapán"). Express rechaza
+                // la palabra "agencia" y pide "agencia a agencia": se cambia por
+                // "oficina" para que la acepte como dirección normal.
+                'address'      => trim(preg_replace('/\bagencias?\b/iu', 'oficina', SistrackExcel::limpiar($g['direccion'] ?? ''))),
                 'department'   => $depto,
                 'municipality' => $muni,
             ],
