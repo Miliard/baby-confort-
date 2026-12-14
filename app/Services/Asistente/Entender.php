@@ -29,6 +29,9 @@ class Entender
         $t = preg_replace('/\b(le|les|ya le|ya les)\s+(quedan|queda|estan|esta|vienen|viene)\s+(algo |muy |un poco |bien |ya )?(pequen\w*|chic\w*|apretad\w*|justit?\w*|ajustad\w*)\b/u', '$0 una talla mas grande', $t);
         // "precio con en vio": envío partido en dos.
         $t = preg_replace('/\ben vio(s?)\b/u', 'envio$1', $t);
+        // "Q percin", "prescio": precio mal escrito; "cuántos binem/bienen": vienen.
+        $t = preg_replace('/\b(percin|percio|prescio|prezio|presi)(s?)\b/u', 'precio$2', $t);
+        $t = preg_replace('/\b(binen|binem|bienen|bienem|vinen)\b/u', 'vienen', $t);
         // "presio", "presios": precio mal escrito.
         $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
         // "la tala más pequeña": talla mal escrita.
