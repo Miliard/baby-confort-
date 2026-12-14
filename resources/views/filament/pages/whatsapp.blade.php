@@ -2027,19 +2027,29 @@
                     @php $pendiente = $this->fotoPendiente(); @endphp
                     @if($pendiente)
                         <div class="wa-citando" style="border-left-color:#4aa3df">
-                            @php $nFotos = $pendiente->cuantasFotos(); @endphp
-                            @foreach(array_slice($pendiente->urls(), 0, 4) as $u)
-                                <a href="{{ $u }}" target="_blank" rel="noopener" title="Ver grande">
-                                    <img src="{{ $u }}" alt="" class="wa-pend-img">
-                                </a>
-                            @endforeach
+                            @php
+                                $todasF = $pendiente->urls();
+                                $nFotos = count($todasF) - count(array_intersect($rapidaFotosQuitadas, array_keys($todasF)));
+                            @endphp
+                            {{-- Cada foto se toca para quitarla o ponerla (✓ va, ✕ no va). --}}
+                            <div style="display:flex;gap:4px;flex-wrap:wrap;max-width:60%">
+                                @foreach($todasF as $i => $u)
+                                    @php $fuera = in_array($i, $rapidaFotosQuitadas, true); @endphp
+                                    <button type="button" wire:click="alternarFotoRapida({{ $i }})" wire:key="rf-{{ $i }}"
+                                            title="{{ $fuera ? 'No va: tocá para ponerla' : 'Va: tocá para quitarla' }}"
+                                            style="position:relative;border:none;padding:0;background:none;cursor:pointer;opacity:{{ $fuera ? '.35' : '1' }}">
+                                        <img src="{{ $u }}" alt="" class="wa-pend-img">
+                                        <span style="position:absolute;right:2px;bottom:2px;font-size:12px;background:{{ $fuera ? '#e5695f' : '#16a34a' }};color:#fff;border-radius:50%;width:16px;height:16px;line-height:16px;text-align:center">{{ $fuera ? '✕' : '✓' }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
                             <div style="flex:1;min-width:0">
                                 <div class="wa-cita-q">
-                                    📷 {{ $nFotos > 1 ? "Va con {$nFotos} fotos" : 'Va con esta foto' }}
+                                    📷 {{ $nFotos === 1 ? 'Va 1 foto' : "Van {$nFotos} fotos" }}{{ count($todasF) > 1 ? ' de ' . count($todasF) : '' }}
                                 </div>
                                 <div class="wa-citando-x">
-                                    {{ $nFotos > 1
-                                        ? 'Salen todas seguidas; lo que escribas abajo va de pie de la primera'
+                                    {{ count($todasF) > 1
+                                        ? 'Tocá una foto para quitarla o ponerla. Lo que escribas abajo va de pie de la primera.'
                                         : 'Lo que escribas abajo sale de pie de la imagen' }}
                                 </div>
                             </div>

@@ -1487,6 +1487,7 @@ class Whatsapp extends Page
 
         // Una foto que quedó esperando en otro chat no se va con este.
         $this->rapidaFoto = null;
+        $this->rapidaFotosQuitadas = [];
 
         $conv = $this->conversacion();
         if (! $conv) return;
@@ -1814,7 +1815,10 @@ class Whatsapp extends Page
             // Con foto se manda de corrido: Meta tiene que ir a buscar la
             // imagen a nuestro sitio, así que el globo no podría dibujarse
             // antes de saber si la aceptó.
-            foreach ($conFoto->urlsCompletas() as $i => $urlFoto) {
+            // Solo las fotos que dejaste marcadas (se pueden quitar una por una).
+            $urlsF = array_values(array_diff_key($conFoto->urlsCompletas(), array_flip($this->rapidaFotosQuitadas)));
+            if (! $urlsF) $urlsF = [];
+            foreach ($urlsF as $i => $urlFoto) {
                 $m = WhatsappApi::enviarImagen(
                     $conv,
                     $urlFoto,
@@ -1853,6 +1857,7 @@ class Whatsapp extends Page
         $this->textoAntes = '';
         $this->respondiendo = null;
         $this->rapidaFoto = null;
+        $this->rapidaFotosQuitadas = [];
         // Mandado: el cuadro vuelve a su tamaño chico y el chat recupera el alto.
         $this->cajaGrande = false;
 
@@ -3618,6 +3623,7 @@ class Whatsapp extends Page
         // texto —agregar el nombre, cambiar un precio— y cuando le des a
         // Enviar sale una sola cosa: la foto con ese texto de pie.
         $this->rapidaFoto = $r->tieneFoto() ? $r->id : null;
+        $this->rapidaFotosQuitadas = [];
 
         /*
          * Solo texto → sale de una, sin buscar el botón Enviar. Ya se sabe qué
@@ -3638,6 +3644,22 @@ class Whatsapp extends Page
 
     /** La respuesta rápida cuya foto está esperando, si hay alguna. */
     public ?int $rapidaFoto = null;
+
+    /**
+     * Las fotos de esa respuesta que NO van (por su número). Tocando cada foto
+     * se quita o se vuelve a poner: así se manda solo una presentación, o las
+     * que hagan falta, sin tener una respuesta rápida por cada foto.
+     */
+    public array $rapidaFotosQuitadas = [];
+
+    public function alternarFotoRapida(int $i): void
+    {
+        if (in_array($i, $this->rapidaFotosQuitadas, true)) {
+            $this->rapidaFotosQuitadas = array_values(array_diff($this->rapidaFotosQuitadas, [$i]));
+        } else {
+            $this->rapidaFotosQuitadas[] = $i;
+        }
+    }
 
     /**
      * El cuadro de escribir, abierto a lo alto.
@@ -3680,6 +3702,12 @@ class Whatsapp extends Page
     public function fotoPendiente(): ?\App\Models\RespuestaRapida
     {
         if (! $this->rapidaFoto) return null;
+        // Quitaste todas: va solo el texto.
+        try {
+            $rr = \App\Models\RespuestaRapida::find($this->rapidaFoto);
+            if ($rr && count($this->rapidaFotosQuitadas) >= $rr->cuantasFotos()) return null;
+        } catch (\Throwable $e) {
+        }
 
         try {
             $r = \App\Models\RespuestaRapida::find($this->rapidaFoto);
@@ -3693,6 +3721,7 @@ class Whatsapp extends Page
     public function quitarFotoPendiente(): void
     {
         $this->rapidaFoto = null;
+        $this->rapidaFotosQuitadas = [];
     }
 
     // ═══ Mandar una foto de la computadora o del teléfono ════════════════════
