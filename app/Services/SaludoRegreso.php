@@ -32,6 +32,16 @@ class SaludoRegreso
         $t = trim((string) $texto);
         if ($tipo === 'text' && ($t === '' || \App\Services\Asistente\Entender::esCortesia($t))) return;
 
+        // Agradece, avisa que ya le llegó o manda el comprobante: no es para
+        // "¿Cómo le podemos servir?" (sonaba a robot: "Ya vino mi paquete,
+        // muchas gracias" → "¡Hola! ¿Cómo le podemos servir?").
+        $nS = \App\Services\Asistente\Entender::normalizar($t);
+        if (! str_contains($t, '?') && preg_match('/\b(gracias|comprobante|ya (me )?(vino|llego|llegaron|vinieron)|ya (lo |los )?recibi|recibido|le (comparto|envio|mando) (el )?(comprobante|pago)|ya le (pague|transferi|deposite))\b/', $nS)) return;
+        if ($tipo === 'image' && $t === '') {
+            // Una foto sola (comprobante, captura): la ve el equipo.
+            return;
+        }
+
         // Cadena o enlace raro (spam): nada.
         if (preg_match('/https?:\/\//i', $t) && ! preg_match('/baby-?confort/i', $t)) return;
 

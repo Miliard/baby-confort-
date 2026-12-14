@@ -2468,7 +2468,7 @@ trait GuionDiagrama
         $n0 = Entender::normalizar($texto);
         $opsU = $this->guionOpcionesVistas();
         if (count($opsU) === 1
-            && preg_match('/^(y )?cuant[oa]s?( \w+)?$|\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene|tiene|tienen) (\d+|diez)(\s+(unidades|panales|pampers?|calzoncitos?))?\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && preg_match('/^(y )?cuant[oa]s?( \w+)?$|\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b(?!\s*(anos|ano|meses|mes|libras?|lbs?|kilos?|kg))|\b(solo )?(tiene|tienen) (\d+|diez)\s+(unidades|panales|pampers?|calzoncitos?)\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
             && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
             && ! $this->dgTallas($texto)) {
             $o = $opsU[0];
@@ -2479,7 +2479,7 @@ trait GuionDiagrama
                     . (! empty($o['unidades']) ? ' (' . ((int) $s1->combo_qty * (int) $o['unidades']) . ' pañales)' : '')
                     . ' por *$' . number_format((float) $s1->combo_price, 2) . '*'
                 : '';
-            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b|\b(solo )?(son|trae|traen|vienen|viene|tiene|tienen) (\d+|diez)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
+            $si = preg_match('/\b(o sea|osea)\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b(?!\s*(anos|ano|meses|mes|libras?|lbs?|kilos?|kg))|\b(tiene|tienen) (\d+|diez) (unidades|panales)\b/', $n0) ? 'Así es 😊 ' : 'Con gusto 😊 ';
             $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
             $this->dgDecir($si . 'Cada paquete de *' . $nom . '*' . (! empty($o['unidades']) ? ' trae *' . (int) $o['unidades'] . ' unidades*' : '')
                 . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.' . $combo, 'opciones');
