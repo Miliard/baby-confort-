@@ -1037,6 +1037,13 @@
     .wa-etq.on{background:var(--c);color:#fff;border-style:solid;opacity:1}
 
     /* ── La ventana del catálogo ── */
+    .wa-cat-grupo{position:sticky;top:-1px;z-index:2;background:var(--wa-fondo-modal,#fff);font-weight:800;font-size:14.5px;
+                  padding:10px 2px 6px;margin-top:8px;border-bottom:2px solid rgba(46,158,107,.35)}
+    html.dark .wa-cat-grupo{background:#16202f}
+    .wa-cat-talla{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;
+                  color:var(--wa-suave);margin:10px 2px 4px}
+    .wa-cat-todos{border:1px solid rgba(127,127,127,.35);background:none;border-radius:999px;padding:2px 10px;
+                  font-size:11.5px;cursor:pointer;color:inherit}
     /* ── El lote para Express ── */
     /* 📌 Aviso de fijados: suave, en el centro. */
     .wa-modal-fondo.wa-fij-fondo{background:rgba(10,16,26,.35)}
@@ -3112,104 +3119,69 @@
 </div>
 @endif
 
-{{-- ═══ La ventana del catálogo ═══════════════════════════════════════════ --}}
+{{-- ═══ La ventana del catálogo ═══════════════════════════════════════════
+     Todo en una sola página (Wil): agrupado por pañales de bebé (por talla),
+     adulto (por talla), pachas y accesorios, toallitas y mujer. Se marca lo
+     que se le va a mandar y listo, sin entrar y salir de páginas. --}}
 @if($catalogoAbierto)
 <div class="wa-modal-fondo" wire:click="cerrarCatalogo">
     <div class="wa-modal" wire:click.stop>
 
-        @php
-            $grupoNom = $grupoElegido ? (\App\Filament\Pages\Whatsapp::GRUPOS[$grupoElegido] ?? $grupoElegido) : null;
-            $conTalla = $grupoElegido && in_array($grupoElegido, \App\Filament\Pages\Whatsapp::GRUPOS_CON_TALLA, true);
-            $listaGrupo = $grupoElegido && ! $conTalla;
-        @endphp
         <div class="wa-modal-cab">
-            @if($tallaElegida)
-                <button type="button" class="wa-modal-atras" wire:click="volverATallas">←</button>
-                <b>Talla {{ $tallaElegida }}</b>
-            @elseif($grupoElegido)
-                <button type="button" class="wa-modal-atras" wire:click="volverAGrupos">←</button>
-                <b>{{ $grupoNom }}</b>
-            @else
-                <b>🛒 Catálogo</b>
+            <b>🛒 Catálogo</b>
+            @if(count($elegidas))
+                <button type="button" class="wa-chip" style="margin-left:auto;margin-right:8px" wire:click="limpiarCatalogo">Quitar marcas ({{ count($elegidas) }})</button>
             @endif
             <button type="button" class="wa-modal-x" wire:click="cerrarCatalogo">✕</button>
         </div>
 
         <div class="wa-modal-cuerpo">
-            @if(! $grupoElegido)
-                {{-- 1. Los grupos: pañales de bebé, adulto, pachas, toallitas… --}}
-                @php $grupos = $this->gruposCatalogo(); @endphp
-                @if(count($grupos))
-                    <div style="font-size:13px;color:var(--wa-suave);margin-bottom:12px">¿Qué le vas a mandar?</div>
-                    <div class="wa-tallas">
-                        @foreach($grupos as $g => $cuantos)
-                            <button type="button" class="wa-talla-btn" wire:key="gr-{{ $g }}" wire:click="elegirGrupo(@js($g))">
-                                <span class="wa-talla-n" style="font-size:15px">{{ \App\Filament\Pages\Whatsapp::GRUPOS[$g] }}</span>
-                                <span class="wa-talla-c">{{ $cuantos }} {{ $cuantos == 1 ? 'opción' : 'opciones' }}</span>
-                            </button>
-                        @endforeach
-                    </div>
-                @else
-                    <div style="font-size:13.5px;color:var(--wa-suave);line-height:1.6">
-                        No hay presentaciones con existencia. Revisá las cantidades en el admin.
-                    </div>
-                @endif
+            @php $cat = $this->catalogoCompleto(); @endphp
 
-                <div class="wa-sep"></div>
+            <button type="button" class="wa-chip" wire:click="mandarCatalogo"
+                    style="width:100%;text-align:center;margin-bottom:10px">
+                📋 Mandar solo la lista de precios, sin fotos
+            </button>
 
-                <button type="button" class="wa-chip" wire:click="mandarCatalogo"
-                        style="width:100%;text-align:center">
-                    📋 Mandar solo la lista de precios, sin fotos
-                </button>
-            @elseif($conTalla && ! $tallaElegida)
-                {{-- 2a. Pañales de bebé o de adulto: primero la talla. --}}
-                @php $tallas = $this->tallasDisponibles($grupoElegido); @endphp
-                <div style="font-size:13px;color:var(--wa-suave);margin-bottom:12px">
-                    Elegí la talla que te pidió. Solo aparecen las que tienen existencia.
+            @if(! count($cat))
+                <div style="font-size:13.5px;color:var(--wa-suave);line-height:1.6">
+                    No hay presentaciones con existencia. Revisá las cantidades en el admin.
                 </div>
-                <div class="wa-tallas">
-                    @foreach($tallas as $talla => $cuantos)
-                        <button type="button" class="wa-talla-btn"
-                                wire:key="mt-{{ $talla }}"
-                                wire:click="elegirTalla(@js($talla))">
-                            <span class="wa-talla-n">{{ $talla }}</span>
-                            <span class="wa-talla-c">{{ $cuantos }} {{ $cuantos == 1 ? 'producto' : 'productos' }}</span>
+            @endif
+
+            @foreach($cat as $g => $subs)
+                <div class="wa-cat-grupo">{{ \App\Filament\Pages\Whatsapp::GRUPOS[$g] ?? $g }}</div>
+                @foreach($subs as $talla => $pres)
+                    @if($talla !== '')
+                        @php $idsT = $pres->pluck('id')->map(fn ($x) => (string) $x)->all(); $todosT = ! array_diff($idsT, $elegidas); @endphp
+                        <div class="wa-cat-talla">
+                            <span>Talla {{ $talla }}</span>
+                            <button type="button" class="wa-cat-todos" wire:click="marcarVarios(@js($idsT))">
+                                {{ $todosT ? 'Quitar todos' : 'Marcar todos' }}
+                            </button>
+                        </div>
+                    @endif
+                    @foreach($pres as $s)
+                        @php $marcado = in_array((string) $s->id, $elegidas, true); @endphp
+                        <button type="button" class="wa-pres {{ $marcado ? 'on' : '' }}"
+                                wire:key="pres-{{ $s->id }}"
+                                wire:click="alternarProducto(@js((string) $s->id))">
+                            <span class="wa-pres-check">{{ $marcado ? '✓' : '' }}</span>
+                            <span style="flex:1">
+                                <span class="wa-pres-t">{{ $s->product?->name }}@if($talla === '' && ! in_array(mb_strtolower(trim((string) $s->size)), ['única', 'unica', ''], true)) · {{ $s->size }}@endif</span>
+                                <span class="wa-pres-p">
+                                    ${{ number_format((float) $s->price, 2) }}
+                                    @if((int) ($s->unidades ?? 0) > 0) · {{ (int) $s->unidades }} uds @endif
+                                    @if(! $this->tieneFoto($s)) · <i>sin foto</i> @endif
+                                </span>
+                            </span>
                         </button>
                     @endforeach
-                </div>
-            @else
-                {{-- 2b. La lista para marcar: la talla de pañales, o el grupo entero. --}}
-                @php
-                    $pres = $tallaElegida
-                        ? $this->presentacionesDe($tallaElegida)->filter(fn ($s) => $s->product && \App\Filament\Pages\Whatsapp::grupoDe($s->product) === $grupoElegido)
-                        : $this->presentacionesDelGrupo($grupoElegido);
-                    $prev = null;
-                @endphp
-
-                <div style="font-size:13px;color:var(--wa-suave);margin-bottom:12px">
-                    {{ $tallaElegida ? 'Vienen todos marcados. Desmarcá lo que no quieras mandar.' : 'Marcá lo que le vas a mandar.' }}
-                </div>
-
-                @foreach($pres as $s)
-                    @php $marcado = in_array((string) $s->id, $elegidas, true); @endphp
-                    <button type="button" class="wa-pres {{ $marcado ? 'on' : '' }}"
-                            wire:key="pres-{{ $s->id }}"
-                            wire:click="alternarProducto(@js((string) $s->id))">
-                        <span class="wa-pres-check">{{ $marcado ? '✓' : '' }}</span>
-                        <span style="flex:1">
-                            <span class="wa-pres-t">{{ $s->product?->name }}@if($listaGrupo && ! in_array(mb_strtolower(trim((string) $s->size)), ['única', 'unica', ''], true)) · {{ $s->size }}@endif</span>
-                            <span class="wa-pres-p">
-                                ${{ number_format((float) $s->price, 2) }}
-                                @if((int) ($s->unidades ?? 0) > 0) · {{ (int) $s->unidades }} uds @endif
-                                @if(! $this->tieneFoto($s)) · <i>sin foto</i> @endif
-                            </span>
-                        </span>
-                    </button>
                 @endforeach
-            @endif
+            @endforeach
         </div>
 
-        @if($tallaElegida || $listaGrupo)
+        @if(count($elegidas))
             @php $usos = $this->cuantasFotosUso(); @endphp
 
             <div class="wa-modal-pie" style="flex-direction:column;align-items:stretch;gap:9px">
@@ -3218,9 +3190,9 @@
                     <span>
                         <b>También las fotos reales de cómo queda puesto</b>
                         @if($usos)
-                            <span style="color:var(--wa-suave)">· {{ $usos }} {{ $usos == 1 ? 'foto' : 'fotos' }} más, de esta talla</span>
+                            <span style="color:var(--wa-suave)">· {{ $usos }} {{ $usos == 1 ? 'foto' : 'fotos' }} más</span>
                         @else
-                            <span style="color:var(--wa-suave)">· esta talla no tiene fotos cargadas</span>
+                            <span style="color:var(--wa-suave)">· lo marcado no tiene fotos cargadas</span>
                         @endif
                     </span>
                 </label>

@@ -2761,6 +2761,62 @@ class Whatsapp extends Page
         }
     }
 
+    /**
+     * Todo el catálogo en una sola página, agrupado: [grupo => [talla => [presentaciones]]].
+     * Pañales de bebé y adulto van por talla (en su orden); lo demás, talla ''.
+     */
+    public function catalogoCompleto(): array
+    {
+        try {
+            $filas = \App\Models\ProductSize::with('product')
+                ->where('price', '>', 0)->where('quantity', '>', 0)
+                ->whereHas('product', fn ($q) => $q->where('active', true))
+                ->get()
+                ->sortBy(fn ($s) => [($s->product->orden ?? 0), $s->product_id, $s->id]);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $orden = ['RN', 'S', 'M', 'L', 'G', 'XL', 'XG', 'XXL', 'XXG', 'XXXL', 'XXXG', '4 A 7 AÑOS', '8 A 14 AÑOS'];
+        $out = [];
+        foreach ($filas as $s) {
+            if (! $s->product) continue;
+            $g = static::grupoDe($s->product);
+            $t = in_array($g, static::GRUPOS_CON_TALLA, true) ? trim((string) $s->size) : '';
+            $out[$g][$t][] = $s;
+        }
+        // Grupos en su orden; tallas de chica a grande.
+        $res = [];
+        foreach (array_keys(static::GRUPOS) as $g) {
+            if (empty($out[$g])) continue;
+            $subs = $out[$g];
+            uksort($subs, function ($a, $b) use ($orden) {
+                $ia = array_search(mb_strtoupper($a), $orden, true); $ib = array_search(mb_strtoupper($b), $orden, true);
+                if ($ia !== false && $ib !== false) return $ia <=> $ib;
+                if ($ia !== false) return -1;
+                if ($ib !== false) return 1;
+                return strnatcasecmp($a, $b);
+            });
+            $res[$g] = array_map(fn ($l) => collect($l), $subs);
+        }
+        return $res;
+    }
+
+    /** "Marcar todos" / "Quitar todos" de una talla. */
+    public function marcarVarios(array $ids): void
+    {
+        $ids = array_map('strval', $ids);
+        if (! array_diff($ids, $this->elegidas)) {
+            $this->elegidas = array_values(array_diff($this->elegidas, $ids));
+        } else {
+            $this->elegidas = array_values(array_unique(array_merge($this->elegidas, $ids)));
+        }
+    }
+
+    public function limpiarCatalogo(): void
+    {
+        $this->elegidas = [];
+    }
+
     public function elegirGrupo(string $grupo): void
     {
         $this->grupoElegido = $grupo;
