@@ -2815,6 +2815,7 @@ class Whatsapp extends Page
     public function limpiarCatalogo(): void
     {
         $this->elegidas = [];
+        $this->tallasAbiertas = [];
     }
 
     public function elegirGrupo(string $grupo): void
@@ -2841,6 +2842,7 @@ class Whatsapp extends Page
     public function abrirCatalogo(): void
     {
         $this->catalogoAbierto = true;
+        $this->tallasAbiertas = [];
         $this->grupoElegido = null;
         $this->tallaElegida = null;
         $this->elegidas = [];
@@ -2879,7 +2881,27 @@ class Whatsapp extends Page
     public function catalogoDeTalla(string $talla): void
     {
         $this->abrirCatalogo();
-        $this->elegirTalla($talla);
+        $this->abrirTallaCatalogo('bebe', $talla);
+    }
+
+    /**
+     * Las tallas abiertas en el catálogo de una sola página ("bebe|M").
+     * Tocar una talla la abre ahí mismo, debajo, con todo marcado (como
+     * antes); tocarla otra vez la cierra y le quita las marcas.
+     */
+    public array $tallasAbiertas = [];
+
+    public function abrirTallaCatalogo(string $grupo, string $talla): void
+    {
+        $clave = $grupo . '|' . $talla;
+        $ids = collect($this->catalogoCompleto()[$grupo][$talla] ?? [])->pluck('id')->map(fn ($x) => (string) $x)->all();
+        if (in_array($clave, $this->tallasAbiertas, true)) {
+            $this->tallasAbiertas = array_values(array_diff($this->tallasAbiertas, [$clave]));
+            $this->elegidas = array_values(array_diff($this->elegidas, $ids));
+            return;
+        }
+        $this->tallasAbiertas[] = $clave;
+        $this->elegidas = array_values(array_unique(array_merge($this->elegidas, $ids)));
     }
 
     public function volverATallas(): void

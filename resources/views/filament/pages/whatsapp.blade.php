@@ -1096,6 +1096,7 @@
                   cursor:pointer;font-family:inherit;color:inherit;display:flex;
                   flex-direction:column;gap:3px;align-items:center}
     .wa-talla-btn:hover{border-color:#2e9e6b;background:rgba(46,158,107,.08)}
+    .wa-talla-btn.on{border-color:#2e9e6b;background:rgba(46,158,107,.16)}
     html.dark .wa-talla-btn{border-color:rgba(255,255,255,.16)}
     .wa-talla-n{font-size:19px;font-weight:800}
     .wa-talla-c{font-size:11px;color:var(--wa-suave)}
@@ -3151,33 +3152,53 @@
 
             @foreach($cat as $g => $subs)
                 <div class="wa-cat-grupo">{{ \App\Filament\Pages\Whatsapp::GRUPOS[$g] ?? $g }}</div>
-                @foreach($subs as $talla => $pres)
-                    @if($talla !== '')
-                        @php $idsT = $pres->pluck('id')->map(fn ($x) => (string) $x)->all(); $todosT = ! array_diff($idsT, $elegidas); @endphp
-                        <div class="wa-cat-talla">
-                            <span>Talla {{ $talla }}</span>
-                            <button type="button" class="wa-cat-todos" wire:click="marcarVarios(@js($idsT))">
-                                {{ $todosT ? 'Quitar todos' : 'Marcar todos' }}
+                @if(in_array($g, \App\Filament\Pages\Whatsapp::GRUPOS_CON_TALLA, true))
+                    {{-- Como antes: los botones de talla. Al tocar una se abre aquí
+                         mismo, debajo, con todo marcado. --}}
+                    <div class="wa-tallas" style="margin-top:6px">
+                        @foreach($subs as $talla => $pres)
+                            @php $ab = in_array($g . '|' . $talla, $tallasAbiertas, true); @endphp
+                            <button type="button" class="wa-talla-btn {{ $ab ? 'on' : '' }}"
+                                    wire:key="ct-{{ $g }}-{{ $talla }}"
+                                    wire:click="abrirTallaCatalogo(@js($g), @js((string) $talla))">
+                                <span class="wa-talla-n">{{ $talla }}</span>
+                                <span class="wa-talla-c">{{ $pres->count() }} {{ $pres->count() == 1 ? 'producto' : 'productos' }}</span>
                             </button>
-                        </div>
-                    @endif
-                    @foreach($pres as $s)
-                        @php $marcado = in_array((string) $s->id, $elegidas, true); @endphp
-                        <button type="button" class="wa-pres {{ $marcado ? 'on' : '' }}"
-                                wire:key="pres-{{ $s->id }}"
-                                wire:click="alternarProducto(@js((string) $s->id))">
-                            <span class="wa-pres-check">{{ $marcado ? '✓' : '' }}</span>
-                            <span style="flex:1">
-                                <span class="wa-pres-t">{{ $s->product?->name }}@if($talla === '' && ! in_array(mb_strtolower(trim((string) $s->size)), ['única', 'unica', ''], true)) · {{ $s->size }}@endif</span>
-                                <span class="wa-pres-p">
-                                    ${{ number_format((float) $s->price, 2) }}
-                                    @if((int) ($s->unidades ?? 0) > 0) · {{ (int) $s->unidades }} uds @endif
-                                    @if(! $this->tieneFoto($s)) · <i>sin foto</i> @endif
-                                </span>
-                            </span>
-                        </button>
+                        @endforeach
+                    </div>
+                    @foreach($subs as $talla => $pres)
+                        @if(in_array($g . '|' . $talla, $tallasAbiertas, true))
+                            <div class="wa-cat-talla"><span>Talla {{ $talla }}</span>
+                                <button type="button" class="wa-cat-todos" wire:click="abrirTallaCatalogo(@js($g), @js((string) $talla))">Cerrar</button>
+                            </div>
+                            @foreach($pres as $s)
+                                @php $marcado = in_array((string) $s->id, $elegidas, true); @endphp
+                                <button type="button" class="wa-pres {{ $marcado ? 'on' : '' }}" wire:key="pres-{{ $s->id }}"
+                                        wire:click="alternarProducto(@js((string) $s->id))">
+                                    <span class="wa-pres-check">{{ $marcado ? '✓' : '' }}</span>
+                                    <span style="flex:1">
+                                        <span class="wa-pres-t">{{ $s->product?->name }}</span>
+                                        <span class="wa-pres-p">${{ number_format((float) $s->price, 2) }}@if((int) ($s->unidades ?? 0) > 0) · {{ (int) $s->unidades }} uds @endif @if(! $this->tieneFoto($s)) · <i>sin foto</i> @endif</span>
+                                    </span>
+                                </button>
+                            @endforeach
+                        @endif
                     @endforeach
-                @endforeach
+                @else
+                    @foreach($subs as $talla => $pres)
+                        @foreach($pres as $s)
+                            @php $marcado = in_array((string) $s->id, $elegidas, true); @endphp
+                            <button type="button" class="wa-pres {{ $marcado ? 'on' : '' }}" wire:key="pres-{{ $s->id }}"
+                                    wire:click="alternarProducto(@js((string) $s->id))">
+                                <span class="wa-pres-check">{{ $marcado ? '✓' : '' }}</span>
+                                <span style="flex:1">
+                                    <span class="wa-pres-t">{{ $s->product?->name }}@if(! in_array(mb_strtolower(trim((string) $s->size)), ['única', 'unica', ''], true)) · {{ $s->size }}@endif</span>
+                                    <span class="wa-pres-p">${{ number_format((float) $s->price, 2) }}@if((int) ($s->unidades ?? 0) > 0) · {{ (int) $s->unidades }} uds @endif @if(! $this->tieneFoto($s)) · <i>sin foto</i> @endif</span>
+                                </span>
+                            </button>
+                        @endforeach
+                    @endforeach
+                @endif
             @endforeach
         </div>
 
