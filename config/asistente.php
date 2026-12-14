@@ -323,6 +323,23 @@ return [
     */
     'respuestas' => [
         [
+            // "¿A qué hora vienen a dejarlo?": lo que Wil contesta siempre.
+            'palabras' => ['a que hora', 'a que horas', 'aque hora', 'aque horas', 'que hora llega', 'que hora vendrian', 'que horas vendrian', 'horario de entrega', 'hora de entrega', 'como a que hora'],
+            'texto'    => 'La empresa de envíos le llama antes de llegar 📞 No dan una hora fija, pero la mayoría de entregas son por la mañana 😊',
+            'excepto'  => '/\b(abren|cierran|atienden|abierto|tienda)\b/',
+        ],
+        [
+            // "¿Tiene indicador de humedad?" (Wil: todas las presentaciones).
+            'palabras' => ['indicador de humedad', 'indicador', 'lineas de humedad', 'linea de humedad', 'cambia de color', 'rayita', 'rayitas'],
+            'texto'    => '¡Sí! 😊 Todas nuestras presentaciones tienen *indicador de humedad*: la línea cambia de color cuando ya toca cambiarlo.',
+        ],
+        [
+            // "¿Venden por unidad?", "¿sueltos?" (Wil: "por lo pronto solo paquetes").
+            'palabras' => ['por unidad', 'por unidades', 'sueltos', 'sueltas', 'unidades sueltas', 'venden sueltos', 'al detalle', 'por pieza', 'por piezas'],
+            'texto'    => 'Por ahora solo vendemos por paquete 😊',
+            'excepto'  => '/\bnatacion\b/',
+        ],
+        [
             // "¿No es muy caliente?": tu respuesta de los chats (son transpirables).
             'palabras' => ['calientes', 'caliente', 'caluroso', 'calurosos', 'calor', 'acaloran', 'acalora', 'sudan', 'sudor', 'sofocan', 'transpiran', 'transpirable', 'respiran', 'frescos', 'frescas', 'muy gruesos', 'muy grueso'],
             'texto'    => 'No 😊 Son transpirables: tienen perforaciones que dejan pasar el aire, así que no son calurosos. Los de noche son más dobles, pero respiran igual que los de día 👶✨',
@@ -356,7 +373,7 @@ return [
         ],
         [
             // Transferencia, tarjeta y número de cuenta te los pasa (caso 5).
-            'palabras' => ['forma de pago', 'formas de pago', 'como pago', 'como se paga', 'como seria el pago', 'como le pago', 'contra entrega', 'pago al recibir', 'se paga al recibir', 'pagar al recibir', 'efectivo'],
+            'palabras' => ['forma de pago', 'formas de pago', 'como pago', 'como se paga', 'como seria el pago', 'como le pago', 'contra entrega', 'pago al recibir', 'se paga al recibir', 'pagar al recibir', 'efectivo', 'metodo de pago', 'metodos de pago', 'el pago es', 'el pago seria', 'contraentrega', 'contra-entrega', 'se paga contra', 'pago contra', 'se le paga al', 'pagar al repartidor', 'pagar cuando llegue', 'pago cuando'],
             'texto'    => 'Puede pagar al recibir o por transferencia, como usted prefiera 😊',
         ],
         [
@@ -365,7 +382,7 @@ return [
         ],
         [
             // "¿Llega mañana / hoy / el domingo?" no se contesta (caso 6).
-            'palabras' => ['cuanto tarda', 'cuanto tardan', 'tiempo de entrega', 'cuantos dias', 'en cuanto tiempo', 'cuanto tiempo', 'dentro de cuanto', 'en cuantos dias', 'cuanto se tarda', 'cuanto demora', 'cuanto se demora', 'cuanto dura la entrega'],
+            'palabras' => ['cuanto tarda', 'cuanto tardan', 'tiempo de entrega', 'cuantos dias', 'en cuanto tiempo', 'cuanto tiempo', 'dentro de cuanto', 'en cuantos dias', 'cuanto se tarda', 'cuanto demora', 'cuanto se demora', 'cuanto dura la entrega', 'que dias entregan', 'que dias envian', 'que dias hacen', 'que dia entregan', 'dias de entrega', 'cuando llegaria', 'cuando llegarian', 'aproximadamente cuando', 'en cuanto llega', 'en cuanto llegan'],
             'texto'    => 'La entrega es en {entrega} 🚚',
             // "¿Cuánto tiempo les dura puesto?" es del pañal, no de la entrega.
             'excepto'  => '/\b(dura|duran|durar|puesto|puestos|aguanta|aguantan|absorbe|cambiar|cambio)\b/',
