@@ -350,7 +350,7 @@ return [
         ],
         [
             // "¿Y este lo puede usar en el día también?" (viendo uno de noche)
-            'palabras' => ['usar en el dia', 'usar para el dia', 'usar de dia', 'sirve para el dia', 'sirven para el dia', 'se puede usar de dia', 'para el dia tambien', 'en el dia tambien', 'tambien de dia', 'tambien en el dia', 'usarlos de dia', 'usarlo de dia'],
+            'palabras' => ['de dia tambien', 'en el dia tambien se', 'tambien se pueden usar', 'tambien se puede usar', 'se pueden usar de dia', 'se pueden usar en el dia', 'sirven de dia', 'usar en el dia', 'usar para el dia', 'usar de dia', 'sirve para el dia', 'sirven para el dia', 'se puede usar de dia', 'para el dia tambien', 'en el dia tambien', 'tambien de dia', 'tambien en el dia', 'usarlos de dia', 'usarlo de dia'],
             'texto'    => '¡Sí! 😊 Se pueden usar de día también. Los de noche son un poco más gruesos y absorbentes, así que de día le duran más tiempo puestos.',
         ],
         [
