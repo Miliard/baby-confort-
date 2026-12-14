@@ -1324,6 +1324,7 @@ trait GuionEnsayado
             $ops[] = [
                 'opcion'   => (int) $e['opcion'],
                 'nombre'   => $nombre,
+                'talla'    => trim((string) $s->size),
                 'tipo'     => $t,
                 'noche'    => (bool) preg_match('/noche|nocturn/iu', $nombre),
                 'unidades' => (int) $s->unidades,

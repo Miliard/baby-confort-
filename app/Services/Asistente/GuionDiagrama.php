@@ -235,11 +235,18 @@ trait GuionDiagrama
             return;
         }
 
-        // Pide dos o más tallas en un mismo mensaje ("M y XL", "una L y una
-        // XXL"): en cualquier paso, no se contesta nada; lo atendés vos.
+        // Pide dos o más tallas en un mismo mensaje ("M y XL", "S y M
+        // precios"): mientras está viendo, se le mandan las tarjetas de cada
+        // talla (con su título) y el resumen al final, agrupado por talla (Wil).
+        // A mitad del pedido (ya eligió, o hay datos), lo atendés vos.
         foreach (preg_split('/\n+/', $texto) as $l) {
             $ts = array_values(array_unique($this->dgTallas($l)));
             if (count($ts) > 1) {
+                if (count($ts) <= 3 && in_array($paso, ['talla', 'peso', 'opciones', 'sugerencia'], true) && ! (array) $f->dato('carrito', [])) {
+                    $this->dgAnotarTipo($texto);
+                    $this->dgConVariasTallas($ts, $hola);
+                    return;
+                }
                 $this->pasarAWil('pide varias tallas en un mensaje (' . implode(', ', $ts) . ')', false);
                 return;
             }
@@ -1931,7 +1938,11 @@ trait GuionDiagrama
         $tallas = $this->dgTallas($texto);
         if ($tallas) {
             // Pide dos o más tallas: no se contesta nada, te lo pasa a vos.
-            if (count($tallas) > 1) { $this->pasarAWil('pide varias tallas (' . implode(', ', $tallas) . ')', false); return; }
+            if (count($tallas) > 1) {
+                if (count($tallas) <= 3 && ! (array) $this->f->dato('carrito', [])) { $this->dgConVariasTallas($tallas, $hola); return; }
+                $this->pasarAWil('pide varias tallas (' . implode(', ', $tallas) . ')', false);
+                return;
+            }
             // "¿El XL para qué edad es?": se le contesta (va por peso) antes de las fotos.
             $nEdad = Entender::normalizar($texto);
             if (preg_match('/\b(para (que|cuanta) edad|que edad|de que edad|hasta (que|cuantos|cuantas) (edad|meses|anos|libras|kilos)|para cuantos (meses|anos|kilos|libras|quilos)|cuantos (kilos|quilos)|cuantos meses|para (que|cuanto) peso|que peso|cuantas libras|hasta cuanto (peso|pesa)|(da|llega|aguanta|es|sirve) hasta (las |los )?\d+|hasta (las |los )?\d+ (libras|lb|lbs))\b/', $nEdad)
@@ -2497,7 +2508,13 @@ trait GuionDiagrama
     private function dgResumen(array $ops): string
     {
         $l = [];
+        $tallasR = array_values(array_unique(array_filter(array_map(fn ($o) => mb_strtoupper(trim((string) ($o['talla'] ?? ''))), $ops))));
+        $porTalla = count($tallasR) > 1;
+        $tAnt = null;
         foreach ($ops as $o) {
+            // Varias tallas: un título por talla ("*Talla M:*").
+            $tO = mb_strtoupper(trim((string) ($o['talla'] ?? '')));
+            if ($porTalla && $tO !== $tAnt) { $l[] = ($tAnt === null ? '' : "\n") . '*Talla ' . $this->bonita($tO) . ':*'; $tAnt = $tO; }
             $nom = (string) $o['nombre'];
             $nom = preg_replace('/\s*📌.*$|\s*\(.*$/u', '', $nom);                 // sin "📌 Tipo Cinta (…)"
             $nom = trim(preg_replace('/[^\p{L}\p{N}\s.\-]/u', '', $nom));          // sin emojis
@@ -3121,7 +3138,13 @@ trait GuionDiagrama
             $this->dgConTalla($nuevas[0], '');
             return;
         }
-        if ($nuevas) {   // pide otra talla más: también te lo pasa, sin contestar
+        if ($nuevas) {   // pide otra talla más ("y también la L"): se suma, si son pocas
+            $todas = array_values(array_unique(array_merge(array_map('mb_strtoupper', (array) $f->dato('tallas', [])), array_map('mb_strtoupper', $nuevas))));
+            if (count($todas) <= 3 && ! (array) $f->dato('carrito', [])) {
+                $this->dgAnotarTipo($texto);
+                $this->dgConVariasTallas($todas, '');
+                return;
+            }
             $this->pasarAWil('pide varias tallas (' . implode(', ', array_merge((array) $f->dato('tallas', []), $nuevas)) . ')', false);
             return;
         }
