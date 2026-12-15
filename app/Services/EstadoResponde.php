@@ -67,7 +67,7 @@ class EstadoResponde
         $p = $e->product;
         $txt = '¡Hola! 😊 *' . trim((string) $p->name) . "*\n💲 " . $e->resumenPrecio()
             . (filled($e->nota) ? "\n✨ " . trim((string) $e->nota) : '')
-            . "\n\n🚚 Envío a todo El Salvador. ¿Se lo enviamos? 😊";
+;   // Solo información, sin "¿Se lo enviamos?" (Wil: no presionar al cliente).
         // Las fotos del producto, en grande (Wil): la principal con el texto
         // de pie y hasta 2 más de la galería. Sin foto, va el enlace.
         $fotos = array_values(array_filter(array_map(
@@ -77,7 +77,7 @@ class EstadoResponde
         if ($fotos) {
             static::mandarFotos($conv, array_slice($fotos, 0, 3), $txt);
         } else {
-            static::mandar($conv, str_replace("\n\n🚚", "\n\n📸 Mírelo aquí: " . url('/producto/' . $p->id) . "\n\n🚚", $txt));
+            static::mandar($conv, $txt . "\n\n📸 Mírelo aquí: " . url('/producto/' . $p->id));
         }
         return true;
     }
