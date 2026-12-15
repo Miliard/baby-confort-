@@ -32,6 +32,9 @@ class Entender
         // "Q percin", "prescio": precio mal escrito; "cuántos binem/bienen": vienen.
         $t = preg_replace('/\b(percin|percio|prescio|prezio|presi)(s?)\b/u', 'precio$2', $t);
         $t = preg_replace('/\b(binen|binem|bienen|bienem|vinen)\b/u', 'vienen', $t);
+        // "y bale", "cuanto balen": vale mal escrito.
+        $t = preg_replace('/\bbale\b/u', 'vale', $t);
+        $t = preg_replace('/\bbalen\b/u', 'valen', $t);
         // "presio", "presios": precio mal escrito.
         $t = preg_replace('/\b(presio|precio|presiio)(s?)\b/u', 'precio$2', $t);
         // "la tala más pequeña": talla mal escrita.

@@ -2439,6 +2439,15 @@ trait GuionDiagrama
         $tipo = $cintas ? 'cinta (de pegar a los lados)' : 'calzoncito';
 
         if (count($todas) <= 1) {
+            // Si en el mismo mensaje preguntó cuántos trae o el precio ("¿cuántos
+            // pañales tiene el paquete de recién nacido?"), se le contesta eso
+            // directo, en vez de "Solo tenemos esta presentación".
+            try {
+                $ultC = (string) optional(WaMensaje::where('conversacion_id', $this->conv->id)->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto;
+                if (preg_match('/\bcuant[oa]s?\b|\bprecio|\bcuesta|\bvale|\bvalen|\bque cuesta/u', Entender::normalizar($ultC))
+                    && $this->dgUnaSolaInfoForzada()) return;
+            } catch (\Throwable $e) {
+            }
             // Con oferta (tallas especiales: 3 por $25): se le dice de una vez.
             $of = '';
             $s1 = $todas ? ProductSize::find($this->dgIdDeOpcion($todas[0]['opcion'])) : null;
@@ -2459,6 +2468,12 @@ trait GuionDiagrama
      * datos de esa presentación. Se mira ANTES que lo demás (antes, "¿cuántos
      * calzoncitos trae el paquete?" se quedaba sin respuesta).
      */
+    /** La info de la única presentación vista, sin mirar el texto (ya se sabe que preguntó). */
+    private function dgUnaSolaInfoForzada(): bool
+    {
+        return $this->dgUnaSolaInfo('cuantos trae');
+    }
+
     private function dgUnaSolaInfo(string $texto): bool
     {
         // Hay UNA sola presentación y pregunta cuántos trae, cuánto cuesta, o
@@ -2468,7 +2483,7 @@ trait GuionDiagrama
         $n0 = Entender::normalizar($texto);
         $opsU = $this->guionOpcionesVistas();
         if (count($opsU) === 1
-            && preg_match('/^(y )?cuant[oa]s?( \w+)?$|\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b(?!\s*(anos|ano|meses|mes|libras?|lbs?|kilos?|kg))|\b(solo )?(tiene|tienen) (\d+|diez)\s+(unidades|panales|pampers?|calzoncitos?)\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && preg_match('/^(y )?(cuanto )?(vale|valen|cuesta|cuestan)$|^(y )?cuant[oa]s?( \w+)?$|\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b(?!\s*(anos|ano|meses|mes|libras?|lbs?|kilos?|kg))|\b(solo )?(tiene|tienen) (\d+|diez)\s+(unidades|panales|pampers?|calzoncitos?)\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
             && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
             && ! $this->dgTallas($texto)) {
             $o = $opsU[0];
