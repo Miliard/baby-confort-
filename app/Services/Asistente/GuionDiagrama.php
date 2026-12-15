@@ -870,6 +870,13 @@ trait GuionDiagrama
             && ! $this->dgTallas($texto) && ! Entender::peso($texto)
             && ($muni = Municipios::buscarEn($texto)) && $this->ponerMunicipio($muni)) {
             $msg = $this->entregaPropia() ? '¡Perfecto! 😊 En San Miguel la entrega la hacemos nosotros 🚚' : '¡Perfecto! 😊 Sí hacemos envíos hasta allá 🚚';
+            // "¿Hace envío a Chalatenango?" (7649 0576): preguntó por el envío;
+            // se le da la leyenda con el costo, como cuando lo pregunta solo.
+            if (! $this->entregaPropia() && preg_match('/\b(envio|envios|envia|envian|enviar|mandan|llegan|llega|hacen entrega|entregan)\b/', $n)) {
+                foreach ((array) config('asistente.respuestas', []) as $r) {
+                    if (str_contains((string) ($r['texto'] ?? ''), '{envio}') && str_contains((string) $r['texto'], 'barato')) { $msg = $this->rellenar((string) $r['texto']); break; }
+                }
+            }
             if (in_array($paso, ['talla', 'peso'], true)) $msg .= "\n\n" . $pregunta;
             $this->texto($msg);
             return true;
