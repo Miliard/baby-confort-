@@ -52,7 +52,7 @@ class EstadoDia extends Model
             ->reject(fn ($x) => in_array(mb_strtolower($x), ['única', 'unica', ''], true))->unique()->values();
         if ($nombres->isNotEmpty()) $txt .= ' · ' . $nombres->implode(', ');
         $combo = $tallas->first(fn ($s) => (int) $s->combo_qty > 1 && (float) $s->combo_price > 0);
-        if ($combo) $txt .= ' · 🎁 ' . (int) $combo->combo_qty . ' por $' . number_format((float) $combo->combo_price, 2);
+        if ($combo) $txt .= "\n🎁 Promoción: " . (int) $combo->combo_qty . ' paquetes por $' . number_format((float) $combo->combo_price, 2);
         return $txt;
     }
 }
