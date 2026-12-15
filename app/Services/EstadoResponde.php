@@ -67,9 +67,18 @@ class EstadoResponde
         $p = $e->product;
         $txt = '¡Hola! 😊 *' . trim((string) $p->name) . "*\n💲 " . $e->resumenPrecio()
             . (filled($e->nota) ? "\n✨ " . trim((string) $e->nota) : '')
-            . "\n\n📸 Mírelo aquí: " . url('/producto/' . $p->id)
             . "\n\n🚚 Envío a todo El Salvador. ¿Se lo enviamos? 😊";
-        static::mandar($conv, $txt);
+        // Las fotos del producto, en grande (Wil): la principal con el texto
+        // de pie y hasta 2 más de la galería. Sin foto, va el enlace.
+        $fotos = array_values(array_filter(array_map(
+            fn ($u) => $u ? (str_starts_with($u, 'http') ? $u : url($u)) : null,
+            method_exists($p, 'galleryUrls') ? $p->galleryUrls() : [$p->imageUrl()]
+        )));
+        if ($fotos) {
+            static::mandarFotos($conv, array_slice($fotos, 0, 3), $txt);
+        } else {
+            static::mandar($conv, str_replace("\n\n🚚", "\n\n📸 Mírelo aquí: " . url('/producto/' . $p->id) . "\n\n🚚", $txt));
+        }
         return true;
     }
 
@@ -103,6 +112,21 @@ class EstadoResponde
         } catch (\Throwable $e) {
             return $porDefecto;
         }
+    }
+
+    /** Fotos en grande; el texto va de pie de la primera. */
+    private static function mandarFotos(WaConversacion $conv, array $urls, string $pie): void
+    {
+        app()->terminating(function () use ($conv, $urls, $pie) {
+            \App\Models\WaMensaje::$noMarcarLeido = true;
+            try {
+                foreach ($urls as $i => $u) {
+                    try { WhatsappApi::enviarImagen($conv, $u, $i === 0 ? $pie : null, null, true); } catch (\Throwable $e) {}
+                }
+            } finally {
+                \App\Models\WaMensaje::$noMarcarLeido = false;
+            }
+        });
     }
 
     private static function mandar(WaConversacion $conv, string $txt): void
