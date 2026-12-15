@@ -1936,6 +1936,30 @@ trait GuionDiagrama
         // "Mándeme 2 paquetes de … talla XL": los 2 se guardan para cuando elija.
         if (($c = $this->dgCantidadEn($texto) ?? Entender::cantidad($texto, true)) !== null && $this->dgTallas($texto)) $this->f->poner('cant_pend', $c);
         $tallas = $this->dgTallas($texto);
+        // "Talla M es muy chiquito, sería XG" (7506 9353): la M la descarta;
+        // se toma solo la que dice después. Antes se le mandaban las dos.
+        if (count($tallas) > 1) {
+            $nD = Entender::normalizar($texto);
+            if (preg_match('/\b(chiquit\w*|pequen\w*|apretad\w*|ya no le queda\w*|no le queda\w*|le queda\w* (chic|pequen)\w*)\b/', $nD)
+                && preg_match_all('/\b(seria|mejor|mas bien|entonces|ocupo|necesito|quiero|mandeme|deme)\b/', $nD, $mm, PREG_OFFSET_CAPTURE)) {
+                $ult = end($mm[0]);
+                $despues = $this->dgTallas(substr($nD, $ult[1]));
+                if (count($despues) === 1) $tallas = $despues;
+            }
+        }
+        // "Talla L, pesa como 38 lb" (6840 3932): el peso no cabe en la talla
+        // que dijo. Manda el peso (antes se le mandaba la L). No si es el
+        // rango de la talla ("XL de 12 a 17 kg").
+        if (count($tallas) === 1 && ($pT = Entender::peso($texto))
+            && ! preg_match('/\d+([.,]\d+)?\s*(lb|lbs|libras?|kg|kilos?|k)?\s*(a|al|-|hasta)\s*\d+/', Entender::normalizar($texto))) {
+            $lbT = ! empty($pT['kg']) ? (float) $pT['kg'] * 2.2046 : ((float) ($pT['valor'] ?? 0) >= 26 ? (float) $pT['valor'] : null);
+            $rT = $this->guionRangoLb(mb_strtoupper($tallas[0]));
+            if ($lbT !== null && $rT && ($lbT > $rT[1] || $lbT < $rT[0])) {
+                $pl = $this->pesoDe($tallas[0]);
+                $this->dgConPeso($pT, trim($hola . 'La talla *' . $this->bonita($tallas[0]) . '* es de *' . ($pl !== '' ? $pl : $rT[0] . '–' . $rT[1] . ' lb') . '* 😊') . "\n\n");
+                return;
+            }
+        }
         if ($tallas) {
             // Pide dos o más tallas: no se contesta nada, te lo pasa a vos.
             if (count($tallas) > 1) {
@@ -2893,8 +2917,11 @@ trait GuionDiagrama
         // Un número suelto grande ("110") no es cantidad de paquetes: es el peso.
         $cantP = $this->dgCantidadEn($texto);
         if ($cantP !== null && $cantP > (int) config('asistente.max_paquetes', 10)) $cantP = null;
+        // "La XXXL cuántos trae, la de 39 a 55 libras" (6170 2519): es el
+        // rango de la talla, no el peso del niño.
         if (($p = Entender::peso($texto)) && $cantP === null
-            && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)) {
+            && ! preg_match('/\b(quiero|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
+            && ! preg_match('/\b\d+([.,]\d+)?\s*(lb|lbs|libras?|kg|kilos?)?\s*(a|al|-|hasta)\s*\d+\s*(lb|lbs|libras?|kg|kilos?)\b/', $n0)) {
             $lb = ($p['kg'] ?? null) !== null ? (float) $p['kg'] * 2.2046 : ((float) ($p['valor'] ?? 0) >= 40 ? (float) $p['valor'] : null);
             $t0 = (string) (((array) $f->dato('tallas', []))[0] ?? '');
             $r = $t0 !== '' ? $this->guionRangoLb(mb_strtoupper($t0)) : null;
@@ -2903,6 +2930,16 @@ trait GuionDiagrama
                 $f->poner('peso_lb', round($lb, 1));
                 $v = rtrim(rtrim(number_format($lb, 1), '0'), '.');
                 $pl = $this->pesoDe($t0);
+                // Al límite (18 lb y la S llega a 18): ya no le va a quedar; se
+                // le manda la siguiente, igual que cuando dice el peso primero.
+                $mejor = $this->dgTallasPorPeso($lb)[0] ?? null;
+                if ($lb >= $r[0] && $lb <= $r[1] && ($r[1] - $lb) <= 2 && $mejor && mb_strtoupper($mejor) !== mb_strtoupper($t0)) {
+                    $nombre = $mejor;
+                    foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === mb_strtoupper($mejor)) $nombre = $td;
+                    $f->poner('tallas', []);
+                    $this->dgConTalla($nombre, 'Con ' . $v . ' libras ya está en el límite de la *' . $this->bonita($t0) . '* 😊 Le va a quedar mejor la *' . $this->bonita($nombre) . "* 👇\n\n");
+                    return;
+                }
                 if ($lb >= $r[0] && $lb <= $r[1]) {
                     $justo = ($r[1] - $lb) <= 6 ? ', justo en el límite de esa talla' : '';
                     $this->dgDecir('Sí 😊 Con ' . $v . ' libras le queda la talla *' . $this->bonita($t0) . '*' . ($pl !== '' ? ' (' . $pl . ')' : '') . $justo . '.', 'opciones');

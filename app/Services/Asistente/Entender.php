@@ -137,9 +137,9 @@ class Entender
             'XXL'  => ['/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
             'XL'   => ['/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
             // "¿Qué precio tienen los pañales L?": la letra pegada a pañales/pampers.
-            'L'    => ['/\btallas? (l|g|grande)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(l|g)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(l|g)\b/', '*/\b(de|en|la) (l|g)\s*$/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
-            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '/\btalla (es|seria|sera|que usa es) (la )?m\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?m\b/', '*/\b(de|en|la) m\s*$/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
-            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(s|p)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(s|p)\b/', '*/\b(de|en|la) (s|p)\s*$/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
+            'L'    => ['/\btallas? (l|g|grande)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(l|g)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(l|g)\b/', '*/\b(de|en|la) (l|g)\s*$/', '*/\b(el|la) de (l|g)\b/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
+            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '/\btalla (es|seria|sera|que usa es) (la )?m\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?m\b/', '*/\b(de|en|la) m\s*$/', '*/\b(el|la) de m\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
+            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(s|p)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(s|p)\b/', '*/\b(de|en|la) (s|p)\s*$/', '*/\b(el|la) de (s|p)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
         ];
 
         // Sueltas, solo en mensajes cortos: "m", "l", "g", "grande".
