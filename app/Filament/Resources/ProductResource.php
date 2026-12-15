@@ -56,6 +56,10 @@ class ProductResource extends Resource
                                 ->placeholder('Sin categoría'),
                             Forms\Components\Textarea::make('description')->label('Descripción corta')->rows(3)
                                 ->columnSpanFull(),
+                            Forms\Components\TextInput::make('destacado')->label('✨ Lo que lo hace especial (va en la respuesta a los estados)')
+                                ->placeholder('Ej.: Sin olor ni colorantes · 99.9% agua · Antialérgicas')
+                                ->maxLength(255)->columnSpanFull()
+                                ->visible(fn () => \Illuminate\Support\Facades\Schema::hasColumn('products', 'destacado')),
                         ])->columns(2),
 
                     Forms\Components\Section::make('Tallas')

@@ -11,7 +11,7 @@ class Product extends Model
 {
     protected $fillable = [
         'orden', 'name', 'brand', 'categoria', 'description', 'image', 'image_upload',
-        'gallery', 'features', 'made_in', 'badge', 'oferta', 'stock_warning', 'active', 'siempre_disponible',
+        'gallery', 'features', 'made_in', 'badge', 'oferta', 'stock_warning', 'active', 'siempre_disponible', 'destacado',
         'video_uso',
     ];
 

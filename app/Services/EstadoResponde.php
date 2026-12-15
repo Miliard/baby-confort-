@@ -66,6 +66,7 @@ class EstadoResponde
         $e = $cual !== null ? ($estados[$cual] ?? $estados->first()) : $estados->first();
         $p = $e->product;
         $txt = '¡Hola! 😊 *' . trim((string) $p->name) . "*\n💲 " . $e->resumenPrecio()
+            . (filled($p->destacado ?? null) ? "\n✅ " . trim((string) $p->destacado) : '')
             . (filled($e->nota) ? "\n✨ " . trim((string) $e->nota) : '')
 ;   // Solo información, sin "¿Se lo enviamos?" (Wil: no presionar al cliente).
         // Las fotos del producto, en grande (Wil): la principal con el texto
