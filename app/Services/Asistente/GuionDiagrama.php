@@ -321,6 +321,13 @@ trait GuionDiagrama
         // ── Una pregunta suelta con respuesta escrita por vos (config) ──────
         // Se contesta eso y nada más. El envío, las promos y "¿llega
         // mañana?" no van por acá.
+        // "¿El precio es más envío o ya está incluido?", "¿con envío o qué?"
+        // (7220 7609, 6314 6304): se contesta eso, no se le pide la talla.
+        if (preg_match('/\b(envio (ya )?(esta |va )?incluido|incluye (el )?envio|incluido (el )?envio|ya (esta|va|viene) incluido|mas (el )?envio o|con (el )?envio o (que|no|sin)|ya con (el )?envio|ya trae (el )?envio|con todo y envio\?)\b/', $n)
+            && ! $this->entregaPropia()) {
+            $this->dgDecir(trim($hola . 'El precio es solo del paquete 😊 El envío va aparte: *$' . number_format((float) \App\Models\Setting::envio(), 2) . '* (lleve lo que lleve) 🚚'), $paso);
+            return;
+        }
         $faq = Entender::respuesta($texto, (array) config('asistente.respuestas', []));
         // "¿Cuándo tendrán?", "¿ya ingresaron?" sin decir de qué talla: se le pide la talla.
         if ($faq !== null && $this->dgEsFaqIngreso($faq) && in_array($paso, ['talla', 'peso'], true)
@@ -761,6 +768,11 @@ trait GuionDiagrama
         $meses = null;
         if (preg_match('/\b(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*(ano|anos|anio|anios|anito|anitos|anitoa|anyos)\b/', $n, $m)) {
             $meses = (($num[$m[1]] ?? (int) $m[1])) * 12;
+        }
+        // "Ya casi me cumple 6" (6859 1313): son años.
+        if ($meses === null && preg_match('/\bcumple\w*\s+(\d{1,2}|un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once)\b(?!\s*(mes|meses|dias?|semanas?|libras?|lbs?|kilos?|kg))/', $n, $m)) {
+            $v = $num[$m[1]] ?? ($m[1] === 'uno' ? 1 : (int) $m[1]);
+            if ($v >= 1 && $v <= 14) $meses = $v * 12;
         }
         // "Año y medio", "un año y medio", "2 años y medio", "medio año".
         if (preg_match('/\b(?:(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho)\s*)?(ano|anos|anio|anios|anito)\s+y\s+medio\b/', $n, $m)) {
@@ -1892,6 +1904,10 @@ trait GuionDiagrama
     private function dgTalla(string $texto, string $hola): void
     {
         $nR = Entender::normalizar($texto);
+        // "De 4kilo a 8" (6052 1373): la unidad va pegada al primer número. Se
+        // pasa al final ("4 a 8 kilo") para que lo vea el rango de abajo.
+        // Antes se tomaba 4 kg (8.8 lb → RN).
+        $nR = preg_replace('/\b(\d{1,3})\s*(kilos?|quilos?|kgs?|libras?|lbs?)\s*(a|-|hasta)\s*(\d{1,3})\b(?!\s*(kilos?|quilos?|kgs?|kg|libras?|lbs?|lb)\b)/', '$1 a $4 $2', $nR);
 
         // "De 37 a 64 libras", "de 13 a 24 libras": el rango de una talla tal
         // cual. Antes se tomaba el número mayor (64 lb → 8 a 14 años, 24 lb → L).

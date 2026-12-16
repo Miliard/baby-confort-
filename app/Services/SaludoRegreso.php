@@ -36,7 +36,7 @@ class SaludoRegreso
         // "¿Cómo le podemos servir?" (sonaba a robot: "Ya vino mi paquete,
         // muchas gracias" → "¡Hola! ¿Cómo le podemos servir?").
         $nS = \App\Services\Asistente\Entender::normalizar($t);
-        if (! str_contains($t, '?') && preg_match('/\b(gracias|comprobante|ya (me )?(vino|llego|llegaron|vinieron)|ya (lo |los )?recibi|recibido|le (comparto|envio|mando) (el )?(comprobante|pago)|ya le (pague|transferi|deposite))\b/', $nS)) return;
+        if (! str_contains($t, '?') && preg_match('/\b(gracias|comprobante|ya (me )?(vino|llego|llegaron|vinieron)|ya (lo |los )?recibi|ya (los |lo |las )?(retire|retiro|recogi|pase a (traer|retirar|recoger))|recibido|le (comparto|envio|mando) (el )?(comprobante|pago)|ya le (pague|transferi|deposite))\b/', $nS)) return;
         if ($tipo === 'image' && $t === '') {
             // Una foto sola (comprobante, captura): la ve el equipo.
             return;

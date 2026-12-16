@@ -32,6 +32,11 @@ class Entender
         // "Q percin", "prescio": precio mal escrito; "cuántos binem/bienen": vienen.
         $t = preg_replace('/\b(percin|percio|prescio|prezio|presi)(s?)\b/u', 'precio$2', $t);
         $t = preg_replace('/\b(binen|binem|bienen|bienem|vinen)\b/u', 'vienen', $t);
+        // "40lobra", "40 lbras": libras mal escrito. "Cal donsito": calzoncito.
+        // "Para 4_5": 4 a 5.
+        $t = preg_replace('/(\d)\s*(lobras?|lbras?|livras?|librs)\b/u', '$1 libras', $t);
+        $t = preg_replace('/\bcal (donsito|sonsito|zonsito|soncito|zoncito)(s?)\b/u', 'calzoncito$2', $t);
+        $t = preg_replace('/(\d)_(\d)/u', '$1 a $2', $t);
         // "y bale", "cuanto balen": vale mal escrito.
         $t = preg_replace('/\bbale\b/u', 'vale', $t);
         $t = preg_replace('/\bbalen\b/u', 'valen', $t);
@@ -131,15 +136,15 @@ class Entender
             // la S por la palabra "pequeña"). "UNA talla más pequeña" no: esa
             // es relativa y la ve dgTallaRelativa.
             'RN'   => ['/\b(la|el|cual es la|cual es el)\s+(talla\s+)?mas\s+(pequen[oa]|chiquit[oa]|chic[oa])\b/', '/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\b(resien|recien|resi?en)\s*na[cs]\w*\b/', '/\b(resien|recien) nadid\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
-            '8 A 14 AÑOS' => ['/\b8\s*(a|al|-)?\s*1[45]\b/', '/\bocho a (catorce|quince)\b/'],   // "talla especial" sola no: hay dos (4 a 7 y 8 a 14)
-            '4 A 7 AÑOS'  => ['/\b4\s*(a|al|-|\.|\/)?\s*7\b(?!\s*(\d|dias|horas|kilos|kg|libras|lb|lbs))/', '/\bcuatro a siete\b/', '/\b5\s*(a|al)\s*7\b(?!\s*(\d|dias|horas|libras|lb|kilos|kg))/'],
-            'XXXL' => ['/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
-            'XXL'  => ['/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
-            'XL'   => ['/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
+            '8 A 14 AÑOS' => ['/\b60\s*(a|al|-)\s*126\b/', '/\b8\s*(a|al|-)?\s*1[45]\b/', '/\bocho a (catorce|quince)\b/'],   // "talla especial" sola no: hay dos (4 a 7 y 8 a 14)
+            '4 A 7 AÑOS'  => ['/\b37\s*(a|al|-)\s*64\b/', '/\b4\s*(a|al|-|\.|\/)?\s*7\b(?!\s*(\d|dias|horas|kilos|kg|libras|lb|lbs))/', '/\bcuatro a siete\b/', '/\b5\s*(a|al)\s*7\b(?!\s*(\d|dias|horas|libras|lb|kilos|kg))/'],
+            'XXXL' => ['/\b39\s*(a|al|-)\s*55\b/', '/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
+            'XXL'  => ['/\b33\s*(a|al|-)\s*46\b/', '/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
+            'XL'   => ['/\b26\s*(a|al|-)\s*37\b/', '/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
             // "¿Qué precio tienen los pañales L?": la letra pegada a pañales/pampers.
-            'L'    => ['/\btallas? (l|g|grande)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(l|g)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(l|g)\b/', '*/\b(de|en|la) (l|g)\s*$/', '*/\b(el|la) de (l|g)\b/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
-            'M'    => ['/\btallas? (m|mediana|mediano)\b/', '/\btalla (es|seria|sera|que usa es) (la )?m\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?m\b/', '*/\b(de|en|la) m\s*$/', '*/\b(el|la) de m\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
-            'S'    => ['/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(s|p)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(s|p)\b/', '*/\b(de|en|la) (s|p)\s*$/', '*/\b(el|la) de (s|p)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
+            'L'    => ['/\b20\s*(a|al|-)\s*31\b/', '/\btallas? (l|g|grande)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(l|g)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(l|g)\b/', '*/\b(de|en|la) (l|g)\s*$/', '*/\b(el|la) de (l|g)\b/', '*/\bla (l|g)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (l|g)\b(?!\s+\w{3,})/'],
+            'M'    => ['/\b13\s*(a|al|-)\s*24\b/', '/\btallas? (m|mediana|mediano)\b/', '/\btalla (es|seria|sera|que usa es) (la )?m\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?m\b/', '*/\b(de|en|la) m\s*$/', '*/\b(el|la) de m\b/', '*/\b(mediana|mediano)\b/', '*/\bla m\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) m\b(?!\s+\w{3,})/'],
+            'S'    => ['/\b9\s*(a|al|-)\s*18\b/', '/\btallas? (s|p|pequena|pequeno|chiquita|chica)\b/', '/\btalla (es|seria|sera|que usa es) (la )?(s|p)\b/', '*/\b(usa|ocupa|utiliza|uso|ocupo|compro|le compro) (la )?(talla )?(s|p)\b/', '*/\b(de|en|la) (s|p)\s*$/', '*/\b(el|la) de (s|p)\b/', '*/\bla s\b/', '*/\b(pequena|pequeno|chiquita)\b/', '*/\b(panales|panal|pampers?|calzoncitos?|calzones) (s|p)\b(?!\s+\w{3,})/'],
         ];
 
         // Sueltas, solo en mensajes cortos: "m", "l", "g", "grande".
