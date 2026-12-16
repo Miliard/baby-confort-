@@ -47,7 +47,7 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        if ($panel->getId() !== 'admin') return true;
+        if ($panel->getId() !== 'admin') return ! (bool) ($this->solo_chat ?? false);
 
         return ! (bool) ($this->solo_chat ?? false);
     }
