@@ -1922,6 +1922,22 @@ trait GuionDiagrama
                     return;
                 }
             }
+            // "De 27 a 64 libras" (7672 6712): copió el rango de la 4 a 7
+            // (37–64) con un número mal. Si un extremo es igual y el otro
+            // está cerca, es esa talla (antes: 64 lb → 8 a 14).
+            $casi = [];
+            foreach ((array) config('tallas_peso', []) as $tk => $rango) {
+                if (preg_match('/(\d+)\s*[–-]\s*(\d+)\s*' . ($enKg ? 'kg' : 'lb') . '/u', (string) $rango, $rr)
+                    && (((int) $rr[1] === (int) $rg[1] && abs((int) $rr[2] - (int) $rg[3]) <= 10)
+                        || ((int) $rr[2] === (int) $rg[3] && abs((int) $rr[1] - (int) $rg[1]) <= 10))) $casi[] = $tk;
+            }
+            if (count($casi) === 1) {
+                $nombre = $casi[0];
+                foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === mb_strtoupper($casi[0])) $nombre = $td;
+                $this->dgAnotarTipo($texto);
+                $this->dgConTalla($nombre, $hola);
+                return;
+            }
             // "De 40 a 60 libras" (no es el rango de una talla): se toma el
             // punto medio (50 lb → XXXL). Antes se tomaba el mayor (60 → 8 a 14).
             $a = (float) $rg[1]; $b = (float) $rg[3];
