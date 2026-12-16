@@ -3100,6 +3100,24 @@ trait GuionDiagrama
             if ($lin) { $f->quitar('citada'); $this->dgDecir("Sí 😊 Son elásticos y se ajustan.\n" . implode("\n", $lin), 'opciones'); return; }
         }
 
+        // "La niña se ve delgada, entonces es pamper pequeño" (6106 6682):
+        // se le pregunta el peso y, como casi nunca lo saben, de una vez se le
+        // dice cuál es la talla anterior por si es delgadito (Wil).
+        if (preg_match('/\b(delgad\w*|flac\w*|flaquit\w*|delgadit\w*|menudit\w*|es (pequen|chiquit)\w* de cuerpo)\b/', $n0)
+            && ! Entender::peso($texto) && ! $this->dgTallas($texto)) {
+            $t0 = (string) (((array) $f->dato('tallas', []))[0] ?? '');
+            $orden = array_map('mb_strtoupper', (array) config('asistente.tallas', []));
+            $i = $t0 !== '' ? array_search(mb_strtoupper($t0), $orden, true) : false;
+            $ant = ($i !== false && $i > 0) ? $orden[$i - 1] : null;
+            $txt = 'Con gusto 😊 Lo que manda es el peso. ¿Sabe más o menos cuánto pesa?';
+            if ($ant && ($pl = $this->pesoDe($ant)) !== '') {
+                $txt .= "\n\nSi no lo sabe: la talla anterior es la *" . $this->bonita($ant) . '* (' . $pl . '). Si es delgadito(a), esa le puede quedar mejor. Si la quiere ver, escríbame *' . $this->bonita($ant) . '* 😊';
+            }
+            $f->quitar('citada');
+            $this->dgDecir($txt, 'opciones');
+            return;
+        }
+
         // "¿Los de noche se pueden poner de día?", "porque hace bastante pipí".
         if (preg_match('/\bnoche\b.*\b(de dia|en el dia|durante el dia|en la manana|cualquier hora)\b|\b(de dia|durante el dia)\b.*\bnoche\b/', $n0)
             && preg_match('/\b(puede|pueden|puedo|se les|sirven?|usar|poner)\b/', $n0)) {
