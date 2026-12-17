@@ -445,6 +445,18 @@ trait GuionDiagrama
             && ! $f->dato('municipio')
             && ($faq = Entender::respuesta($texto, (array) config('asistente.respuestas', []))) !== null
             && str_contains($faq, '{envio}')) {
+            // "Talla de 8 a 14 años, precio con envío" (7734 5798), "pesa 30
+            // libras, ¿hacen envíos?" (6121 3200): primero la talla (con
+            // precio) y después se le pregunta el municipio. Antes solo se le
+            // preguntaba el municipio y la talla se perdía.
+            if (in_array($paso, ['talla', 'peso'], true) && ($this->dgTallas($texto) || Entender::peso($texto))) {
+                $this->dgTalla($texto, $hola);
+                if ($f->dato('dpaso') === 'opciones') {
+                    $f->poner('volver_a', 'opciones');
+                    $this->dgDecir('📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe? 😊', 'muni_envio');
+                }
+                return;
+            }
             $f->poner('volver_a', $paso);
             $f->poner('pend_texto', mb_substr($texto, 0, 300));   // por si también pidió talla
             // Primero el municipio (es imprescindible); la leyenda va después,
@@ -3964,7 +3976,20 @@ trait GuionDiagrama
         $volver = (string) ($f->dato('volver_a') ?: 'talla');
         $m = Municipios::buscarEn($texto) ?: Municipios::aproximado($texto);
 
-        if (! $m || ! $this->ponerMunicipio($m)) {
+        // "El Salvador, departamento Cuscatlán" (7240 2095): solo dijo el
+        // departamento. Fuera de San Miguel el envío cuesta lo mismo en todo
+        // el departamento: se le da la leyenda (antes se quedaba sin respuesta).
+        $deptoOk = false;
+        if (! $m) {
+            $nT = Municipios::normalizar($texto);
+            foreach (Municipios::departamentos() as $d) {
+                $nd = trim(preg_replace('/\s+/u', ' ', preg_replace('/\b(de|del|el|la)\b/u', ' ', Municipios::normalizar($d))));
+                if ($nd === '' || str_contains($nd, 'san miguel')) continue;
+                if (preg_match('/\b' . preg_quote($nd, '/') . '\b/u', $nT)) { $deptoOk = true; $f->poner('depto_envio', $d); break; }
+            }
+        }
+
+        if (! $deptoOk && (! $m || ! $this->ponerMunicipio($m))) {
             if (! $m && $this->dgReiterarCobertura($texto, 'muni_envio')) return;
             if (! $m && ($this->dgTallas($texto) || Entender::peso($texto))) {
                 $f->quitar('volver_a', 'pend_texto');
