@@ -37,6 +37,10 @@ class SaludoRegreso
         // muchas gracias" → "¡Hola! ¿Cómo le podemos servir?").
         $nS = \App\Services\Asistente\Entender::normalizar($t);
         if (! str_contains($t, '?') && preg_match('/\b(gracias|comprobante|ya (me )?(vino|llego|llegaron|vinieron)|ya (lo |los )?recibi|ya (los |lo |las )?(retire|retiro|recogi|pase a (traer|retirar|recoger))|recibido|le (comparto|envio|mando) (el )?(comprobante|pago)|ya le (pague|transferi|deposite))\b/', $nS)) return;
+        // Pregunta por su pedido ("¿cuándo recibo el pedido?", "¿ya viene mi
+        // paquete?") (7051 5282): "¿Cómo le podemos servir?" no le contesta
+        // nada. Se queda en Sin leer para que lo veas vos.
+        if (preg_match('/\b(mi|el|su|del) (pedido|paquete|orden|encargo)\b|\b(cuando|a que hora|que dia|ya)\b.*\b(llega|llegan|llegaria|recib\w*|viene|vienen|traen|entregan|mandan|envian)\b/', $nS)) return;
         if ($tipo === 'image' && $t === '') {
             // Una foto sola (comprobante, captura): la ve el equipo.
             return;
