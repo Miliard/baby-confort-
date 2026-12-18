@@ -991,6 +991,7 @@ trait GuionDiagrama
                     return true;
                 }
             }
+            if ($pista) $this->f->poner('pista_edad', $pista);
             $this->dgDecir($hola . ($pista ? "Con {$edad} la mayoría usa talla {$pista}, pero lo que manda es el peso 😊 " : 'Lo que manda es el peso 😊 ')
                 . '¿Sabe más o menos cuánto pesa?', 'peso');
             return true;
@@ -2197,6 +2198,25 @@ trait GuionDiagrama
         if ($t = $this->dgTallas($texto)) { $this->dgConTalla($t[0], $hola . $this->dgNotaAlias($texto, $t[0])); return; }
         if ($p = Entender::peso($texto)) { $this->dgConPeso($p, $hola); return; }
         if (Entender::esCortesia($texto)) return;
+        // "Ummm no", "ay no sé" (7278 2418, 7629 9218): le dijimos qué tallas usa
+        // a esa edad y no sabe el peso. Lo que hacés vos: la más grande de las
+        // dos ("lo más seguro es XXL"), en vez de quedarse callado.
+        $nP = Entender::normalizar($texto);
+        if (($pistaE = (string) $this->f->dato('pista_edad', '')) !== ''
+            && preg_match('/^(\w+ )?(no|nop|nel|no se|no lo se|no se cuanto( pesa)?|no sabria|ni idea|la verdad no( se)?)( (la verdad|exactamente|bien|cuanto pesa|el peso))?$/', $nP)) {
+            $disp = array_map('mb_strtoupper', $this->tallasDisponibles());
+            $deEdad = array_values(array_filter(array_unique(array_map('mb_strtoupper', $this->dgTallas(str_replace('*', ' ', $pistaE)))), fn ($t) => in_array($t, $disp, true)));
+            if ($deEdad) {
+                $orden = array_map('mb_strtoupper', (array) config('asistente.tallas', []));
+                usort($deEdad, fn ($a, $b) => (array_search($a, $orden, true) ?: 0) <=> (array_search($b, $orden, true) ?: 0));
+                $t = end($deEdad);
+                $nombre = $t;
+                foreach ($this->tallasDisponibles() as $td) if (mb_strtoupper($td) === $t) $nombre = $td;
+                $this->f->quitar('pista_edad');
+                $this->dgConTalla($nombre, 'No se preocupe 😊 Para esa edad lo más seguro es la talla *' . $this->bonita($nombre) . "* 👇\n\n");
+                return;
+            }
+        }
         if ($this->dgSuelto($texto, 'peso')) return;
         // "Mi bebé es algo grande", "es gordito": no sabe el peso. Una vez se le
         // pide de otra forma (antes se pasaba a vos y se quedaba sin respuesta).
@@ -2267,6 +2287,7 @@ trait GuionDiagrama
                     $r = $this->guionRangoLb(mb_strtoupper($td));
                     if (preg_match('/^4\s*a\s*7/u', mb_strtolower($td)) && $r && $lb >= $r[0] && $lb <= $r[1]) {
                         $this->texto('👦 Como ya está grandecito, también tenemos la *talla especial ' . $this->bonita($td) . '* (calzoncito). Si la quiere ver, escríbame *4 a 7* 😊');
+                        $this->f->poner('ofrecio_especial', $td);
                         break;
                     }
                 }
@@ -3054,6 +3075,20 @@ trait GuionDiagrama
             }
         }
 
+        // Le ofrecimos la talla especial 4 a 7 ("si la quiere ver, escríbame
+        // 4 a 7") y dice "sí, me interesa" (7218 4925): se le muestra esa. Antes
+        // se tomaba como que elegía y se le preguntaba "¿de cuál le enviamos?".
+        if (($esp = (string) $f->dato('ofrecio_especial', '')) !== '') {
+            $nE = Entender::normalizar($texto);
+            if (! $this->dgTallas($texto) && $this->dgCantidadEn($texto) === null
+                && preg_match('/\b(si|me interesa|interesa|la quiero ver|quiero ver|muestre(mela)?|ensene(mela)?|mandemela|esa|la especial|talla especial)\b/', $nE)
+                && ! preg_match('/\b(opcion|la \d|el \d|xxxl|cinta|magic|de dia|de noche)\b/', $nE)) {
+                $f->quitar('ofrecio_especial', 'citada');
+                $this->dgConTalla($esp, '');
+                return;
+            }
+        }
+
         // "No entiendo eso de cinta", "¿qué es calzoncito?": pregunta qué es
         // cada tipo. Antes la palabra "cinta" se tomaba como que eligió cinta
         // y se le volvían a mandar todas las de cinta, sin explicarle nada.
@@ -3068,7 +3103,7 @@ trait GuionDiagrama
         // uno"): un carrito de varios productos lo armás vos. Antes se tomaba
         // solo la primera y la otra se perdía.
         $nv = Entender::normalizar($texto);
-        if (preg_match('/\bopcion(es)? \d+\s*(y|,|e)\s*(la |el |opcion )?\d+\b|\b(la|el) \d+ (y|e) (la|el) \d+\b|\btambien (este|ese|esta|esa|estos|esos|quiero|me (manda|envia)|de este|de ese|uno)\b|\b(uno|una) de cada (uno|una)\b/', $nv)
+        if (preg_match('/\bopcion(es)? \d+\s*(y|,|e)\s*(la |el |opcion )?\d+\b|\b(la|el) \d+ (y|e) (la|el) \d+\b|\btambien (este|ese|esta|esa|estos|esos|quiero|me (manda|envia)|de este|de ese|uno)\b|\b(uno|una|1) de cada\b|\bde cada (uno|una|opcion|presentacion)\b/', $nv)
             || (! str_contains($texto, '?') && preg_match('/\b(las dos opciones|me (llevo|manda|envia) (los|las) dos|quiero (los|las) dos|ambos)\b/', $nv))) {
             $f->quitar('citada');
             $this->pasarAWil('eligió más de una presentación', false);

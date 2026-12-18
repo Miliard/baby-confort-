@@ -36,6 +36,8 @@ class Entender
         // "Para 4_5": 4 a 5.
         $t = preg_replace('/(\d)\s*(lobras?|lbras?|livras?|librs|librss|libraas|libraz|libars|lirbas|librras)\b/u', '$1 libras', $t);
         $t = preg_replace('/\bcal (donsito|sonsito|zonsito|soncito|zoncito)(s?)\b/u', 'calzoncito$2', $t);
+        // "Calzoncillo": calzoncito.
+        $t = preg_replace('/\bcalzoncill(o|os)\b/u', 'calzoncito', $t);
         $t = preg_replace('/(\d)_(\d)/u', '$1 a $2', $t);
         // "y bale", "cuanto balen": vale mal escrito.
         $t = preg_replace('/\bbale\b/u', 'vale', $t);
@@ -138,7 +140,7 @@ class Entender
             'RN'   => ['/\b(la|el|cual es la|cual es el)\s+(talla\s+)?mas\s+(pequen[oa]|chiquit[oa]|chic[oa])\b/', '/\b(rn|nb|newborn)\b/', '/\brecien nac\w*\b/', '/\b(resien|recien|resi?en)\s*na[cs]\w*\b/', '/\b(resien|recien) nadid\w*\b/', '/\breci?en nacid\w*\b/', '/\btalla (rn|0|cero)\b/'],
             '8 A 14 AÑOS' => ['/\b60\s*(a|al|-)\s*126\b/', '/\b8\s*(a|al|-)?\s*1[45]\b/', '/\bocho a (catorce|quince)\b/'],   // "talla especial" sola no: hay dos (4 a 7 y 8 a 14)
             '4 A 7 AÑOS'  => ['/\b37\s*(a|al|-)\s*64\b/', '/\b4\s*(a|al|-|\.|\/)?\s*7\b(?!\s*(\d|dias|horas|kilos|kg|libras|lb|lbs))/', '/\bcuatro a siete\b/', '/\b5\s*(a|al)\s*7\b(?!\s*(\d|dias|horas|libras|lb|kilos|kg))/'],
-            'XXXL' => ['/\b39\s*(a|al|-)\s*55\b/', '/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
+            'XXXL' => ['/\btriple\s*x+\b/', '/\bxxx\b/', '/\b39\s*(a|al|-)\s*55\b/', '/\b(xxxl|3xl|xxxg|3xg)\b/', '/\btriple extra ?grande\b/'],
             'XXL'  => ['/\b33\s*(a|al|-)\s*46\b/', '/\b(xxl|2xl|xxg|2xg)\b/', '/\b(doble|extra) extra ?grande\b/'],
             'XL'   => ['/\b26\s*(a|al|-)\s*37\b/', '/\b(xl|xg|exel|equis ele)\b/', '/\bextra ?grande\b/'],
             // "¿Qué precio tienen los pañales L?": la letra pegada a pañales/pampers.
@@ -630,7 +632,7 @@ class Entender
         $n = static::normalizar($texto);
         if ($n === '') return true;
 
-        return (bool) preg_match('/^(ah |a |o |oh )?(gracias|grasias|gracia|muchas gracias|mil gracias|ok|okey|oki|okis|dale|va|vaya|valla|baya|vaya vaya|listo|perfecto|bueno|esta bien|genial|excelente|entendido|entiendo|comprendo|de acuerdo|asi es|aja|mmm+|(ja)+j?|(je)+j?|ijole|le agradezco|se lo agradezco|todo esta bien|gracias estare pendiente|por favor|porfavor|porfa|xfavor|ya le digo|ya le confirmo|ya le aviso|estare pendiente|en serio|que bien|que bueno|ya recibi)( (gracias|esta bien|muchas gracias|por favor))?$/', $n);
+        return (bool) preg_match('/^(ah |a |o |oh )?(gracias|grasias|gracia|muchas gracias|mil gracias|ok|okey|oki|okis|dale|va|vaya|valla|baya|vaya vaya|listo|perfecto|bueno|esta bien|genial|excelente|entendido|entiendo|comprendo|de acuerdo|asi es|aja|mmm+|(ja)+j?|(je)+j?|ijole|le agradezco|se lo agradezco|todo esta bien|gracias estare pendiente|por favor|porfavor|porfa|xfavor|ya le digo|ya le confirmo|ya le aviso|estare pendiente|en serio|que bien|que bueno|ya recibi|(que |q )?(lind|bonit|bell|chul|hermos|precios)[oa]s?( (quedan|se ven|estan|son))?)( (gracias|esta bien|muchas gracias|por favor))?$/', $n);
     }
 
     /** El texto que viene escrito de fábrica en el botón del anuncio. */

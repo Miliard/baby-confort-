@@ -3467,8 +3467,16 @@ class Asistente
             $ult = \App\Models\WaMensaje::where('conversacion_id', $this->conv->id)
                 ->where('direccion', 'saliente')->latest('id')->first(['texto', 'automatico', 'created_at']);
             if ($ult && $ult->automatico && trim((string) $ult->texto) === $t && $ult->created_at && $ult->created_at->gt(now()->subMinutes(15))) {
-                if ($this->f->estado !== 'wil') $this->pasarAWil('iba a repetir el mismo mensaje', false);
-                return;
+                // "Entonces hacen envío hasta acá, Ahuachapán" (6121 3200, 7542 8742):
+                // vuelve a preguntar por el envío. En vez de repetir la leyenda
+                // (y pasártelo), una vez se le confirma corto y se sigue.
+                if (str_contains($t, 'envío más barato') && ! $this->f->dato('envio_reconfirmado')) {
+                    $this->f->poner('envio_reconfirmado', true);
+                    $t = 'Sí 😊 Hasta allá le llega. El envío es de *$' . number_format((float) \App\Models\Setting::envio(), 2) . '*, lleve lo que lleve 🚚';
+                } else {
+                    if ($this->f->estado !== 'wil') $this->pasarAWil('iba a repetir el mismo mensaje', false);
+                    return;
+                }
             }
         } catch (\Throwable $e) {
         }
