@@ -177,6 +177,25 @@
             <div class="wa-filtros">
                 {{-- aria-pressed en los filtros: sin eso, un lector de pantalla
                      dice "Sin leer, botón" tanto si está puesto como si no. --}}
+                {{-- 📦 Pedidos, primero de todo (Wil). Es la etiqueta con el papel
+                     "pedido"; abajo, en la fila de etiquetas, ya no se repite. --}}
+                @php
+                    $etqPedido = $etqs->first(fn ($x) => ($x->rol ?? null) === 'pedido')
+                        ?? $etqs->first(fn ($x) => mb_strtolower(trim((string) $x->nombre)) === 'pedidos');
+                @endphp
+                @if($etqPedido)
+                    @php $e = $etqPedido; @endphp
+                    <button type="button" wire:click="filtrarPor({{ $e->id }})"
+                            wire:key="filtro-{{ $e->id }}"
+                            class="wa-fil {{ $filtroEtiqueta === $e->id ? 'on' : '' }}"
+                            style="--c:{{ $e->hex() }}"
+                            aria-pressed="{{ $filtroEtiqueta === $e->id ? 'true' : 'false' }}">
+                        {{ $e->nombre }}
+                        @if(($cuentas[$e->id] ?? 0) > 0)
+                            <span class="wa-fil-n">{{ $cuentas[$e->id] }}</span>
+                            @endif
+                        </button>
+                @endif
                 <button type="button" wire:click="alternarSinLeer"
                         class="wa-fil {{ $soloSinLeer ? 'on' : '' }}" style="--c:#e5695f"
                         aria-pressed="{{ $soloSinLeer ? 'true' : 'false' }}">
@@ -286,6 +305,7 @@
                      el carrusel. El método alternarSinResponder() sigue vivo. --}}
 
                 @foreach($etqs as $e)
+                    @continue($etqPedido && $e->id === $etqPedido->id)
                     <button type="button" wire:click="filtrarPor({{ $e->id }})"
                             wire:key="filtro-{{ $e->id }}"
                             class="wa-fil {{ $filtroEtiqueta === $e->id ? 'on' : '' }}"
