@@ -36,6 +36,8 @@ class Entender
         // "Para 4_5": 4 a 5.
         $t = preg_replace('/(\d)\s*(lobras?|lbras?|livras?|librs|librss|libraas|libraz|libars|lirbas|librras)\b/u', '$1 libras', $t);
         $t = preg_replace('/\bcal (donsito|sonsito|zonsito|soncito|zoncito)(s?)\b/u', 'calzoncito$2', $t);
+        // "De 23 a 30 kl": kilos.
+        $t = preg_replace('/(\d)\s*(kl|kls|kgr|kgrs|kilo)\b/u', '$1 kilos', $t);
         // "Calzoncillo": calzoncito.
         $t = preg_replace('/\bcalzoncill(o|os)\b/u', 'calzoncito', $t);
         $t = preg_replace('/(\d)_(\d)/u', '$1 a $2', $t);

@@ -2071,6 +2071,9 @@ trait GuionDiagrama
             // pregunta precio/información: se le pide la talla, no "¿en qué le
             // podemos servir?" (que no contesta lo que preguntó).
             if (preg_match('/\b(promocion\w*|oferta\w*|precios?|informacion|cuanto (cuesta|vale|sale)|que (cuesta|vale))\b/', Entender::normalizar($texto))) {
+                // "¿Qué cuestan los XL con cinta?" (6005 8866): ya dijo la talla;
+                // se le muestran, en vez de preguntarle la talla otra vez.
+                if ($this->dgTallas($texto)) { $this->dgTalla($texto, '¡Hola, buenas! 😊 '); return; }
                 $this->dgDecir('¡Hola, buenas! 😊 ¿Para qué talla o peso necesita la información?', 'talla');
                 return;
             }
@@ -3580,6 +3583,15 @@ trait GuionDiagrama
                     // contestar con los datos, se contesta; si no, a vos.
                     if ($this->dgUnaSolaInfo((string) optional(\App\Models\WaMensaje::where('conversacion_id', $this->conv->id)
                         ->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto)) return;
+                    // "Estos estarían bien" (7662 5412) viendo varias opciones: le
+                    // gustaron, pero no dijo cuál. Se le pregunta cuál, en vez de
+                    // pasártelo y dejarla sin respuesta.
+                    if (count($this->guionOpcionesVistas()) > 1 && ! $f->dato('pregunto_cual')
+                        && preg_match('/\b(estos|estas|esos|esas|este|esta|ese|esa)\b.*\b(bien|bonitos?|bonitas?|me gusta\w*|me sirve\w*)\b|\bme gusta\w* (estos|estas|esos|esas)\b/', $ultimo)) {
+                        $f->poner('pregunto_cual', true);
+                        $this->dgDecir('¡Con gusto! 😊 ¿Cuál de las opciones le gustó? Dígame el número de la opción 👆', 'opciones');
+                        return;
+                    }
                     $this->pasarAWil('IA: no está pidiendo todavía (' . $eligio . ') — ' . $porQue, false);
                     return;
                 }
