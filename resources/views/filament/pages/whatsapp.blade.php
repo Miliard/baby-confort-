@@ -193,8 +193,8 @@
                         {{ $e->nombre }}
                         @if(($cuentas[$e->id] ?? 0) > 0)
                             <span class="wa-fil-n">{{ $cuentas[$e->id] }}</span>
-                            @endif
-                        </button>
+                        @endif
+                    </button>
                 @endif
                 <button type="button" wire:click="alternarSinLeer"
                         class="wa-fil {{ $soloSinLeer ? 'on' : '' }}" style="--c:#e5695f"
