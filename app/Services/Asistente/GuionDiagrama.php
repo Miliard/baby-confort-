@@ -3574,6 +3574,25 @@ trait GuionDiagrama
             $ultimo = Entender::normalizar((string) optional(\App\Models\WaMensaje::where('conversacion_id', $this->conv->id)
                 ->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto);
             $obvio = (bool) preg_match('/^(la |el )?(opcion |numero |# ?)?\d{1,2}$|^(la |el )?(primer[oa]?|segund[oa]|tercer[oa]|cuart[oa])( opcion)?$/', trim($ultimo));
+            // "Este quiero", "estos estarían bien" viendo varias opciones y sin
+            // decir cuál (7662 5412). Wil: en cuanto dice que lo quiere, se le
+            // pregunta el municipio para cotizar el envío; después le da la
+            // leyenda y el chat pasa a vos (vos confirmás cuál y hacés la orden).
+            // No pasa por la IA ni se elige una opción a ciegas.
+            if (! $obvio && ! $f->dato('citada') && count($this->guionOpcionesVistas()) > 1
+                && preg_match('/\b(estos|estas|esos|esas|este|esta|ese|esa)\b/', $ultimo)
+                && ! preg_match('/\b(opcion|primer|segund|tercer|cuart|quint|\d)\b|\b(cinta|calzoncito|magic|jumbo|comfy|noche|dia)\b/', $ultimo)
+                && ! str_contains($ultimo, '?')) {
+                $f->quitar('citada');
+                if (! $f->dato('municipio')) {
+                    $f->poner('volver_a', 'opciones');
+                    $f->poner('vago_a_wil', true);
+                    $this->dgDecir('¡Con gusto! 😊 📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe?', 'muni_envio');
+                    return;
+                }
+                $this->pasarAWil('quiere comprar (dijo "' . mb_substr($ultimo, 0, 40) . '"): falta saber cuál opción', false);
+                return;
+            }
             $modo = \App\Services\SombraElegir::modo();
             if (! $obvio && $modo === 'decide') {
                 [$pide, $porQue] = \App\Services\SombraElegir::decidir($this->conv, $eligio);
@@ -3583,15 +3602,6 @@ trait GuionDiagrama
                     // contestar con los datos, se contesta; si no, a vos.
                     if ($this->dgUnaSolaInfo((string) optional(\App\Models\WaMensaje::where('conversacion_id', $this->conv->id)
                         ->where('direccion', 'entrante')->latest('id')->first(['texto']))->texto)) return;
-                    // "Estos estarían bien" (7662 5412) viendo varias opciones: le
-                    // gustaron, pero no dijo cuál. Se le pregunta cuál, en vez de
-                    // pasártelo y dejarla sin respuesta.
-                    if (count($this->guionOpcionesVistas()) > 1 && ! $f->dato('pregunto_cual')
-                        && preg_match('/\b(estos|estas|esos|esas|este|esta|ese|esa)\b.*\b(bien|bonitos?|bonitas?|me gusta\w*|me sirve\w*)\b|\bme gusta\w* (estos|estas|esos|esas)\b/', $ultimo)) {
-                        $f->poner('pregunto_cual', true);
-                        $this->dgDecir('¡Con gusto! 😊 ¿Cuál de las opciones le gustó? Dígame el número de la opción 👆', 'opciones');
-                        return;
-                    }
                     $this->pasarAWil('IA: no está pidiendo todavía (' . $eligio . ') — ' . $porQue, false);
                     return;
                 }
@@ -4089,6 +4099,14 @@ trait GuionDiagrama
         }
         if ($leyenda === '') $leyenda = '🚚 Envío: $' . number_format((float) $f->dato('envio'), 2) . ', hasta su casa o lugar de trabajo.';
         $this->dgDecir($leyenda, $volver);
+
+        // Vino de un "este quiero" sin decir cuál: ya tiene el envío; lo demás
+        // (cuál opción, datos y la orden) lo hacés vos.
+        if ($f->dato('vago_a_wil')) {
+            $f->quitar('vago_a_wil');
+            $this->pasarAWil('quiere comprar: ya se le dio el envío; falta saber cuál opción y hacer la orden', false);
+            return;
+        }
 
         // Si en el mismo mensaje del envío había pedido una talla, sus fotos.
         if ($volver === 'talla' && ($this->dgTallas($pend) || Entender::peso($pend))) $this->dgTalla($pend, '');
