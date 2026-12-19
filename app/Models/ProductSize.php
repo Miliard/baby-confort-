@@ -28,6 +28,7 @@ class ProductSize extends Model
      */
     protected static function booted(): void
     {
+        static::saved(fn () => static::$videosPorProducto = null);
         static::saving(function (ProductSize $s) {
             if ($s->isDirty('video_uso') && \App\Models\WaConversacion::columnaExiste('product_sizes', 'video_media_id')) {
                 $s->video_media_id = null;
@@ -47,14 +48,24 @@ class ProductSize extends Model
      * 🎬 La talla que tiene el video de cómo queda: esta, o si no, otra del
      * mismo producto (basta subirlo en una, como las fotos de uso).
      */
+    /** product_id => la talla con video (se arma una vez por pedido). */
+    private static ?array $videosPorProducto = null;
+
     public function videoFuente(): ?self
     {
         try {
             if (! \App\Models\WaConversacion::columnaExiste('product_sizes', 'video_uso')) return null;
             if (filled($this->video_uso ?? null)) return $this;
             if (! $this->product_id) return null;
-            return static::where('product_id', $this->product_id)->where('id', '!=', $this->id)
-                ->whereNotNull('video_uso')->where('video_uso', '!=', '')->orderBy('id')->first();
+            // Una sola consulta para todos los productos (antes era una por
+            // cada talla: 50 consultas cada vez que se abría un chat).
+            if (static::$videosPorProducto === null) {
+                static::$videosPorProducto = [];
+                foreach (static::whereNotNull('video_uso')->where('video_uso', '!=', '')->orderBy('id')->get() as $v) {
+                    static::$videosPorProducto[$v->product_id] ??= $v;
+                }
+            }
+            return static::$videosPorProducto[$this->product_id] ?? null;
         } catch (\Throwable $e) {
             return null;
         }

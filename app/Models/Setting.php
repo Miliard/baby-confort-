@@ -9,15 +9,22 @@ class Setting extends Model
     protected $fillable = ['key', 'value'];
     public $timestamps = true;
 
+    /** Lo ya leído en este pedido (el envío se pedía 5 veces por clic). */
+    private static array $leidos = [];
+
     public static function get(string $key, $default = null)
     {
-        $row = static::where('key', $key)->first();
-        return $row ? $row->value : $default;
+        if (! array_key_exists($key, static::$leidos)) {
+            $row = static::where('key', $key)->first();
+            static::$leidos[$key] = $row ? $row->value : null;
+        }
+        return static::$leidos[$key] ?? $default;
     }
 
     public static function put(string $key, $value): void
     {
         static::updateOrCreate(['key' => $key], ['value' => $value]);
+        unset(static::$leidos[$key]);
     }
 
     // Costo de envío configurable (por defecto 2.50)
