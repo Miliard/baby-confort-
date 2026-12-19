@@ -1461,38 +1461,50 @@
                      Con la llave, al cambiar de departamento Livewire da el
                      elemento por otro, Alpine lo arma de nuevo, y la lista
                      nace con los municipios que corresponden. --}}
-                <div class="wa-campo wa-busca"
+                {{-- wire:ignore: el panel se redibuja con cada mensaje que entra
+                     (en vivo). Sin esto, Livewire borraba la lista de opciones
+                     que arma Alpine mientras estabas escribiendo, y "se
+                     escondían las opciones". Al cambiar de departamento la llave
+                     cambia y el buscador se arma de nuevo igual. --}}
+                <div class="wa-campo wa-busca" wire:ignore
                      wire:key="muni-{{ $pedDepartamento ?: 'todos' }}"
                      x-data="{
                          abierto: false,
                          buscar: @js($pedMunicipio),
-
-                         /* El mapa entero, una sola vez. La lista que toca NO
-                            se calcula en el servidor y se congela acá dentro
-                            —eso era el error— sino que se elige del mapa
-                            leyendo el departamento de Livewire. Como $wire es
-                            reactivo, al cambiarlo esta lista cambia sola. */
                          porDepto: @js($this->municipiosPorDepartamento()),
-                         todos: @js($this->todosLosMunicipios()),
-
-                         get opciones() {
-                             const d = $wire.pedDepartamento;
-                             return (d && this.porDepto[d]) ? this.porDepto[d] : this.todos;
-                         },
 
                          limpio(s) {
                              return (s || '').toString().toLowerCase()
-                                 .normalize('NFD').replace(/[̀-ͯ]/g, '');
+                                 .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                          },
+                         /* Todos los municipios con su departamento: [{m, d}]. */
+                         get pares() {
+                             const r = [];
+                             for (const d in this.porDepto) for (const m of this.porDepto[d]) r.push({ m, d });
+                             return r;
+                         },
+                         /* Sin escribir: los del departamento elegido (o todos).
+                            Escribiendo: busca en TODOS los departamentos lo que
+                            CONTIENE lo escrito (sin mayúsculas ni tildes). Primero
+                            los del departamento elegido y los que empiezan así. */
                          get filtradas() {
                              const t = this.limpio(this.buscar).trim();
-                             if (t === '') return this.opciones;
-                             return this.opciones.filter(o => this.limpio(o).includes(t));
+                             const dep = $wire.pedDepartamento;
+                             if (t === '') {
+                                 return (dep && this.porDepto[dep]) ? this.porDepto[dep].map(m => ({ m, d: dep })) : this.pares;
+                             }
+                             const ok = this.pares.filter(p => this.limpio(p.m).includes(t));
+                             const peso = p => (p.d === dep ? 0 : 2) + (this.limpio(p.m).startsWith(t) ? 0 : 1);
+                             return ok.sort((x, y) => peso(x) - peso(y)).slice(0, 60);
                          },
-                         elegir(m) {
-                             this.buscar = m;
+                         elegir(p) {
+                             this.buscar = p.m;
                              this.abierto = false;
-                             $wire.set('pedMunicipio', m);
+                             /* Primero el departamento y después el municipio, en el
+                                mismo envío: así el municipio no se borra por no ser
+                                del departamento que estaba puesto. */
+                             if ($wire.pedDepartamento !== p.d) $wire.pedDepartamento = p.d;
+                             $wire.set('pedMunicipio', p.m);
                          }
                      }"
                      x-on:click.outside="abierto = false">
@@ -1504,15 +1516,18 @@
                            x-on:input="abierto = true"
                            x-on:keydown.escape="abierto = false"
                            x-on:keydown.enter.prevent="filtradas.length && elegir(filtradas[0])"
-                           x-on:blur="$wire.set('pedMunicipio', buscar)"
-                           placeholder="Tocá para ver la lista, o escribí para buscar"
+                           x-on:blur="if (buscar !== $wire.pedMunicipio) $wire.set('pedMunicipio', buscar)"
+                           placeholder="Escribí el municipio (ej. chapeltique) o tocá para ver la lista"
                            autocomplete="off">
 
                     <div class="wa-opciones" x-show="abierto" x-cloak>
-                        <template x-for="m in filtradas" :key="m">
+                        <template x-for="p in filtradas" :key="p.m + '|' + p.d">
                             <button type="button" class="wa-opcion"
-                                    x-text="m"
-                                    x-on:click="elegir(m)"></button>
+                                    x-on:mousedown.prevent=""
+                                    x-on:click="elegir(p)">
+                                <span x-text="p.m"></span>
+                                <span x-show="p.d !== $wire.pedDepartamento" x-text="' · ' + p.d" style="opacity:.6;font-size:12.5px"></span>
+                            </button>
                         </template>
 
                         <div class="wa-opcion-nada" x-show="filtradas.length === 0">
