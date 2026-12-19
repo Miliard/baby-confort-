@@ -294,9 +294,9 @@ trait GuionDiagrama
         // "¿Cuándo me llegaría?", "¿me lo traen mañana?", "¿a qué hora?": el
         // día y la hora los decís vos.
         if (preg_match('/\b(cuando|que dia|para que dia|a que hora|que hora|hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana)\b/', $n)
-            && preg_match('/\b(llega|llegan|llegaria|llegarian|llegara|llegaran|entrega|entregan|entregaria|entregarian|entregaran|traen|traeria|traerian|traer|traerme|traermelo|traermelos|vendria|vendrian|envian|enviarian|mandan|mandarian|recibiria|recibir|dejar|pasarian|lo tendria|los tendria)\b/', $n)
+            && preg_match('/\b(llega|llegan|llegaria|llegarian|llegara|llegaran|entrega|entregan|entregar|entregarmelo|entregarmelos|enviar|enviarmelo|mandar|mandarmelo|llevar|llevan|entregaria|entregarian|entregaran|traen|traeria|traerian|traer|traerme|traermelo|traermelos|vendria|vendrian|envian|enviarian|mandan|mandarian|recibiria|recibir|dejar|pasarian|lo tendria|los tendria)\b/', $n)
             && ! preg_match('/\b(cuando (tendran|van a tener|les llega|vuelven|entran|ingresan|hay))\b/', $n)) {
-            $this->pasarAWil('pregunta el día u hora de entrega', false);
+            $this->dgFechaEntrega('pregunta el día u hora de entrega', $paso, $hola);
             return;
         }
         // "Para el viernes se puede", "¿para mañana?", "para el sábado me lo
@@ -304,7 +304,7 @@ trait GuionDiagrama
         if ((preg_match('/\bpara (el |este |el otro |el proximo )?(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana|otra semana|la otra semana|la proxima semana|la otra quincena|la quincena)\b/', $n)
                 || preg_match('/\b(dentro de|en) (\d{1,2}|un|una|dos|tres|quince|ocho) (dias|semanas?|quincenas?)\b|\bpara (el|la) (\d{1,2}) de (diciembre|enero|este mes|la semana)\b/', $n))
             && (str_contains($texto, '?') || preg_match('/\b(se puede|puede|podria|podrian|seria|serian|me lo|me los|lo tendria|los tendria|quiero|quisiera|ocupo|necesito|lo ocupo|los ocupo|reservar|reserva|aparta|apartar|pedido|mandar|enviar|envie|mande)\b/', $n) || mb_strlen($n) <= 30)) {
-            $this->pasarAWil('pregunta o pide un día de entrega', false);
+            $this->dgFechaEntrega('pregunta o pide un día de entrega', $paso, $hola);
             return;
         }
 
@@ -808,6 +808,25 @@ trait GuionDiagrama
      * Lo que dice fuera de lo que se le preguntó, pero que tiene respuesta
      * clara (sacado de los chats reales). True si lo atendió.
      */
+    /**
+     * "¿Para cuándo lo pueden entregar?" (7993 8972). Wil: la fecha no se puede
+     * calcular sin saber de dónde es, así que lo primero es el municipio (que
+     * además sirve para cotizar el envío). Se le pregunta, se le da la leyenda
+     * del envío y el chat pasa a vos con el municipio ya sabido. Si el municipio
+     * ya se sabe, pasa a vos directo.
+     */
+    private function dgFechaEntrega(string $motivo, string $paso, string $hola): void
+    {
+        $f = $this->f;
+        if (! $f->dato('municipio') && ! in_array($paso, ['muni_envio', 'municipio', 'colonia', 'datos', 'datos_conf', 'telefono', 'orden'], true)) {
+            $f->poner('volver_a', in_array($paso, ['talla', 'peso', 'unidad', 'opciones', 'sugerencia', 'cantidad_item'], true) ? $paso : 'opciones');
+            $f->poner('fecha_a_wil', $motivo);
+            $this->dgDecir(trim($hola . '📦 ¡Con gusto! 😊 Para decirle cuándo le llega y cotizarle el envío, ¿de qué municipio nos escribe?'), 'muni_envio');
+            return;
+        }
+        $this->pasarAWil($motivo, false);
+    }
+
     private function dgSuelto(string $texto, string $paso, string $hola = ''): bool
     {
         $f = $this->f;
@@ -4102,6 +4121,13 @@ trait GuionDiagrama
 
         // Vino de un "este quiero" sin decir cuál: ya tiene el envío; lo demás
         // (cuál opción, datos y la orden) lo hacés vos.
+        // Había preguntado para cuándo le llega: con el municipio ya sabido, la
+        // fecha se la das vos.
+        if (($fechaMotivo = (string) $f->dato('fecha_a_wil', '')) !== '') {
+            $f->quitar('fecha_a_wil', 'vago_a_wil');
+            $this->pasarAWil($fechaMotivo . ' — ya se le dio el envío; falta decirle la fecha', false);
+            return;
+        }
         if ($f->dato('vago_a_wil')) {
             $f->quitar('vago_a_wil');
             $this->pasarAWil('quiere comprar: ya se le dio el envío; falta saber cuál opción y hacer la orden', false);
