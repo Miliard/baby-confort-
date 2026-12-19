@@ -20,6 +20,76 @@ class RespaldoController extends Controller
     }
 
     /**
+     * 🗄️ Copia completa de la base de datos, comprimida (.sql.gz), para la
+     * computadora de Wil. Railway no hace respaldos de la base en este plan:
+     * esta es la copia de seguridad de pedidos, guías, clientes y chats.
+     *
+     * Se arma al vuelo, tabla por tabla y de a tandas (no carga todo en
+     * memoria), y se manda comprimida mientras se arma. Se deja afuera lo que
+     * no sirve para recuperar nada: la caché, los candados y las sesiones.
+     * Para restaurar: mysql -u USUARIO -p BASE < archivo.sql (después de descomprimir).
+     */
+    public function base(Request $r)
+    {
+        $this->revisarClave($r);
+        @set_time_limit(0);
+        @ini_set('memory_limit', '512M');
+
+        $fuera = ['cache', 'cache_locks', 'sessions'];
+        $nombre = 'baby-confort-' . now('America/El_Salvador')->format('Y-m-d_Hi') . '.sql.gz';
+
+        return response()->stream(function () use ($fuera) {
+            $pdo = \Illuminate\Support\Facades\DB::connection()->getPdo();
+            $z = deflate_init(ZLIB_ENCODING_GZIP, ['level' => 6]);
+            $out = function (string $t) use ($z) { echo deflate_add($z, $t, ZLIB_NO_FLUSH); };
+
+            $out("-- Baby-Confort: copia de la base de datos\n-- " . now('America/El_Salvador')->toDateTimeString() . " (hora de El Salvador)\n\n");
+            $out("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n\n");
+
+            $tablas = array_map(fn ($x) => array_values((array) $x)[0], \Illuminate\Support\Facades\DB::select('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"'));
+            foreach ($tablas as $t) {
+                if (in_array($t, $fuera, true)) continue;
+                $crear = (array) \Illuminate\Support\Facades\DB::selectOne('SHOW CREATE TABLE `' . $t . '`');
+                $out("DROP TABLE IF EXISTS `{$t}`;\n" . (array_values($crear)[1] ?? '') . ";\n\n");
+
+                // De a 1000 filas, por la llave primaria si tiene "id" (rápido) o por desplazamiento.
+                $tieneId = \Illuminate\Support\Facades\Schema::hasColumn($t, 'id');
+                $ultimo = null; $desde = 0;
+                while (true) {
+                    $q = \Illuminate\Support\Facades\DB::table($t);
+                    if ($tieneId) {
+                        if ($ultimo !== null) $q->where('id', '>', $ultimo);
+                        $filas = $q->orderBy('id')->limit(1000)->get();
+                    } else {
+                        $filas = $q->offset($desde)->limit(1000)->get();
+                        $desde += 1000;
+                    }
+                    if ($filas->isEmpty()) break;
+                    $vals = [];
+                    foreach ($filas as $f) {
+                        $f = (array) $f;
+                        if ($tieneId) $ultimo = $f['id'];
+                        $vals[] = '(' . implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), $f)) . ')';
+                    }
+                    $cols = '`' . implode('`,`', array_keys((array) $filas->first())) . '`';
+                    $out("INSERT INTO `{$t}` ({$cols}) VALUES\n" . implode(",\n", $vals) . ";\n");
+                    if (count($vals) < 1000) break;
+                    if (function_exists('ob_get_level') && ob_get_level() > 0) @ob_flush();
+                    flush();
+                }
+                $out("\n");
+            }
+            $out("SET FOREIGN_KEY_CHECKS=1;\nSET UNIQUE_CHECKS=1;\n-- fin\n");
+            echo deflate_add($z, '', ZLIB_FINISH);
+        }, 200, [
+            'Content-Type' => 'application/gzip',
+            'Content-Disposition' => 'attachment; filename="' . $nombre . '"',
+            'X-Accel-Buffering' => 'no',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    /**
      * Foto del momento de los chats: nombre, teléfono y en qué etiqueta está
      * cada uno (Pedidos, Preparados…). Entran los que tienen alguna etiqueta y
      * los que tuvieron mensajes en los últimos 7 días. Se pide entera cada vez.

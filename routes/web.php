@@ -85,6 +85,9 @@ Route::post('/respaldo/prioridades', [\App\Http\Controllers\RespaldoController::
     ->name('respaldo.prioridades');
 Route::get('/respaldo/etiquetas', [\App\Http\Controllers\RespaldoController::class, 'etiquetas'])
     ->middleware('throttle:20,1')->name('respaldo.etiquetas');
+// 🗄️ Copia completa de la base (.sql.gz), una vez al día desde la computadora de Wil.
+Route::get('/respaldo/base', [\App\Http\Controllers\RespaldoController::class, 'base'])
+    ->middleware('throttle:6,60')->name('respaldo.base');
 
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/chat/push-clave',   [\App\Http\Controllers\PushController::class, 'clave'])->name('push.clave');
