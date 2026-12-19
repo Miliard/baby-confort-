@@ -1348,6 +1348,60 @@
     })();
 </script>
 
+<script>
+    /* ⚡ Fase 2: la lista de chats que no cambió no se vuelve a dibujar.
+       Si el servidor la manda vacía con data-igual, se deja la que ya está
+       (con su scroll). Y el chat abierto se marca acá, al instante, porque en
+       ese caso la lista no viene del servidor. */
+    (function () {
+        if (window.__waListaIgual) return;
+        window.__waListaIgual = true;
+
+        function marcarAbierta(id) {
+            var lista = document.querySelector('.wa-lista');
+            if (!lista) return;
+            lista.querySelectorAll('.wa-item.on').forEach(function (el) {
+                if (el.getAttribute('wire:key') !== 'conv-' + id) el.classList.remove('on');
+            });
+            if (id) {
+                var it = lista.querySelector('[wire\\:key="conv-' + id + '"]');
+                if (it) it.classList.add('on');
+            }
+        }
+
+        // Al tocar un chat: se marca ya, sin esperar al servidor.
+        document.addEventListener('click', function (e) {
+            var it = e.target && e.target.closest ? e.target.closest('.wa-lista .wa-item') : null;
+            if (!it) return;
+            if (e.target.closest('.wa-clavo, .wa-leido, .wa-cal-listo, .wa-sel')) return;
+            if (document.querySelector('.wa-lista .wa-sel')) return;   // modo "marcar leídos": no abre
+            var k = (it.getAttribute('wire:key') || '').replace('conv-', '');
+            if (k) marcarAbierta(k);
+        }, true);
+
+        function enganchar() {
+            if (!window.Livewire || !window.Livewire.hook) return false;
+            window.Livewire.hook('morph.updating', function (p) {
+                var el = p.el, to = p.toEl;
+                if (!el || !el.classList || !el.classList.contains('wa-lista')) return;
+                if (to && to.hasAttribute && to.hasAttribute('data-igual')) p.skipChildren();
+            });
+            window.Livewire.hook('morphed', function () {
+                var wa = document.querySelector('.wa[data-abierta]');
+                if (wa) marcarAbierta(wa.getAttribute('data-abierta'));
+            });
+            // Le avisa al servidor que este navegador ya sabe quedarse con la
+            // lista: hasta que no lo dice, el servidor la manda siempre entera.
+            window.Livewire.hook('component.init', function (p) {
+                var c = p && p.component;
+                if (c && c.name === 'app.filament.pages.whatsapp' && c.$wire) c.$wire.listaParcialOk = true;
+            });
+            return true;
+        }
+        if (!enganchar()) document.addEventListener('livewire:init', enganchar);
+    })();
+</script>
+
 @if(\App\Services\PushEnVivo::activo())
 {{-- ⚡ En vivo con Pusher: cuando entra o sale un mensaje, Pusher avisa y el
      panel se actualiza al instante. La revisión cada 30 s queda de respaldo

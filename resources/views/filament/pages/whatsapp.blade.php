@@ -26,7 +26,7 @@
      eso el globo aparece al instante en vez de después de la espera. --}}
 <div class="bc-velo" wire:ignore onclick="document.documentElement.classList.remove('wa--cajon')"></div>
 @php $enVivo = \App\Services\PushEnVivo::activo(); @endphp
-<div class="wa {{ $abierta ? 'wa--abierta' : '' }}" @if($enVivo) wire:poll.30s="latir" @else wire:poll.3s="latir" @endif
+<div class="wa {{ $abierta ? 'wa--abierta' : '' }}" data-abierta="{{ $abierta }}" @if($enVivo) wire:poll.30s="latir" @else wire:poll.3s="latir" @endif
      x-on:wa-despachar.window="$wire.despachar($event.detail.id)">
 
     {{-- ═══ IZQUIERDA: las conversaciones ═══ --}}
@@ -331,7 +331,11 @@
             @endif
         </div>
 
-        <div class="wa-lista">
+        {{-- ⚡ Si la lista no cambió, va vacía y el navegador se queda con la suya
+             (ver listaIgual() en la página y morph.updating en los scripts). --}}
+        @php $listaIgual = $this->listaIgual(); @endphp
+        <div class="wa-lista" @if($listaIgual) data-igual="1" @endif>
+            @unless($listaIgual)
             @if($modoSeleccion)
                 <div class="wa-selbar">
                     <b>{{ count($seleccion) }} marcados</b>
@@ -499,6 +503,7 @@
                     @endif
                 </div>
             @endif
+            @endunless
         </div>
     </div>
 

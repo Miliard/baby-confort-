@@ -1184,6 +1184,50 @@ class Whatsapp extends Page
      * mismo: no se arma el HTML, no se manda, no se toca el navegador. El
      * noventa y pico por ciento de los latidos no hacen nada.
      */
+    // ── ⚡ Fase 2: la lista de chats solo se vuelve a mandar si cambió ──────
+    // Al abrir un chat (o al refrescarse por un mensaje de OTRO lado) la lista
+    // de la izquierda casi nunca cambia, pero se armaba y se mandaba entera
+    // (~185 KB y varias consultas). Ahora se calcula una huella barata de lo
+    // que la lista muestra; si es la misma que la última vez, la lista va vacía
+    // con data-igual y el navegador se queda con la que ya tiene (ver el gancho
+    // morph.updating en whatsapp-scripts). Ante cualquier duda, se manda entera:
+    // la huella incluye el minuto, así que a lo sumo se refresca cada 60 s.
+    public string $huellaLista = '';
+    public bool $listaParcialOk = false;   // lo pone el navegador cuando ya tiene el gancho
+
+    public function listaIgual(): bool
+    {
+        if (! $this->listaParcialOk) return false;
+        $h = $this->huellaListaActual();
+        if ($h !== '' && $h === $this->huellaLista) return true;
+        $this->huellaLista = $h;
+        return false;
+    }
+
+    private function huellaListaActual(): string
+    {
+        try {
+            $estado = [];
+            foreach (['buscar', 'filtroEtiqueta', 'soloSinLeer', 'soloSinResponder', 'soloCalientes', 'soloPrioridad',
+                      'sinLeerPorIa', 'modoSeleccion', 'seleccion', 'limiteLista', 'filtroDia', 'horaDesde', 'horaHasta'] as $prop) {
+                if (property_exists($this, $prop)) $estado[$prop] = $this->{$prop};
+            }
+            $conv = WaConversacion::selectRaw('MAX(updated_at) AS u, COUNT(*) AS n')->first();
+            $etq = \Illuminate\Support\Facades\DB::table('wa_conversacion_etiqueta')->count();
+            return md5(json_encode([
+                $this->huellaActual(),
+                $estado,
+                (string) ($conv->u ?? ''), (int) ($conv->n ?? 0), $etq,
+                $this->soloPrioridad ? $this->prioridades() : null,
+                $this->soloCalientes ? array_keys($this->calientes()) : null,
+                $this->iaActiva() ? $this->iaMapaLista() : null,
+                intdiv(time(), 60),
+            ]));
+        } catch (\Throwable $e) {
+            return '';   // ante la duda, se manda entera
+        }
+    }
+
     // ── ⚡ Memoria de una sola pasada de dibujo ─────────────────────────────
     // Varias cosas se piden 2 a 5 veces al armar la pantalla (prioridades,
     // chat abierto, fijados, IA…), y cada vez era otra consulta. Mientras se
