@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Railway/Heroku terminan TLS en un proxy: confiar en el para detectar https
         $middleware->trustProxies(at: '*');
+        // ⏱️ Medir cuánto tarda el servidor (encabezado Server-Timing, solo con sesión).
+        $middleware->web(append: [\App\Http\Middleware\TiemposServidor::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

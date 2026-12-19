@@ -190,6 +190,11 @@ class Whatsapp extends Page
      */
     public function prioridades(): array
     {
+        return $this->memo('prioridades', fn () => $this->prioridadesCalc());
+    }
+
+    private function prioridadesCalc(): array
+    {
         if ($this->prioridadCache !== null) return $this->prioridadCache;
         $p = \Illuminate\Support\Facades\Cache::get('prioridad:wil');
         if (! is_array($p) || empty($p['chats'])) return $this->prioridadCache = [];
@@ -212,12 +217,22 @@ class Whatsapp extends Page
 
     public function prioridadGenerada(): ?string
     {
+        return $this->memo('prioridadGenerada', fn () => $this->prioridadGeneradaCalc());
+    }
+
+    private function prioridadGeneradaCalc(): ?string
+    {
         $p = \Illuminate\Support\Facades\Cache::get('prioridad:wil');
         return is_array($p) && ! empty($p['generado']) ? \Carbon\Carbon::createFromTimestamp((int) $p['generado'])->timezone('America/El_Salvador')->format('d/m H:i') : null;
     }
 
     /** ¿Se ve el botón "⭐ Ordenar con IA"? (administrador y clave puesta) */
     public function puedeOrdenarIa(): bool
+    {
+        return $this->memo('puedeOrdenarIa', fn () => $this->puedeOrdenarIaCalc());
+    }
+
+    private function puedeOrdenarIaCalc(): bool
     {
         $u = auth()->user();
         return $u && ! (bool) ($u->solo_chat ?? false) && \App\Services\IaOrdenar::disponible();
@@ -953,6 +968,11 @@ class Whatsapp extends Page
     /** Los fijados del chat abierto, el último fijado primero. */
     public function mensajesFijados()
     {
+        return $this->memo('mensajesFijados', fn () => $this->mensajesFijadosCalc());
+    }
+
+    private function mensajesFijadosCalc()
+    {
         if (! static::hayMensajesFijados() || ! $this->abierta) return collect();
 
         try {
@@ -964,6 +984,11 @@ class Whatsapp extends Page
     }
 
     public function conversacion(): ?WaConversacion
+    {
+        return $this->memo('conversacion', fn () => $this->conversacionCalc());
+    }
+
+    private function conversacionCalc(): ?WaConversacion
     {
         if (! $this->abierta) return null;
 
@@ -1159,6 +1184,27 @@ class Whatsapp extends Page
      * mismo: no se arma el HTML, no se manda, no se toca el navegador. El
      * noventa y pico por ciento de los latidos no hacen nada.
      */
+    // ── ⚡ Memoria de una sola pasada de dibujo ─────────────────────────────
+    // Varias cosas se piden 2 a 5 veces al armar la pantalla (prioridades,
+    // chat abierto, fijados, IA…), y cada vez era otra consulta. Mientras se
+    // dibuja, se calculan una sola vez. Las acciones (antes del dibujo) siguen
+    // calculando en vivo, así ven siempre el dato fresco.
+    private array $memoRender = [];
+    private bool $enRender = false;
+
+    public function rendering($view, $data): void
+    {
+        $this->memoRender = [];
+        $this->enRender = true;
+    }
+
+    private function memo(string $clave, \Closure $calc)
+    {
+        if (! $this->enRender) return $calc();
+        if (! array_key_exists($clave, $this->memoRender)) $this->memoRender[$clave] = $calc();
+        return $this->memoRender[$clave];
+    }
+
     public function latir(): void
     {
         $this->rescatarAtascados();
@@ -1220,6 +1266,11 @@ class Whatsapp extends Page
      */
     public function iaActiva(): bool
     {
+        return $this->memo('iaActiva', fn () => $this->iaActivaCalc());
+    }
+
+    private function iaActivaCalc(): bool
+    {
         // APAGADA (Wil, 07/12): sin sugerencias, sin urgencias, sin la línea de
         // la IA en "Sin leer". Todo eso vuelve con IA_PANEL=true en Railway.
         // (El botón "Crear orden" sigue leyendo el chat con IA: es aparte.)
@@ -1230,6 +1281,11 @@ class Whatsapp extends Page
     }
 
     public function iaGeneral(): bool
+    {
+        return $this->memo('iaGeneral', fn () => $this->iaGeneralCalc());
+    }
+
+    private function iaGeneralCalc(): bool
     {
         return \App\Services\IaSugerencia::generalEncendido((int) auth()->id());
     }
@@ -1334,6 +1390,11 @@ class Whatsapp extends Page
     protected ?array $urgentesCache = null;
 
     public function urgentesIa(): array
+    {
+        return $this->memo('urgentesIa', fn () => $this->urgentesIaCalc());
+    }
+
+    private function urgentesIaCalc(): array
     {
         if ($this->urgentesCache !== null) return $this->urgentesCache;
         return $this->urgentesCache = $this->calcularUrgentes();
@@ -2565,6 +2626,11 @@ class Whatsapp extends Page
     public function cerrarEstado(): void { $this->estadoAbierto = false; }
 
     public function estadosActivos()
+    {
+        return $this->memo('estadosActivos', fn () => $this->estadosActivosCalc());
+    }
+
+    private function estadosActivosCalc()
     {
         return \App\Models\EstadoDia::activos();
     }
