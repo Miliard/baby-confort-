@@ -46,7 +46,7 @@ class RespaldoController extends Controller
             $out("-- Baby-Confort: copia de la base de datos\n-- " . now('America/El_Salvador')->toDateTimeString() . " (hora de El Salvador)\n\n");
             $out("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n\n");
 
-            $tablas = array_map(fn ($x) => array_values((array) $x)[0], \Illuminate\Support\Facades\DB::select('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"'));
+            $tablas = array_map(fn ($x) => array_values((array) $x)[0], \Illuminate\Support\Facades\DB::select("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'"));
             foreach ($tablas as $t) {
                 if (in_array($t, $fuera, true)) continue;
                 $crear = (array) \Illuminate\Support\Facades\DB::selectOne('SHOW CREATE TABLE `' . $t . '`');
