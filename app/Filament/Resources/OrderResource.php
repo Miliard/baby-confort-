@@ -59,6 +59,7 @@ class OrderResource extends Resource
                 Forms\Components\Select::make('departamento')->label('Departamento')
                     ->options(fn () => array_combine(array_keys(config('municipios_sv', [])), array_keys(config('municipios_sv', []))))
                     ->searchable()->live()->dehydrated(false)
+                    ->getSearchResultsUsing(fn (?string $search) => \App\Services\Municipios::calzan(array_keys(config('municipios_sv', [])), $search))
                     ->visible(fn (string $operation) => $operation === 'create')
                     ->afterStateUpdated(fn (\Filament\Forms\Set $set) => $set('municipio_nombre', null)),
                 Forms\Components\Select::make('municipio_nombre')->label('Municipio')
@@ -67,6 +68,7 @@ class OrderResource extends Resource
                         return $m ? array_combine($m, $m) : [];
                     })
                     ->searchable()->live()->dehydrated(false)
+                    ->getSearchResultsUsing(fn (?string $search, \Filament\Forms\Get $get) => \App\Services\Municipios::calzan(config('municipios_sv', [])[$get('departamento')] ?? array_merge(...array_values(config('municipios_sv', []))), $search))
                     ->placeholder('Elige primero el departamento')
                     ->visible(fn (string $operation) => $operation === 'create')
                     ->afterStateUpdated(function ($state, \Filament\Forms\Get $get, \Filament\Forms\Set $set) {

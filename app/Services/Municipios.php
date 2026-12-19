@@ -12,6 +12,31 @@ namespace App\Services;
 class Municipios
 {
     /** Sin tildes, sin mayúsculas y sin espacios de más, para poder comparar. */
+    /**
+     * Para los buscadores de departamento y municipio de los formularios:
+     * los que CONTIENEN lo escrito, sin importar mayúsculas ni tildes
+     * ("chap" → Chapeltique; "ahuachapan" → Ahuachapán). Primero los que
+     * empiezan así. Antes el buscador era "parecido" (difuso): con "chap"
+     * salían Carolina, Moncagua… y no se encontraba lo que uno buscaba.
+     *
+     * @param  array<int,string>  $lista
+     * @return array<string,string>
+     */
+    public static function calzan(array $lista, ?string $q): array
+    {
+        $t = static::normalizar($q);
+        $lista = array_values(array_unique(array_map('strval', $lista)));
+        if ($t === '') return array_combine($lista, $lista) ?: [];
+        $empiezan = []; $contienen = [];
+        foreach ($lista as $op) {
+            $n = static::normalizar($op);
+            if (str_starts_with($n, $t) || preg_match('/\b' . preg_quote($t, '/') . '/u', $n)) $empiezan[] = $op;
+            elseif (str_contains($n, $t)) $contienen[] = $op;
+        }
+        $r = array_merge($empiezan, $contienen);
+        return $r ? array_combine($r, $r) : [];
+    }
+
     public static function normalizar(?string $texto): string
     {
         $t = trim(mb_strtolower((string) $texto));

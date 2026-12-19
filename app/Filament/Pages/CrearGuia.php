@@ -518,6 +518,7 @@ class CrearGuia extends Page implements HasForms
             Forms\Components\Select::make('departamento')->label('4. Departamento')
                 ->options(fn () => array_combine(array_keys(config('municipios_sv', [])), array_keys(config('municipios_sv', []))))
                 ->searchable()->live()->required()
+                ->getSearchResultsUsing(fn (?string $search) => \App\Services\Municipios::calzan(array_keys(config('municipios_sv', [])), $search))
                 ->afterStateUpdated(fn (Forms\Set $set) => $set('municipio', null)),
 
             Forms\Components\Select::make('municipio')->label('5. Municipio')
@@ -525,7 +526,8 @@ class CrearGuia extends Page implements HasForms
                     $m = config('municipios_sv', [])[$get('departamento')] ?? [];
                     return $m ? array_combine($m, $m) : [];
                 })
-                ->searchable()->required()->placeholder('Elige primero el departamento'),
+                ->searchable()->required()->placeholder('Elige primero el departamento')
+                ->getSearchResultsUsing(fn (?string $search, \Filament\Forms\Get $get) => \App\Services\Municipios::calzan(config('municipios_sv', [])[$get('departamento')] ?? array_merge(...array_values(config('municipios_sv', []))), $search)),
 
             Forms\Components\Textarea::make('direccion')->label('6. Dirección')->rows(2)->required(),
             Forms\Components\Textarea::make('descripcion')->label('7. Qué lleva el paquete')->rows(2)->required()

@@ -35,12 +35,14 @@ class ClienteResource extends Resource
             Forms\Components\TextInput::make('nombre')->label('Nombre'),
             Forms\Components\Select::make('departamento')->label('Departamento')
                 ->options(fn () => array_combine(array_keys(config('municipios_sv', [])), array_keys(config('municipios_sv', []))))
-                ->searchable()->live(),
+                ->searchable()->live()
+                ->getSearchResultsUsing(fn (?string $search) => \App\Services\Municipios::calzan(array_keys(config('municipios_sv', [])), $search)),
             Forms\Components\Select::make('municipio')->label('Municipio')
                 ->options(function (Forms\Get $get) {
                     $m = config('municipios_sv', [])[$get('departamento')] ?? [];
                     return $m ? array_combine($m, $m) : [];
-                })->searchable(),
+                })->searchable()
+                ->getSearchResultsUsing(fn (?string $search, \Filament\Forms\Get $get) => \App\Services\Municipios::calzan(config('municipios_sv', [])[$get('departamento')] ?? array_merge(...array_values(config('municipios_sv', []))), $search)),
             Forms\Components\Textarea::make('direccion')->label('Dirección')->rows(2)->columnSpanFull(),
         ])->columns(2);
     }
