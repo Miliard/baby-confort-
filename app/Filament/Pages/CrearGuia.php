@@ -571,6 +571,28 @@ class CrearGuia extends Page implements HasForms
     }
 
     /** Sube una guía de la lista al formulario para corregirla. */
+    /** tel (últimos 8) => id de su chat. Se arma una sola vez por pedido. */
+    private ?array $chatsPorTel = null;
+
+    /** 💬 Enlace directo al chat de WhatsApp del cliente de esa guía. */
+    public function chatUrl(?string $tel): ?string
+    {
+        $t = substr(preg_replace('/\D/', '', (string) $tel), -8);
+        if (strlen($t) < 8) return null;
+        if ($this->chatsPorTel === null) {
+            $this->chatsPorTel = [];
+            try {
+                foreach (\App\Models\WaConversacion::orderBy('id')->get(['id', 'telefono']) as $c) {
+                    $k = substr(preg_replace('/\D/', '', (string) $c->telefono), -8);
+                    if ($k !== '') $this->chatsPorTel[$k] = $c->id;   // el más nuevo gana
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        $id = $this->chatsPorTel[$t] ?? null;
+        return $id ? Whatsapp::getUrl(['chat' => $id]) : null;
+    }
+
     public function editar(int $id): void
     {
         $g = \App\Models\GuiaBorrador::find($id);

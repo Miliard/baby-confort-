@@ -346,6 +346,13 @@
                                     </x-filament::button>
                                 </div>
 
+                                {{-- 💬 Directo al chat de ese cliente (Wil). --}}
+                                @if($urlChat = $this->chatUrl($g['telefono'] ?? null))
+                                    <x-filament::icon-button tag="a" :href="$urlChat"
+                                        icon="heroicon-m-chat-bubble-left-right" color="success" size="sm"
+                                        label="Abrir el chat de este cliente" />
+                                @endif
+
                                 <x-filament::icon-button
                                     icon="heroicon-m-pencil-square" color="warning" size="sm"
                                     wire:click="editar({{ $g['id'] ?? 0 }})" label="Corregir esta guía" />
