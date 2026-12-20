@@ -1373,8 +1373,8 @@
         document.addEventListener('click', function (e) {
             var it = e.target && e.target.closest ? e.target.closest('.wa-lista .wa-item') : null;
             if (!it) return;
-            if (e.target.closest('.wa-clavo, .wa-leido, .wa-cal-listo, .wa-sel')) return;
-            if (document.querySelector('.wa-lista .wa-sel')) return;   // modo "marcar leídos": no abre
+            if (e.target.closest('.wa-clavo, .wa-leido, .wa-cal-listo, .wa-selchk')) return;
+            if (document.querySelector('.wa-lista .wa-selchk')) return;   // modo "marcar leídos": no abre
             var k = (it.getAttribute('wire:key') || '').replace('conv-', '');
             if (k) marcarAbierta(k);
         }, true);

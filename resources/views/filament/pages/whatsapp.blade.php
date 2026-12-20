@@ -376,7 +376,7 @@
                      class="wa-item {{ $abierta === $c->id ? 'on' : '' }}">
 
                     @if($modoSeleccion)
-                        <input type="checkbox" class="wa-sel" tabindex="-1" aria-label="Seleccionar el chat de {{ $c->titulo() }}"
+                        <input type="checkbox" class="wa-selchk" tabindex="-1" aria-label="Seleccionar el chat de {{ $c->titulo() }}"
                                @checked(in_array($c->id, $seleccion, true)) style="pointer-events:none">
                     @endif
                     <span class="wa-hora">{{ $c->horaUltimo() }}</span>

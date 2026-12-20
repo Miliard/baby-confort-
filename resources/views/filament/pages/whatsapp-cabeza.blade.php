@@ -411,8 +411,10 @@
               border-radius:10px;font-size:12.5px;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.45)}
     .wa-selbar{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;
                background:rgba(46,158,107,.12);border-bottom:1px solid rgba(46,158,107,.4);font-size:13px}
-    .wa-sel{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:18px;height:18px;accent-color:#2e9e6b}
-    .wa-item:has(.wa-sel){padding-left:34px}
+    /* La casilla de "Marcar leídos". Se llamaba .wa-sel, igual que la caja del
+       desplegable de Departamento del pedido, y la achicaba a 18 px. */
+    .wa-selchk{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:18px;height:18px;accent-color:#2e9e6b}
+    .wa-item:has(.wa-selchk){padding-left:34px}
     /* 📅 Pedido para otro día y 🕓 historial de etiquetas. */
     .wa-entrega{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 10px 0;padding:8px 12px;
                 border-radius:10px;font-size:13px;line-height:1.4;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.45)}
