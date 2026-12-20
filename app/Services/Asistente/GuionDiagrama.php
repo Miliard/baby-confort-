@@ -308,6 +308,14 @@ trait GuionDiagrama
             return;
         }
 
+        // "¿Qué horario tienen?", "¿a qué hora abren/cierran?", "¿trabajan el
+        // domingo?": no hay horario fijo y puede ser alguien que está cerca
+        // (Wil): te lo pasa, sin contestarle nada.
+        if (preg_match('/\bhorarios?\b(?! de (la )?entrega)|\b(a que hora|que hora|hasta que hora)s? (abren|cierran|atienden|trabajan|estan|abre|cierra)\b|\b(estan|esta) (abiertos?|abierta)\b|\b(atienden|trabajan|abren) (hoy|el )?(sabado|domingo|feriado|fin de semana|hoy)\b/', $n)) {
+            $this->pasarAWil('pregunta el horario (puede que esté cerca)', false);
+            return;
+        }
+
         // Lo primero que dice es que no ("no gracias", "ya no lo ocupo", "ya
         // compré"), típico al contestar el aviso de "ya llegó": no se le
         // insiste con la lista de tallas. Queda para vos, sin contestarle.
