@@ -38,6 +38,11 @@ class Entender
         $t = preg_replace('/\bcal (donsito|sonsito|zonsito|soncito|zoncito)(s?)\b/u', 'calzoncito$2', $t);
         // "De 23 a 30 kl": kilos.
         $t = preg_replace('/(\d)\s*(kl|kls|kgr|kgrs|kilo)\b/u', '$1 kilos', $t);
+        // "Tallam", "tallaxl": la talla pegada (7522 7099). No "tallas" (plural).
+        $t = preg_replace('/\btalla(m|l|g|xl|xxl|xxxl|xg|xxg|rn)\b/u', 'talla $1', $t);
+        // "Donde eztan" (6016 2271); "los más observentes" (7860 4873).
+        $t = preg_replace('/\bezt(a|an|amos|aran)\b/u', 'est$1', $t);
+        $t = preg_replace('/\b(observente|absorvente|obsorbente|absorbentes?|observentes|absorventes)\b/u', 'absorbentes', $t);
         // "Calzoncillo": calzoncito.
         $t = preg_replace('/\bcalzoncill(o|os)\b/u', 'calzoncito', $t);
         $t = preg_replace('/(\d)_(\d)/u', '$1 a $2', $t);

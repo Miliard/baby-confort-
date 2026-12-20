@@ -909,7 +909,7 @@ trait GuionDiagrama
 
         // Dice de dónde es ("San Miguel", "Santa Tecla, La Libertad"): sí le
         // llega. El costo no se dice (lo decís vos); se sigue con la talla.
-        if ($enPasos && static::soloAsesora() && count(preg_split('/\s+/', trim($n))) <= 7
+        if ($enPasos && static::soloAsesora() && count(preg_split('/\s+/', trim($n))) <= 10
             && ! $this->dgTallas($texto) && ! Entender::peso($texto)
             && ($muni = Municipios::buscarEn($texto)) && $this->ponerMunicipio($muni)) {
             $msg = $this->entregaPropia() ? '¡Perfecto! 😊 En San Miguel la entrega la hacemos nosotros 🚚' : '¡Perfecto! 😊 Sí hacemos envíos hasta allá 🚚';
@@ -2225,7 +2225,9 @@ trait GuionDiagrama
         // dos ("lo más seguro es XXL"), en vez de quedarse callado.
         $nP = Entender::normalizar($texto);
         if (($pistaE = (string) $this->f->dato('pista_edad', '')) !== ''
-            && preg_match('/^(\w+ )?(no|nop|nel|no se|no lo se|no se cuanto( pesa)?|no sabria|ni idea|la verdad no( se)?)( (la verdad|exactamente|bien|cuanto pesa|el peso))?$/', $nP)) {
+            && (preg_match('/^(\w+ )?(no|nop|nel|no se|no lo se|no se cuanto( pesa)?|no sabria|ni idea|la verdad no( se)?)( (la verdad|exactamente|bien|cuanto pesa|el peso))?$/', $nP)
+                // "Fíjese que por el momento no" (7477 1935), "no lo he pesado".
+                || (mb_strlen($nP) <= 60 && preg_match('/\b(no se|no lo se|no sabria|ni idea|no lo he pesado|no la he pesado|no tengo (el|su) peso|no se su peso)\b|(^|\s)(por el momento|ahorita|la verdad) no$/', $nP)))) {
             $disp = array_map('mb_strtoupper', $this->tallasDisponibles());
             $deEdad = array_values(array_filter(array_unique(array_map('mb_strtoupper', $this->dgTallas(str_replace('*', ' ', $pistaE)))), fn ($t) => in_array($t, $disp, true)));
             if ($deEdad) {
