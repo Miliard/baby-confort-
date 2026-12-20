@@ -675,7 +675,12 @@ class CrearGuia extends Page implements HasForms
                 'departamento'    => $d['departamento'],
                 'descripcion'     => $d['descripcion'],
                 'cobrar'          => (float) ($d['cobrar'] ?? 0),
-            ])->save();
+            ]);
+            // Si cambió algo, el mensaje que ya tiene el cliente quedó viejo:
+            // vuelve a "📋 Copiar mensaje" (rojo) para mandarle el nuevo (Wil).
+            $cambio = $g->isDirty();
+            if ($cambio) $g->enviado_at = null;
+            $g->save();
 
             // Se actualiza también lo que ve el cliente al rastrear.
             \App\Models\GuiaFoto::registrarPendiente([
@@ -698,7 +703,9 @@ class CrearGuia extends Page implements HasForms
             $this->recargarLista();
             $this->form->fill();
 
-            Notification::make()->title('✅ Guía corregida')->success()->send();
+            Notification::make()->title('✅ Guía corregida')
+                ->body($cambio ? 'Quedó como enlace NO enviado: mandale el mensaje nuevo al cliente.' : null)
+                ->success()->send();
             return;
         }
 
