@@ -191,9 +191,9 @@ class Order extends Model
     // Formato $: quita ".00" si es entero (8.5 -> $8.50, 17 -> $17)
     private function mnyWa($n): string
     {
-        $s = number_format((float) $n, 2, '.', '');
-        $s = rtrim(rtrim($s, '0'), '.');
-        return '$' . $s;
+        // $17 si es entero; si no, siempre con dos decimales ($2.50, no $2.5).
+        $f = (float) $n;
+        return '$' . (abs($f - round($f)) < 0.001 ? (string) (int) round($f) : number_format($f, 2, '.', ''));
     }
 
     // Mensaje de "Orden de Envío" para WhatsApp (el que le llega al negocio).
