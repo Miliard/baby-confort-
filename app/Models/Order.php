@@ -165,6 +165,29 @@ class Order extends Model
         return trim(preg_replace('/\s{2,}/u', ' ', $n));
     }
 
+    /** "Cinta Jumbo (pegar a los lados )" → "Cinta Jumbo"; sin emojis ni paréntesis. */
+    public static function nombreCorto(string $nombre): string
+    {
+        $n = self::nombreSinTallas($nombre);
+        $n = preg_replace('/\s*\([^)]*\)/u', '', $n);
+        $n = preg_replace('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}]/u', '', $n);
+        $n = trim(preg_replace('/\s{2,}/u', ' ', $n), " .-\t");
+        return $n !== '' ? $n : trim($nombre);
+    }
+
+    /** "XL" → "talla XL"; "PAQUETE · 180 ML (6 OZ)" → "180 ml (6 oz)"; "Única" → nada. */
+    public static function tallaCorta(string $talla): string
+    {
+        $t = trim($talla);
+        if ($t === '' || $t === '-' || preg_match('/^(u|ú)nic[oa]$/iu', $t)) return '';
+        $t = trim(preg_replace('/^paquete\s*[·\-:]\s*/iu', '', $t));
+        if (preg_match('/^(rn|s|m|l|g|xl|xxl|xxxl|xg|xxg|xxxg|\d+\s*a\s*\d+\s*a(ñ|n)os)$/iu', $t)) {
+            return 'talla ' . (preg_match('/a(ñ|n)os/iu', $t) ? mb_strtolower($t) : mb_strtoupper($t));
+        }
+        // "S/M (3 UDS)", "180 ML (6 OZ)": unidades en minúscula, más fácil de leer.
+        return preg_replace_callback('/\b(UDS|UD|ML|OZ|UNIDADES)\b/u', fn ($m) => mb_strtolower($m[1]), $t);
+    }
+
     // Formato $: quita ".00" si es entero (8.5 -> $8.50, 17 -> $17)
     private function mnyWa($n): string
     {
@@ -182,18 +205,19 @@ class Order extends Model
         $t .= "Municipio: {$this->municipio}\n";
         $t .= "{$this->address}\n\n";
         $t .= "\u{2705} Producto(s):\n";
+        // Un renglón por producto, fácil de leer de un vistazo (Wil):
+        //   • 1 × Cinta Jumbo — talla S — $23
+        //   • 1 × Bolsas para leche materna — 180 ml (6 oz) — $6
+        // Sin los paréntesis largos del nombre ni "TALLA: ÚNICO".
         foreach (($this->items ?? []) as $it) {
-            // La TALLA va aparte y en mayúsculas, para que no se pierda dentro de
-            // nombres largos que ya mencionan varias tallas.
-            $nombre = self::nombreSinTallas((string) ($it['producto'] ?? ''));
-            $talla  = trim((string) ($it['talla'] ?? ''));
+            $nombre = self::nombreCorto((string) ($it['producto'] ?? ''));
+            $talla  = self::tallaCorta((string) ($it['talla'] ?? ''));
+            $cant   = (int) ($it['cantidad'] ?? 1);
 
-            $linea = "{$it['cantidad']} {$nombre} " . $this->mnyWa($it['precio'] ?? 0);
-            if (($it['cantidad'] ?? 1) > 1) {
-                $linea .= " (" . $this->mnyWa($it['subtotal'] ?? 0) . ")";
-            }
-            if ($talla !== '' && $talla !== '-') {
-                $linea .= "\n   \u{27A1} TALLA: " . mb_strtoupper($talla);
+            $linea = "\u{2022} {$cant} \u{00D7} {$nombre}" . ($talla !== '' ? " \u{2014} {$talla}" : '')
+                . " \u{2014} " . $this->mnyWa($it['precio'] ?? 0);
+            if ($cant > 1) {
+                $linea .= " c/u (" . $this->mnyWa($it['subtotal'] ?? 0) . ")";
             }
             $t .= $linea . "\n";
         }
