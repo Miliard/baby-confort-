@@ -43,6 +43,12 @@ class Entender
         // "Donde eztan" (6016 2271); "los más observentes" (7860 4873).
         $t = preg_replace('/\bezt(a|an|amos|aran)\b/u', 'est$1', $t);
         $t = preg_replace('/\b(observente|absorvente|obsorbente|absorbentes?|observentes|absorventes)\b/u', 'absorbentes', $t);
+        // "Asen envío", "acen entrega adomisilio", "25 lib", "cuántos tren"
+        // (7431 1666, 7324 2329, 7463 9318, 7588 1170).
+        $t = preg_replace('/\b(asen|acen|hasen|azen)\b/u', 'hacen', $t);
+        $t = preg_replace('/\b(adomisilio|adomicilio|a domisilio|domisilio)\b/u', 'a domicilio', $t);
+        $t = preg_replace('/(\d)\s*(lib|libs|lbr)\b/u', '$1 libras', $t);
+        $t = preg_replace('/\b(cuant[oa]s?)\s+tren\b/u', '$1 traen', $t);
         // "Calzoncillo": calzoncito.
         $t = preg_replace('/\bcalzoncill(o|os)\b/u', 'calzoncito', $t);
         $t = preg_replace('/(\d)_(\d)/u', '$1 a $2', $t);

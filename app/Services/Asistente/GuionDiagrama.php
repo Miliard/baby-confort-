@@ -2265,6 +2265,19 @@ trait GuionDiagrama
 
     private function dgUnidad(string $texto): void
     {
+        // "5 kilos" de una vez: ese es el peso (manda lo nuevo).
+        if (($p = Entender::peso($texto)) && (! empty($p['kg']) || (float) ($p['valor'] ?? 0) > 25)) {
+            $this->f->quitar('peso_pend');
+            $this->dgConPeso($p, '');
+            return;
+        }
+        // Corrige el número ("1" y después "5", 7029 5027): se toma el nuevo y
+        // se vuelve a preguntar la unidad (antes se quedaba sin entender).
+        if (preg_match('/^\s*(\d{1,3}([.,]\d)?)\s*$/u', $texto, $mN) && ! Entender::unidad($texto)) {
+            $this->f->poner('peso_pend', (float) str_replace(',', '.', $mN[1]));
+            $this->dgDecir('¿Son ' . $mN[1] . ' libras o ' . $mN[1] . ' kilos?', 'unidad');
+            return;
+        }
         $u = Entender::unidad($texto);
         $v = (float) $this->f->dato('peso_pend');
         if (! $u || $v <= 0) { $this->dgNoEntendi('unidad', '¿Son libras o kilos?'); return; }
