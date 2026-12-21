@@ -3338,6 +3338,10 @@ trait GuionDiagrama
                 && (mb_strlen($nc) <= 25
                     || preg_match('/\b(quiero|quisiera|ese|esa|este|esta|esos|esas|estos|estas|me lo|me los|deme|mandeme|envieme|lo llevo|los llevo|me interesa|opcion|si|de este|de ese)\b/', $nc));
             if (! $eligeConCita) $citada = null;
+            // "Opción 2" escrito, respondiendo a OTRO mensaje (6680 8843: citó
+            // la foto del de día y escribió "Opcion 2" = Magic): manda el número
+            // escrito, no el mensaje citado.
+            if ($citada && preg_match('/\b(opcion|opc|numero|la|el)\s*#?\s*\d{1,2}\b|^\s*\d{1,2}\s*$/', $nc) && Entender::opcion($texto, $vistas)) $citada = null;
         }
         $id = ($esPregunta || $soloTipo) ? null : ($citada ?: Entender::opcion($texto, $vistas));
         // Se le acababa de decir "Es esta 😊 Opción 4…" y contesta "sí, me
