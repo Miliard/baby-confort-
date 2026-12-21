@@ -284,6 +284,18 @@ class CrearGuia extends Page implements HasForms
         // del chat y el último mensaje largo, que casi siempre ES el pedido.
         // Así no hay que copiar y pegar nada entre pantallas.
         $this->desdeWhatsapp(request()->integer('wa'));
+
+        // ✏️ Desde el chat (botón "Editar envío" del mensaje "Tu pedido"):
+        // /admin/crear-guia?editar=123 abre esa guía lista para corregir.
+        if (($ed = request()->integer('editar')) > 0) {
+            $this->seccion = 'crear';
+            if (\App\Models\GuiaBorrador::find($ed)) {
+                $this->editar($ed);
+            } else {
+                Notification::make()->title('Esa guía ya no está en la lista')
+                    ->body('Ya salió en un lote. Si hay que cambiar algo, hacelo en Express.')->warning()->send();
+            }
+        }
     }
 
     /**

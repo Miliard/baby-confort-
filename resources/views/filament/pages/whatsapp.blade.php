@@ -889,6 +889,16 @@
                             @endif
                         @endif
 
+                        {{-- ✏️ El "Tu pedido" lleva el enlace de rastreo con el número de
+                             la guía (rastreo?e=123-…): de acá se salta directo a
+                             corregir ese envío en Guías (Wil). --}}
+                        @if($m->direccion === 'saliente' && ! (auth()->user()?->solo_chat ?? false) && preg_match('/rastreo\?e=(\d+)-[a-f0-9]{8}/', (string) $m->texto, $mEnv))
+                            <a class="wa-procesar" style="display:block;text-align:center;text-decoration:none"
+                               href="{{ \App\Filament\Pages\CrearGuia::getUrl(['editar' => (int) $mEnv[1]]) }}">
+                                ✏️ Editar este envío
+                            </a>
+                        @endif
+
                         {{-- Si el mensaje parece una orden de envío, se puede
                              procesar sin salir de acá. --}}
                         @if(\App\Services\Etiquetado::pareceOrden($m->texto))
