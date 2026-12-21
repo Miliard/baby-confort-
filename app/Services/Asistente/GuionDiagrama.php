@@ -543,7 +543,29 @@ trait GuionDiagrama
             case 'muni_envio':    $this->dgMuniEnvio($texto); return;
             case 'datos_conf':    $this->dgDatosConf($texto); return;
             case 'recompra':      $this->dgRecompraConf($texto); return;
+            case 'conf_envio':    $this->dgConfEnvio($texto); return;
         }
+    }
+
+    /**
+     * Contesta a "¿Le parece bien para enviárselo?" (después de la leyenda del
+     * envío). Sí, o manda nombre/dirección → te lo pasa para la orden. No →
+     * nada (sin molestar). Otra cosa (una pregunta) → se sigue atendiendo.
+     */
+    private function dgConfEnvio(string $texto): void
+    {
+        $n = Entender::normalizar($texto);
+        $si = Entender::siNo($texto);
+        $datos = preg_match('/\b(colonia|col|barrio|bo|casa|calle|pasaje|pje|canton|caserio|residencial|res|lotificacion|urbanizacion|block|poligono|avenida|av|km|frente a|contiguo|a la par|mi nombre|me llamo)\b/', $n)
+            || count(array_filter(preg_split('/\R/u', trim($texto)), fn ($l) => trim($l) !== '')) >= 2;
+        if ($si === true || $datos
+            || preg_match('/\b(mandemelo|mandemelos|mandelo|mandelos|envie(me|melo|melos)?|hagale|dale|claro|de acuerdo|lo quiero|los quiero|me lo manda|me los manda|si por favor|perfecto|esta bien|ok|okey)\b/', $n)) {
+            $this->pasarAWil('dijo que sí al envío ($' . number_format((float) $this->f->dato('envio'), 2) . '): te toca la orden', false);
+            return;
+        }
+        $this->f->poner('dpaso', 'opciones');
+        if ($si === false || Entender::esCortesia($texto)) return;   // no lo quiere: no se insiste
+        $this->dgOpciones($texto);
     }
 
     /** ¿El mensaje trae lo que se le está pidiendo en este paso? (para no tomarlo como pregunta suelta) */

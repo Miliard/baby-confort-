@@ -2974,9 +2974,12 @@ class Asistente
                 $cierre = trim((string) config('asistente.confirmar_envio', '¿Le parece bien para enviárselo? 😊'));
                 $todo = trim($txt . ($txt !== '' && $cierre !== '' ? "\n\n" : '') . $cierre);
                 if ($todo !== '' && $this->conv->ventanaAbierta()) $this->texto($todo);
-                // NO a Pedidos todavía: solo cuando conteste que sí (Wil:
-                // muchas no vuelven a contestar y eran falsos positivos).
-                $this->pasarAWil('cliente nuevo: se le dijo el envío ($' . number_format((float) $this->f->dato('envio'), 2) . '), te toca la orden', false);
+                // Todavía NO es tuyo: se espera a que conteste que sí (Wil: muchas
+                // no vuelven a contestar y aparecían como "te toca la orden"
+                // —falsos positivos, 6680 8843 y 7240 1625—). Si dice que sí o
+                // manda sus datos, ahí te lo pasa. Si no contesta, no molesta.
+                $this->f->poner('dpaso', 'conf_envio');
+                $this->f->paso = 'diagrama · conf_envio';
                 return true;
             }
         }
