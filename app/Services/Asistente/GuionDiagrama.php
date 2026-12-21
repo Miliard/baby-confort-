@@ -346,6 +346,9 @@ trait GuionDiagrama
         if ($faq !== null && ! str_contains($faq, '{envio}') && ! str_contains($faq, '{promos}')
             && ! $this->dgDiceAlgoDelPaso($paso, $texto)) {
             $this->dgDecir($hola . $this->rellenar($faq), $paso);
+            // "¿Solo con envío o tiene tienda física?", "¿dónde están?": después
+            // de decirle dónde estamos, el municipio para cotizar el envío (Wil).
+            if (str_contains($faq, 'cobertura nacional')) $this->dgPedirMunicipioSiFalta($paso);
             return;
         }
 
@@ -2617,12 +2620,12 @@ trait GuionDiagrama
      * solo si todavía no se sabe. Con la respuesta va la leyenda del envío y
      * se sigue con las opciones.
      */
-    private function dgPedirMunicipioSiFalta(): void
+    private function dgPedirMunicipioSiFalta(string $volver = 'opciones'): void
     {
         $f = $this->f;
         if ($f->dato('municipio') || $f->dato('muni_preguntado') || $f->dato('envio_dicho')) return;
         $f->poner('muni_preguntado', true);
-        $f->poner('volver_a', 'opciones');
+        $f->poner('volver_a', in_array($volver, ['talla', 'peso', 'unidad', 'opciones', 'sugerencia', 'cantidad_item'], true) ? $volver : 'opciones');
         $this->dgDecir('📦 Para cotizarle el envío, ¿de qué municipio nos escribe? 😊', 'muni_envio');
     }
 
