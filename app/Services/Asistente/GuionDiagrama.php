@@ -2610,6 +2610,22 @@ trait GuionDiagrama
      * calzoncitos trae el paquete?" se quedaba sin respuesta).
      */
     /** La info de la única presentación vista, sin mirar el texto (ya se sabe que preguntó). */
+    /**
+     * Ya tiene el precio y cuántos trae (6825 7182: "o sea, ¿30 pampers por $25?").
+     * Wil: es imperativo preguntarle de qué municipio es, para cotizarle el
+     * envío; con ese dato se le atiende más rápido. Una sola vez por chat, y
+     * solo si todavía no se sabe. Con la respuesta va la leyenda del envío y
+     * se sigue con las opciones.
+     */
+    private function dgPedirMunicipioSiFalta(): void
+    {
+        $f = $this->f;
+        if ($f->dato('municipio') || $f->dato('muni_preguntado') || $f->dato('envio_dicho')) return;
+        $f->poner('muni_preguntado', true);
+        $f->poner('volver_a', 'opciones');
+        $this->dgDecir('📦 Para cotizarle el envío, ¿de qué municipio nos escribe? 😊', 'muni_envio');
+    }
+
     private function dgUnaSolaInfoForzada(): bool
     {
         return $this->dgUnaSolaInfo('cuantos trae');
@@ -2639,6 +2655,7 @@ trait GuionDiagrama
             $nom = trim(preg_replace('/\s*\(.*$/u', '', (string) $o['nombre']));
             $this->dgDecir($si . 'Cada paquete de *' . $nom . '*' . (! empty($o['unidades']) ? ' trae *' . (int) $o['unidades'] . ' unidades*' : '')
                 . ' y cuesta *$' . number_format((float) $o['precio'], 2) . '*.' . $combo, 'opciones');
+            $this->dgPedirMunicipioSiFalta();
             return true;
         }
         return false;
@@ -3510,6 +3527,7 @@ trait GuionDiagrama
             $l = array_map(fn ($o) => '• *Opción ' . $o['opcion'] . '* (' . trim(preg_replace('/\s*\(.*$/u', '', $o['nombre'])) . '): $'
                 . number_format($o['precio'], 2) . ' · ' . $o['unidades'] . ' unidades' . $this->dgOferta($this->dgIdDeOpcion($o['opcion'])), $ops);
             $this->dgDecir("Con gusto 😊\n\n" . implode("\n", $l), 'opciones');
+            $this->dgPedirMunicipioSiFalta();
             return;
         }
 
