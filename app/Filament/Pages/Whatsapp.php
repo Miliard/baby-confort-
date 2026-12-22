@@ -2092,7 +2092,7 @@ class Whatsapp extends Page
             'telefono'  => '/^(tel[eé]fono|tel|celular|whatsapp|n[uú]mero)\b/iu',
             // Sin \b: "MunicipioSan Pedro" (sin espacio) también es la etiqueta.
             // Antes no se reconocía y el renglón se iba pegado al nombre.
-            'municipio' => '/^municipio(?=[\s:：]|\p{Lu}|$)/u',
+            'municipio' => '/^municipio(?=[\s:：]|\p{Lu}|$)/iu',
             'direccion' => '/^(direcci[oó]n exacta|direcci[oó]n)\b/iu',
             'entrega'   => '/^(d[ií]a de entrega)\b/iu',
             'productos' => '/^(producto\(s\)|productos|producto|su pedido)/iu',
