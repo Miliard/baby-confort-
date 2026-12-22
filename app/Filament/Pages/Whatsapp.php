@@ -2148,7 +2148,7 @@ class Whatsapp extends Page
                     if ($dest === $k) continue;
                     // En la dirección, "municipio" solo cuenta con dos puntos
                     // ("alcaldía, municipio de X" es parte de la dirección).
-                    if ($k === 'direccion' && ! preg_match('/[:：]/u', $mp[0][0] ?? '') && ! preg_match('/\b(municipio|tel[eé]fono)\s*[:：]/iu', $v)) continue;
+                    if ($k === 'direccion' && ! preg_match('/\b(municipio|tel[eé]fono)\s*[:：]/iu', $v)) continue;
                     if (preg_match($rx, $v, $mp, PREG_OFFSET_CAPTURE) && $mp[0][1] > 0) {
                         $resto = trim(mb_substr($v, mb_strlen(substr($v, 0, $mp[0][1])) + mb_strlen($mp[0][0])));
                         $v = trim(substr($v, 0, $mp[0][1]));
