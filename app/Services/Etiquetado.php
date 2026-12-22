@@ -71,6 +71,11 @@ class Etiquetado
         '/\bquiero\s+(el|la|los|las)\s+(de\s+)?(talla|paquete|paquetes|panales|calzoncito)/',
         '/\b(quisiera|deseo|necesito|ocupo)\s+(otro|otra|un|una|dos|tres|\d+|pedir|encargar|comprar|llevar)\b(?!\s+(foto|fotos|imagen|imagenes|informacion|info|precio|precios|ubicacion|captura|video|audio|lista|catalogo|cotizacion|numero|cuenta|mensaje))/',
 
+        // "Quiero en calzón y de sinta XL" (7729 6003): el producto o la talla
+        // aparecen unas palabras después del "quiero" (no pegados). Sin
+        // preguntas de precio o información.
+        '/^(?!.*(\?|cuanto|precio|informacion|\binfo\b|foto|disponible|\btiene\b|\btienen\b|\bhay\b)).*\b(quiero|quisiera|necesito|ocupo|deseo)\b.{0,30}\b(calzon\w*|calson\w*|calzoncit\w*|cinta|sinta|jumbo|magic|pampers?|pamperes|panal\w*|talla|xl|xxl|xxxl|xg|xxg|rn)\b/',
+
         // "necesito pamper", "ocupo pañales", "quiero calzoncitos", "busco
         // pampers talla 6": el verbo de querer pegado al PRODUCTO. Pampers es
         // como le dice la gente a cualquier pañal.
