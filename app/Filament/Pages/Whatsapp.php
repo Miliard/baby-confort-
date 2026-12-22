@@ -2090,7 +2090,9 @@ class Whatsapp extends Page
         $etiquetas = [
             'nombre'    => '/^(nombre completo|nombre)\b/iu',
             'telefono'  => '/^(tel[eé]fono|tel|celular|whatsapp|n[uú]mero)\b/iu',
-            'municipio' => '/^(municipio)\b/iu',
+            // Sin \b: "MunicipioSan Pedro" (sin espacio) también es la etiqueta.
+            // Antes no se reconocía y el renglón se iba pegado al nombre.
+            'municipio' => '/^municipio(?=[\s:：]|\p{Lu}|$)/u',
             'direccion' => '/^(direcci[oó]n exacta|direcci[oó]n)\b/iu',
             'entrega'   => '/^(d[ií]a de entrega)\b/iu',
             'productos' => '/^(producto\(s\)|productos|producto|su pedido)/iu',
