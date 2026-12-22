@@ -3670,6 +3670,12 @@ trait GuionDiagrama
             // No pasa por la IA ni se elige una opción a ciegas.
             if (! $obvio && ! $f->dato('citada') && count($this->guionOpcionesVistas()) > 1
                 && preg_match('/\b(estos|estas|esos|esas|este|esta|ese|esa)\b/', $ultimo)
+                // Que diga que lo QUIERE ("este quiero", "estos estarían bien",
+                // "ese mándeme") o sea solo "este". "¿Y esos no les molestan a
+                // los bebés?" (6192 1041) es una pregunta, aunque no lleve "?".
+                && (preg_match('/\b(quiero|quisiera|mandeme|mandemelo|me lo manda|me los manda|envieme|deme|estaria bien|estarian bien|esta bien|me gusta\w*|seria|serian|ese mero|esos meros|llevo|me llevo|ocupo|necesito)\b/', $ultimo)
+                    || count(preg_split('/\s+/', trim($ultimo))) <= 3)
+                && ! preg_match('/\b(que|como|cuanto|cuantos|cuantas|cual|cuales|donde|molest\w*|pica\w*|irrita\w*|duran?|aguanta\w*|sirve\w*|quedan?|traen?|vienen?|son de|es de)\b/', $ultimo)
                 && ! preg_match('/\b(opcion|primer|segund|tercer|cuart|quint|\d)\b|\b(cinta|calzoncito|magic|jumbo|comfy|noche|dia)\b/', $ultimo)
                 && ! str_contains($ultimo, '?')) {
                 $f->quitar('citada');
