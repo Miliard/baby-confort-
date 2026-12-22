@@ -2133,6 +2133,33 @@ class Whatsapp extends Page
             if ($actual === null) $arriba[] = $l; else $campos[$actual][] = $l;
         }
 
+        // "Mirna Reyes Municipio San Pedro Nonualco" (o "MunicipioSan…"): la
+        // etiqueta quedó pegada en el MISMO renglón que otro dato. Se separa y
+        // cada parte va a su campo (antes el municipio terminaba en el nombre).
+        $pegadas = [
+            'municipio' => '/\bmunicipio\s*[:：]?\s*/iu',
+            'direccion' => '/\bdirecci[oó]n(\s+exacta)?\s*[:：]\s*/iu',
+            'telefono'  => '/\btel[eé]fono\s*[:：]?\s*/iu',
+        ];
+        foreach (['nombre', 'telefono', 'direccion', 'municipio'] as $k) {
+            $nuevos = [];
+            foreach ($campos[$k] as $v) {
+                foreach ($pegadas as $dest => $rx) {
+                    if ($dest === $k) continue;
+                    // En la dirección, "municipio" solo cuenta con dos puntos
+                    // ("alcaldía, municipio de X" es parte de la dirección).
+                    if ($k === 'direccion' && ! preg_match('/[:：]/u', $mp[0][0] ?? '') && ! preg_match('/\b(municipio|tel[eé]fono)\s*[:：]/iu', $v)) continue;
+                    if (preg_match($rx, $v, $mp, PREG_OFFSET_CAPTURE) && $mp[0][1] > 0) {
+                        $resto = trim(mb_substr($v, mb_strlen(substr($v, 0, $mp[0][1])) + mb_strlen($mp[0][0])));
+                        $v = trim(substr($v, 0, $mp[0][1]));
+                        if ($resto !== '') $campos[$dest][] = $resto;
+                    }
+                }
+                if ($v !== '') $nuevos[] = $v;
+            }
+            $campos[$k] = $nuevos;
+        }
+
         $productos = $campos['productos'];
         if (! $productos || ! $campos['total']) return $original;
 
