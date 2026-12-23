@@ -24,6 +24,11 @@ class Entender
         $t = preg_replace('/\b(emvio|embio|enbio)(s?)\b/u', 'envio$2', $t);
         // "le dicen ala G", "envío ala Unión": "a la" pegado.
         $t = preg_replace('/\bala\b/u', 'a la', $t);
+        // "La taya es de G, ya lekeda pekeños" (7044 0042): talla, le queda, pequeños.
+        $t = preg_replace('/\btaya(s?)\b/u', 'talla$1', $t);
+        $t = preg_replace('/\b(le|les|ya le|ya les)?\s*keda(n?)\b/u', '$1 queda$2', $t);
+        $t = preg_replace('/\ble(s?)keda(n?)\b/u', 'le$1 queda$2', $t);
+        $t = preg_replace('/\bpek(en|eñ)(o|a|os|as|it\w*)\b/u', 'pequen$2', $t);
         // "Usa G pero ya le quedan algo pequeños": quiere la talla que sigue
         // (se agrega lo que entiende dgTallaRelativa).
         $t = preg_replace('/\b(le|les|ya le|ya les)\s+(quedan|queda|estan|esta|vienen|viene)\s+(algo |muy |un poco |bien |ya )?(pequen\w*|chic\w*|apretad\w*|justit?\w*|ajustad\w*)\b/u', '$0 una talla mas grande', $t);
