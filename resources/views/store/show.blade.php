@@ -111,7 +111,11 @@
         <div>
             <div class="gal-main">
                 @if($product->oferta)<span class="oferta-bubble">{{ $product->oferta }}</span>@endif
-                <img :src="current" x-ref="mimg"
+                {{-- Producto sin foto: en vez de la imagen rota, un aviso limpio. --}}
+                <div x-show="!current" x-cloak style="aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:14px;background:rgba(148,163,184,.12);color:#64748b;font-size:15px">
+                    <span style="font-size:42px">📷</span>Foto próximamente
+                </div>
+                <img x-show="current" :src="current" x-ref="mimg"
                      x-effect="current; if($refs.mimg){ $refs.mimg.classList.remove('anim'); void $refs.mimg.offsetWidth; $refs.mimg.classList.add('anim'); }"
                      :alt="@js($product->name)">
                 <template x-if="fotos.length > 1">
