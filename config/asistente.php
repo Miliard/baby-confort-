@@ -393,6 +393,21 @@ return [
             'texto'    => '*Jumbo* es el paquete grande de cinta (de pegar a los lados) 😊 Trae más unidades (de 70 a 96 según la talla) y sale más barato por pañal.',
         ],
         [
+            // "Son para niña" (6117 8230): sirven igual.
+            'palabras' => ['son para nina', 'son para nino', 'es para nina', 'es para nino', 'para nina o nino', 'de nina o de nino', 'unisex', 'sirven para nina', 'sirven para nino', 'hay de nina', 'hay de nino'],
+            'texto'    => 'Sirven igual para niña y niño 😊',
+        ],
+        [
+            // "¿Solo en esas cantidades vienen los paquetes?" (6156 0619).
+            'palabras' => ['solo en esas cantidades', 'solo esas cantidades', 'solo asi vienen', 'solo de esos vienen', 'no hay paquetes mas pequenos', 'no hay paquetes mas chicos', 'paquete mas pequeno', 'paquetes mas pequenos', 'solo esas presentaciones'],
+            'texto'    => 'Así es 😊 Por el momento solo tenemos esas presentaciones.',
+        ],
+        [
+            // "Son hipoalergénicos, ¿verdad?" (7457 7854): lo que contestás vos.
+            'palabras' => ['hipoalergenico', 'hipoalergenicos', 'hipo alergenico', 'hipo alergenicos', 'antialergico', 'antialergicos', 'anti alergico', 'anti alergicos'],
+            'texto'    => 'Sí 😊 Son antialérgicos, sin fragancia ni colorantes.',
+        ],
+        [
             // "¿Y tiene fragancia?" (6070 1308). Lo que contestás vos.
             'palabras' => ['fragancia', 'perfume', 'perfumado', 'perfumados', 'tienen olor', 'tiene olor', 'huelen', 'aroma'],
             'texto'    => 'No tienen fragancia ni colorantes 😊 Son antialérgicos, suaves con la piel del bebé.',

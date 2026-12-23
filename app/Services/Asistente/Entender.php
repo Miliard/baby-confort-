@@ -49,6 +49,8 @@ class Entender
         $t = preg_replace('/\b(adomisilio|adomicilio|a domisilio|domisilio)\b/u', 'a domicilio', $t);
         $t = preg_replace('/(\d)\s*(lib|libs|lbr)\b/u', '$1 libras', $t);
         $t = preg_replace('/\b(cuant[oa]s?)\s+tren\b/u', '$1 traen', $t);
+        // "4 a 7alos" (7384 2004): años.
+        $t = preg_replace('/(\d)\s*(alos|alo|anos|ano|añitos|anitos)\b/u', '$1 anos', $t);
         // "Calzoncillo": calzoncito.
         $t = preg_replace('/\bcalzoncill(o|os)\b/u', 'calzoncito', $t);
         $t = preg_replace('/(\d)_(\d)/u', '$1 a $2', $t);

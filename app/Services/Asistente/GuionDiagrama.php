@@ -293,7 +293,7 @@ trait GuionDiagrama
 
         // "¿Cuándo me llegaría?", "¿me lo traen mañana?", "¿a qué hora?": el
         // día y la hora los decís vos.
-        if (preg_match('/\b(cuando|que dia|para que dia|a que hora|que hora|hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana)\b/', $n)
+        if (preg_match('/\b(cuando|en que momento|que dia|para que dia|a que hora|que hora|hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo|fin de semana)\b/', $n)
             && preg_match('/\b(llega|llegan|llegaria|llegarian|llegara|llegaran|entrega|entregan|entregar|entregarmelo|entregarmelos|enviar|enviarmelo|mandar|mandarmelo|llevar|llevan|entregaria|entregarian|entregaran|traen|traeria|traerian|traer|traerme|traermelo|traermelos|vendria|vendrian|envian|enviarian|mandan|mandarian|recibiria|recibir|dejar|pasarian|lo tendria|los tendria)\b/', $n)
             && ! preg_match('/\b(cuando (tendran|van a tener|les llega|vuelven|entran|ingresan|hay))\b/', $n)) {
             $this->dgFechaEntrega('pregunta el día u hora de entrega', $paso, $hola);
@@ -2665,7 +2665,7 @@ trait GuionDiagrama
         $n0 = Entender::normalizar($texto);
         $opsU = $this->guionOpcionesVistas();
         if (count($opsU) === 1
-            && preg_match('/^(y )?(cuanto )?(vale|valen|cuesta|cuestan)$|^(y )?cuant[oa]s?( \w+)?$|\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b(?!\s*(anos|ano|meses|mes|libras?|lbs?|kilos?|kg))|\b(solo )?(tiene|tienen) (\d+|diez)\s+(unidades|panales|pampers?|calzoncitos?)\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+/', $n0)
+            && preg_match('/^(y )?(cuanto )?(vale|valen|cuesta|cuestan)$|^(y )?cuant[oa]s?( \w+)?$|\bcuant[oa]s?\s+(\w+\s+){0,2}(trae|traen|vienen|viene|tiene|contiene|hay)\b|\bc\w{0,4}t[oa]s?\s*(trae|traen|vienen|viene|trae cada|unidades)|\bcuantas unidades\b|\b(solo )?(son|trae|traen|vienen|viene) (\d+|diez)\b(?!\s*(anos|ano|meses|mes|libras?|lbs?|kilos?|kg))|\b(solo )?(tiene|tienen) (\d+|diez)\s+(unidades|panales|pampers?|calzoncitos?)\b|\bcuanto (cuesta|vale|sale|es)\b|\bque (cuesta|vale|valen|cuestan)\b|\bque precio\b|\bprecio\b|\b(o sea|osea)\b.*\b\d+\b|\b\d+\s*(panales|pampers?|unidades)\s*(por|en|a)\s*\$?\d+|\b(paquetes? o (panales|pampers?|unidades)|(panales|pampers?) o paquetes?)\b/', $n0)
             && ! preg_match('/\b(quiero|quisiera|deme|mandeme|me manda|envieme|necesito|ocupo)\b/', $n0)
             && ! $this->dgTallas($texto)) {
             $o = $opsU[0];
