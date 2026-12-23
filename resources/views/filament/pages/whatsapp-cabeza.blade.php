@@ -1147,4 +1147,13 @@
     .wa-prog-barra i{display:block;height:100%;width:0;border-radius:99px;background:#25d366;transition:width .35s ease}
     .wa-prog-barra i.mal{background:#f59e0b}
     .wa-prog-det{font-size:12px;opacity:.75;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    /* 📱 Teléfono: los globos aprovechan el ancho de la pantalla (Wil: se veían
+       "gorditos", cortando a menos de la mitad). Las reglas de teléfono de
+       arriba (88%, relleno de 10 px) quedaban pisadas por las generales, que
+       vienen después en la hoja; por eso van acá al final y más específicas. */
+    @media(max-width:900px){
+        .wa .wa-chat{padding:8px 6px}
+        .wa .wa-chat .wa-glo{max-width:92%;padding:8px 11px}
+    }
 </style>
