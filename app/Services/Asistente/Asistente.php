@@ -2949,6 +2949,12 @@ class Asistente
     {
         if (! static::soloAsesora() || ! in_array($paso, self::PASOS_DE_ORDEN, true)) return false;
 
+        // Wil: si todavía no se sabe de dónde es, PRIMERO se le pregunta el
+        // municipio ("📦 Para cotizarle el costo del envío…"), a cualquier
+        // cliente. Nunca se cierra ni se pasa sin ese dato.
+        if (! $this->f->dato('municipio') && ! $this->f->dato('envio_dicho')
+            && in_array($paso, ['municipio', 'muni_envio', 'muni_duda', 'confirmar_muni', 'depto'], true)) return false;
+
         if ($this->envioParaNuevo()) {
             // Que pregunte de dónde es (y el departamento si hay duda).
             // San Miguel: también se le pregunta la colonia (la entrega es tuya).
