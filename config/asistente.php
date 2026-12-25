@@ -44,7 +44,9 @@ return [
     | 'cierre' es lo que se le dice a la clienta al pasarlo (vacío = nada).
     */
     'solo_asesorar' => (bool) env('ASISTENTE_SOLO_ASESORAR', true),
-    'solo_asesorar_cierre' => env('ASISTENTE_CIERRE', 'En un momento le atiendo para coordinar su envío 😊'),
+    // Wil: NUNCA "En un momento le atiendo" (el cliente se va del chat y no
+    // vuelve, 7589 2614). Se le piden los datos, con sus palabras.
+    'solo_asesorar_cierre' => env('ASISTENTE_CIERRE', 'Solo me ayuda con su nombre y dirección exacta para prepararle el envío 😊'),
     // Después del precio del envío se le PREGUNTA (Wil): "En un momento le
     // atiendo" daba por hecho que aceptó el envío sin que dijera que sí.
     'confirmar_envio' => env('ASISTENTE_CONFIRMAR_ENVIO', '¿Le parece bien para enviárselo? 😊'),

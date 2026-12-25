@@ -2987,6 +2987,10 @@ class Asistente
         // El costo del envío o el total no se le dicen: depende del cliente.
         $resto = in_array($paso, ['envio', 'total'], true) ? '' : static::sinPreguntaDeOrden($msg);
         $cierre = trim((string) config('asistente.solo_asesorar_cierre', ''));
+        // Si en Railway quedó la frase vieja (ASISTENTE_CIERRE), no se usa.
+        if (str_contains(mb_strtolower($cierre), 'en un momento le atiendo')) {
+            $cierre = 'Solo me ayuda con su nombre y dirección exacta para prepararle el envío 😊';
+        }
         $txt = trim($resto . ($resto !== '' && $cierre !== '' ? "\n\n" : '') . $cierre);
 
         if ($txt !== '' && $this->conv->ventanaAbierta()) $this->texto($txt);
