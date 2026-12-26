@@ -4245,10 +4245,87 @@ class Whatsapp extends Page
         }
         $this->pedLineas = $lineas;
 
+        $unit = $precio > 0 ? $precio : (float) $s->price;
+        // La orden de envío ya está en el cuadro de mensaje: el producto entra
+        // ahí también (Wil: primero la orden, después los productos).
+        $enOrden = $this->productoALaOrden(
+            \App\Models\Order::nombreCorto((string) $s->product->name) . (($t = \App\Models\Order::tallaCorta((string) $s->size)) !== '' ? ' ' . $t : ''),
+            $unit
+        );
+
         Notification::make()
-            ->title('➕ Al pedido: ' . $s->product->name . ' · talla ' . $s->size . ($cuantos > 1 ? ' (ahora ' . $cuantos . ')' : ''))
-            ->body('$' . number_format($precio > 0 ? $precio : (float) $s->price, 2) . ' c/u · está en la pestaña Pedido')
+            ->title('➕ ' . ($enOrden ? 'A la orden' : 'Al pedido') . ': ' . $s->product->name . ' · talla ' . $s->size . ($cuantos > 1 ? ' (ahora ' . $cuantos . ')' : ''))
+            ->body('$' . number_format($unit, 2) . ' c/u' . ($enOrden ? ' · total recalculado en la orden' : ' · está en la pestaña Pedido (para meterlo en la orden, armala primero con 📦)'))
             ->success()->send();
+    }
+
+    /**
+     * Mete el producto en la orden de envío que está en el cuadro de mensaje
+     * (debajo de "Producto(s):") y recalcula el total: productos + envío.
+     * Si ya estaba ese producto, le suma 1. Devuelve false si no hay orden.
+     */
+    private function productoALaOrden(string $desc, float $unit): bool
+    {
+        $txt = (string) $this->texto;
+        if (! preg_match('/orden de env[ií]o/iu', $txt)) return false;
+        $r = preg_split('/\R/u', $txt);
+        $dinero = fn ($n) => '$' . number_format((float) $n, 2, '.', '');
+
+        $iProd = null; $iEnvio = null; $iTotal = null;
+        foreach ($r as $i => $l) {
+            $limpio = trim(preg_replace('/^[^\p{L}\p{N}]+/u', '', str_replace('*', '', $l)));
+            if ($iProd === null && preg_match('/^(producto\(s\)|productos|producto|su pedido)/iu', $limpio)) $iProd = $i;
+            elseif ($iEnvio === null && preg_match('/^(costo de env[ií]o|env[ií]o)\b/iu', $limpio)) $iEnvio = $i;
+            elseif ($iTotal === null && preg_match('/^total/iu', $limpio)) $iTotal = $i;
+        }
+        if ($iProd === null) return false;
+
+        // "✅ Producto(s): " vacío o con algo escrito en el mismo renglón: lo
+        // escrito baja a su propio renglón.
+        if (preg_match('/^(.*?(?:producto\(s\)|productos|producto|su pedido)\*?\s*:?\*?)\s*(\S.*)$/iu', $r[$iProd], $mp)) {
+            $r[$iProd] = rtrim($mp[1]);
+            array_splice($r, $iProd + 1, 0, ['• ' . ltrim($mp[2], "•· ")]);
+            if ($iEnvio !== null && $iEnvio > $iProd) $iEnvio++;
+            if ($iTotal !== null && $iTotal > $iProd) $iTotal++;
+        }
+
+        // Renglones de producto: de "Producto(s):" hasta el envío / total / ━━.
+        $fin = min(array_filter([$iEnvio, $iTotal, count($r)], fn ($x) => $x !== null && $x > $iProd));
+        $ultimo = $iProd;
+        $ya = false;
+        for ($i = $iProd + 1; $i < $fin; $i++) {
+            if (preg_match('/^\s*━/u', $r[$i]) || trim($r[$i]) === '') continue;
+            $ultimo = $i;
+            $sinAst = str_replace('*', '', $r[$i]);
+            if (! $ya && mb_stripos($sinAst, $desc) !== false && preg_match('/^\s*•\s*(\d+)\s/u', $sinAst, $mc)) {
+                $n = (int) $mc[1] + 1;
+                $r[$i] = '• ' . $n . ' ' . $desc . ' — ' . $dinero($unit * $n);
+                $ya = true;
+            }
+        }
+        if (! $ya) {
+            array_splice($r, $ultimo + 1, 0, ['• 1 ' . $desc . ' — ' . $dinero($unit)]);
+            if ($iEnvio !== null && $iEnvio > $ultimo) $iEnvio++;
+            if ($iTotal !== null && $iTotal > $ultimo) $iTotal++;
+            $fin++;
+        }
+
+        // Total = lo de cada producto + el envío.
+        $suma = 0.0;
+        for ($i = $iProd + 1; $i < $fin; $i++) {
+            $l = str_replace('*', '', $r[$i]);
+            if (preg_match_all('/\$\s*(\d+(?:[.,]\d{1,2})?)/u', $l, $mm)) $suma += (float) str_replace(',', '.', end($mm[1]));
+        }
+        $envio = $iEnvio !== null && preg_match('/\$\s*(\d+(?:[.,]\d{1,2})?)/u', $r[$iEnvio], $me) ? (float) str_replace(',', '.', $me[1]) : 0.0;
+        if ($iTotal !== null) {
+            $r[$iTotal] = preg_match('/\$/u', $r[$iTotal])
+                ? preg_replace('/\$\s*[\d.,]*/u', $dinero($suma + $envio), $r[$iTotal], 1)
+                : rtrim($r[$iTotal]) . ' ' . $dinero($suma + $envio);
+        }
+
+        $this->texto = implode("\n", $r);
+        $this->cajaGrande = true;
+        return true;
     }
 
     /** La presentación de una tarjeta del catálogo (por el enlace producto/ID?t=TALLA). */
