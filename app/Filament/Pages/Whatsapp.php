@@ -4248,9 +4248,14 @@ class Whatsapp extends Page
         $unit = $precio > 0 ? $precio : (float) $s->price;
         // La orden de envío ya está en el cuadro de mensaje: el producto entra
         // ahí también (Wil: primero la orden, después los productos).
+        // La promo ("3 por $25"): la de la presentación, o la que dice la tarjeta.
+        $cq = (int) $s->combo_qty; $cp = (float) $s->combo_price;
+        if (! ($cq >= 2 && $cp > 0) && preg_match('/oferta:?\*?\s*(\d+)\s*(?:por|x)\s*\$\s*(\d+(?:[.,]\d{1,2})?)/iu', (string) $m->texto, $mo)) {
+            $cq = (int) $mo[1]; $cp = (float) str_replace(',', '.', $mo[2]);
+        }
         $enOrden = $this->productoALaOrden(
             \App\Models\Order::nombreCorto((string) $s->product->name) . (($t = \App\Models\Order::tallaCorta((string) $s->size)) !== '' ? ' ' . $t : ''),
-            $unit
+            $unit, $cq, $cp
         );
 
         Notification::make()
@@ -4264,8 +4269,9 @@ class Whatsapp extends Page
      * (debajo de "Producto(s):") y recalcula el total: productos + envío.
      * Si ya estaba ese producto, le suma 1. Devuelve false si no hay orden.
      */
-    private function productoALaOrden(string $desc, float $unit): bool
+    private function productoALaOrden(string $desc, float $unit, int $cq = 0, float $cp = 0.0): bool
     {
+        $linea = fn (int $n) => static::renglonOrden($n, $desc, $unit, $cq, $cp);
         $txt = (string) $this->texto;
         if (! preg_match('/orden de env[ií]o/iu', $txt)) return false;
         $r = preg_split('/\R/u', $txt);
@@ -4303,12 +4309,12 @@ class Whatsapp extends Page
             $sinAst = str_replace('*', '', $r[$i]);
             if (! $ya && mb_stripos($sinAst, $desc) !== false && preg_match('/^\s*•\s*(\d+)\s/u', $sinAst, $mc)) {
                 $n = (int) $mc[1] + 1;
-                $r[$i] = '• ' . $n . ' ' . $desc . ' — ' . $dinero($unit) . ' c/u (' . $dinero($unit * $n) . ')';
+                $r[$i] = $linea($n);
                 $ya = true;
             }
         }
         if (! $ya) {
-            array_splice($r, $ultimo + 1, 0, ['• 1 ' . $desc . ' — ' . $dinero($unit)]);
+            array_splice($r, $ultimo + 1, 0, [$linea(1)]);
             if ($iEnvio !== null && $iEnvio > $ultimo) $iEnvio++;
             if ($iTotal !== null && $iTotal > $ultimo) $iTotal++;
             $fin++;
@@ -4334,6 +4340,29 @@ class Whatsapp extends Page
         $this->texto = implode("\n", $r);
         $this->cajaGrande = true;
         return true;
+    }
+
+    /**
+     * Lo que cuestan N paquetes con la promo: "3 por $25" → 3 = $25, 4 = $35,
+     * 6 = $50. Sin promo (o menos de los que pide), precio por cantidad.
+     */
+    public static function conPromo(int $n, float $unit, int $cq, float $cp): float
+    {
+        if ($cq >= 2 && $cp > 0 && $n >= $cq) return round(intdiv($n, $cq) * $cp + ($n % $cq) * $unit, 2);
+        return round($n * $unit, 2);
+    }
+
+    /** "• 3 Calzoncito talla 8 a 14 años — 3 por $25.00 ($25.00)" (lo del paréntesis es lo que se suma). */
+    public static function renglonOrden(int $n, string $desc, float $unit, int $cq = 0, float $cp = 0.0): string
+    {
+        $d = fn ($x) => '$' . number_format((float) $x, 2, '.', '');
+        $sub = static::conPromo($n, $unit, $cq, $cp);
+        if ($cq >= 2 && $cp > 0 && $n >= $cq) {
+            $promo = $cq . ' por ' . $d($cp);
+            return '• ' . $n . ' ' . $desc . ' — ' . ($n % $cq === 0 ? $promo : $d($unit) . ' c/u · ' . $promo) . ' (' . $d($sub) . ')';
+        }
+        if ($n === 1) return '• 1 ' . $desc . ' — ' . $d($unit);
+        return '• ' . $n . ' ' . $desc . ' — ' . $d($unit) . ' c/u (' . $d($sub) . ')';
     }
 
     /** La presentación de una tarjeta del catálogo (por el enlace producto/ID?t=TALLA). */
@@ -4401,7 +4430,12 @@ class Whatsapp extends Page
             // precio escrito: no se sabría qué se está cobrando.
             if (! $this->presentacion($l['size_id'] ?? null)) continue;
 
-            $total += $this->precioLinea($l) * max(1, (int) ($l['cantidad'] ?? 1));
+            $n = max(1, (int) ($l['cantidad'] ?? 1));
+            $s = $this->presentacion($l['size_id'] ?? null);
+            // Precio escrito a mano: manda tal cual. Si no, con la promo (3 por $25).
+            $total += (static::montoDe($l['precio'] ?? '', 500.0) > 0 || ! $s)
+                ? $this->precioLinea($l) * $n
+                : static::conPromo($n, (float) $s->price, (int) $s->combo_qty, (float) $s->combo_price);
         }
 
         return round($total, 2);
