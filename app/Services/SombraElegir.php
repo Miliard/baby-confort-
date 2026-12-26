@@ -61,6 +61,58 @@ class SombraElegir
         return $res;
     }
 
+    /**
+     * 🔷 Rombo del "¿Le parece bien para enviárselo?" (Wil, 6820 2184): el
+     * cliente contestó algo corto ("ok", "vaya", "bueno", "está bien") y eso
+     * puede ser "mándemelo" o "ok, gracias, ya vi". Lo decide la IA leyendo
+     * la plática. Devuelve ['compra'|'desinteres'|'pregunta'|null, por qué].
+     * null = la IA no contestó.
+     */
+    public static function aceptaEnvio(WaConversacion $conv): array
+    {
+        $id = (int) $conv->id;
+        $msgs = WaMensaje::where('conversacion_id', $id)->orderByDesc('id')->limit(14)
+            ->get(['direccion', 'tipo', 'texto'])->reverse()->values();
+        $chat = $msgs->map(function ($m) {
+            $t = trim((string) $m->texto);
+            if ($t === '') $t = '[' . ($m->tipo ?: 'adjunto') . ']';
+            return ($m->direccion === 'saliente' ? 'Tienda' : 'Cliente') . ': ' . mb_substr($t, 0, 350);
+        })->implode("\n");
+        $ultimo = trim((string) optional($msgs->where('direccion', 'entrante')->last())->texto);
+
+        $sistema = "Sos revisor de una tienda de pañales por WhatsApp en El Salvador. La tienda le dijo al cliente el costo del envío "
+            . "y le preguntó \"¿Le parece bien para enviárselo?\". Leé la plática y decidí qué quiso decir el cliente con su respuesta.\n"
+            . "compra = acepta que se lo manden (\"sí\", \"ok\" o \"vaya\" aceptando, \"está bien, mándelo\", da sus datos, pregunta cómo pagar o cuándo llega porque ya lo quiere).\n"
+            . "desinteres = solo se entera y no compra todavía (\"ok gracias\", \"vaya, luego le aviso\", \"lo voy a pensar\", \"solo preguntaba\", agradece y se despide).\n"
+            . "pregunta = hace otra pregunta sin decir todavía si lo quiere (otra talla, precio, diferencias, fotos).\n"
+            . "Si duda entre compra y desinteres, mirá el tono de toda la plática: quien eligió una opción y dio su municipio suele estar comprando.\n"
+            . "Contestá SOLO un JSON: {\"intencion\": \"compra\"|\"desinteres\"|\"pregunta\", \"por_que\": \"máximo 15 palabras\"}";
+        $base = ['chat' => $id, 'tel' => WaConversacion::telefonoCorto((string) $conv->telefono), 'cliente' => mb_substr($ultimo, 0, 200),
+                 'eligio' => '¿Le parece bien el envío?', 'pide' => null, 'por_que' => '', 'modo' => 'envio'];
+        try {
+            $r = IA::claude([
+                'model'      => (string) env('ANTHROPIC_MODEL_SOMBRA', 'claude-haiku-5-5'),
+                'max_tokens' => 150,
+                'system'     => $sistema,
+                'messages'   => [['role' => 'user', 'content' => "Chat (lo último abajo):\n" . $chat]],
+            ], 8);
+        } catch (\Throwable $e) {
+            static::guardar($base + ['por_que' => 'sin respuesta']);
+            return [null, 'sin respuesta'];
+        }
+        $texto = $r->successful() ? IA::textoClaude($r) : '';
+        $int = null; $porQue = $r->successful() ? '' : 'error ' . $r->status();
+        if (preg_match('/\{.*\}/s', $texto, $m)) {
+            $j = json_decode($m[0], true);
+            if (is_array($j) && in_array($j['intencion'] ?? null, ['compra', 'desinteres', 'pregunta'], true)) {
+                $int = $j['intencion'];
+                $porQue = mb_substr(trim((string) ($j['por_que'] ?? '')), 0, 160);
+            }
+        }
+        static::guardar(array_merge($base, ['pide' => $int === null ? null : $int === 'compra', 'por_que' => ($int ? $int . ': ' : '') . $porQue]));
+        return [$int, $porQue];
+    }
+
     /** Lo llama el asistente justo cuando da por elegida una presentación. */
     public static function anotar(WaConversacion $conv, string $eligio): void
     {

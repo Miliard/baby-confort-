@@ -555,16 +555,31 @@ trait GuionDiagrama
     private function dgConfEnvio(string $texto): void
     {
         $n = Entender::normalizar($texto);
-        $si = Entender::siNo($texto);
+        $motivoSi = 'dijo que sí al envío ($' . number_format((float) $this->f->dato('envio'), 2) . '): te toca la orden';
+
+        // Datos (nombre, dirección) o un sí que no deja dudas: a vos, directo.
         $datos = preg_match('/\b(colonia|col|barrio|bo|casa|calle|pasaje|pje|canton|caserio|residencial|res|lotificacion|urbanizacion|block|poligono|avenida|av|km|frente a|contiguo|a la par|mi nombre|me llamo)\b/', $n)
             || count(array_filter(preg_split('/\R/u', trim($texto)), fn ($l) => trim($l) !== '')) >= 2;
-        if ($si === true || $datos
-            || preg_match('/\b(mandemelo|mandemelos|mandelo|mandelos|envie(me|melo|melos)?|hagale|dale|claro|de acuerdo|lo quiero|los quiero|me lo manda|me los manda|si por favor|perfecto|esta bien|ok|okey)\b/', $n)) {
-            $this->pasarAWil('dijo que sí al envío ($' . number_format((float) $this->f->dato('envio'), 2) . '): te toca la orden', false);
+        if ($datos || preg_match('/^(si|sii+|claro|claro que si)\b|\b(mandemelo|mandemelos|mandelo|mandelos|envie(me|melo|melos)|hagale|lo quiero|los quiero|me lo manda|me los manda|si por favor|por favor)\b/', $n)) {
+            $this->pasarAWil($motivoSi, false);
+            return;
+        }
+        // Un no claro: no se insiste.
+        if (Entender::siNo($texto) === false || preg_match('/\b(no gracias|ya no|despues le aviso|luego le aviso|lo voy a pensar|solo preguntaba|mas adelante)\b/', $n)) {
+            $this->f->poner('dpaso', 'opciones');
+            return;
+        }
+
+        // 🔷 El rombo con IA: "ok", "vaya", "bueno", "está bien", "gracias"…
+        // ¿es "mándemelo" o es desinterés? Depende de la plática (Wil).
+        [$int, $porQue] = \App\Services\SombraElegir::aceptaEnvio($this->conv);
+        if ($int === 'compra' || $int === null) {
+            // Si la IA no contestó, se te pasa igual: mejor revisar de más que perder una venta.
+            $this->pasarAWil($motivoSi . ($int === null ? ' (la IA no contestó; revisalo)' : ' — IA: ' . $porQue), false);
             return;
         }
         $this->f->poner('dpaso', 'opciones');
-        if ($si === false || Entender::esCortesia($texto)) return;   // no lo quiere: no se insiste
+        if ($int === 'desinteres' || Entender::esCortesia($texto)) return;   // solo se enteró: no se insiste
         $this->dgOpciones($texto);
     }
 
