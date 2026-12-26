@@ -4290,7 +4290,7 @@ class Whatsapp extends Page
 
         Notification::make()
             ->title('➕ ' . ($enOrden ? 'A la orden' : 'Al pedido') . ': ' . $s->product->name . ' · talla ' . $s->size . ($cuantos > 1 ? ' (ahora ' . $cuantos . ')' : ''))
-            ->body('$' . number_format($unit, 2) . ' c/u' . ($enOrden ? ' · total recalculado en la orden' : ' · está en la pestaña Pedido (para meterlo en la orden, armala primero con 📦)'))
+            ->body('$' . number_format($unit, 2) . ' c/u' . ($enOrden ? ' · total recalculado en la orden' : ' · está en la pestaña Pedido (el cuadro de mensaje tenía otro texto: borralo y tocá ➕ otra vez para armar la orden)'))
             ->success()->send();
     }
 
@@ -4303,6 +4303,21 @@ class Whatsapp extends Page
     {
         $linea = fn (int $n) => static::renglonOrden($n, $desc, $unit, $cq, $cp);
         $txt = (string) $this->texto;
+        // Cuadro vacío: se arma la orden en blanco con el producto (Wil); los
+        // datos del cliente los llenás vos. Si hay otra cosa escrita, no se toca.
+        if (trim($txt) === '') {
+            $envio = number_format((float) \App\Models\Setting::envio(), 2, '.', '');
+            $txt = "\u{1F4E6} Orden de Env\u{ED}o: \u{1F69A}\n"
+                . "\u{2705} Nombre completo: \n"
+                . "\u{2705} Tel\u{E9}fono: \n"
+                . "\u{2705} Municipio: \n"
+                . "\u{2705} Direcci\u{F3}n exacta: \n"
+                . "\u{2705} Producto(s): \n"
+                . "\u{2705} Costo de env\u{ED}o: \${$envio}\n"
+                . "\u{1F4B0} Total a pagar: \$\n\n"
+                . "\u{2728} \u{A1}Gracias por tu preferencia! Tu pedido estar\u{E1} en camino muy pronto";
+            $this->texto = $txt;
+        }
         if (! preg_match('/orden de env[ií]o/iu', $txt)) return false;
         $r = preg_split('/\R/u', $txt);
         $dinero = fn ($n) => '$' . number_format((float) $n, 2, '.', '');
