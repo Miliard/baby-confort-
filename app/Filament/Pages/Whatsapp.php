@@ -2000,6 +2000,28 @@ class Whatsapp extends Page
      * natación no se piden: son una sola presentación.
      * Devuelve [renglón => qué falta]. Vacío = está bien (o no es una orden).
      */
+    /**
+     * Los nombres cortos del catálogo, normalizados ("calzoncito magic",
+     * "cinta de noche"…). Solo los de 2 palabras o más: "calzoncito" a secas
+     * no dice cuál es.
+     */
+    private static function nombresDelCatalogo(): array
+    {
+        static $lista = null;
+        if ($lista !== null) return $lista;
+        $lista = [];
+        try {
+            foreach (\App\Models\Product::pluck('name') as $nom) {
+                $c = \App\Services\Asistente\Entender::normalizar(\App\Models\Order::nombreCorto((string) $nom));
+                $c = trim(preg_replace('/[^\p{L}\p{N} ]+/u', ' ', $c));
+                $c = trim(preg_replace('/\s+/u', ' ', $c));
+                if (count(explode(' ', $c)) >= 2) $lista[] = $c;
+            }
+        } catch (\Throwable $e) {
+        }
+        return $lista = array_values(array_unique($lista));
+    }
+
     public static function productosSinPresentacion(string $texto): array
     {
         $renglones = array_values(array_filter(array_map('trim', preg_split('/\R/u', $texto)),
@@ -2031,6 +2053,14 @@ class Whatsapp extends Page
             $n = preg_replace('/\bno (es )?(calzon\w*|cinta|sinta)\b/u', ' ', $n);
 
             if (preg_match('/recien nacid|\brn\b|talla especial|\b\d{1,2} a \d{1,2}\b|\banos\b|toall|natacion|adulto/u', $n)) continue;
+
+            // El nombre tal cual del catálogo (lo pone el botón ➕ de la
+            // tarjeta): ya dice cuál es. "Panty calzoncito sanitario" no es
+            // Magic/Noche/Día y antes no dejaba mandar la orden (Wil).
+            if (preg_match('/sanitari|panty|panti|desechable|menstrua|postparto|maternidad/u', $n)) continue;
+            foreach (static::nombresDelCatalogo() as $nc) {
+                if (str_contains($n, $nc)) continue 2;
+            }
 
             // Un renglón que solo dice la talla ("TALLA: L") es la continuación
             // del de arriba, no un producto aparte.
