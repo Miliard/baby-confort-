@@ -4207,6 +4207,72 @@ class Whatsapp extends Page
         }
     }
 
+    /**
+     * ➕ De la tarjeta del catálogo que se le mandó al cliente (la foto con
+     * "producto/35?t=XXXL" y "*Precio:* $17.00") al pedido: presentación,
+     * talla y precio sin escribirlos (Wil). Si ya está, le suma 1 al renglón.
+     */
+    public function tarjetaAlPedido(int $mensajeId): void
+    {
+        $m = WaMensaje::where('id', $mensajeId)->where('conversacion_id', $this->abierta)->first(['id', 'texto']);
+        $s = $m ? static::presentacionDeTarjeta((string) $m->texto) : null;
+        if (! $s) {
+            Notification::make()->title('No encontré esa presentación en el catálogo')->warning()->send();
+            return;
+        }
+
+        $precio = preg_match('/precio:?\*?\s*\$\s*(\d+(?:[.,]\d{1,2})?)/iu', (string) $m->texto, $mp) ? (float) str_replace(',', '.', $mp[1]) : 0.0;
+        // Solo se escribe si no es el del catálogo (lo que se le cotizó manda).
+        $precioTxt = ($precio > 0 && abs($precio - (float) $s->price) > 0.009) ? number_format($precio, 2, '.', '') : '';
+
+        $lineas = array_values($this->pedLineas);
+        $cuantos = 1;
+        $ya = false;
+        foreach ($lineas as $i => $l) {
+            if ((string) ($l['size_id'] ?? '') === (string) $s->id) {
+                $lineas[$i]['cantidad'] = $cuantos = max(1, (int) ($l['cantidad'] ?? 1)) + 1;
+                $ya = true;
+                break;
+            }
+        }
+        if (! $ya) {
+            $nueva = ['size_id' => (string) $s->id, 'cantidad' => 1, 'precio' => $precioTxt];
+            $vacia = null;
+            foreach ($lineas as $i => $l) {
+                if (($l['size_id'] ?? '') === '' || $l['size_id'] === null) { $vacia = $i; break; }
+            }
+            if ($vacia !== null) $lineas[$vacia] = $nueva; else $lineas[] = $nueva;
+        }
+        $this->pedLineas = $lineas;
+
+        Notification::make()
+            ->title('➕ Al pedido: ' . $s->product->name . ' · talla ' . $s->size . ($cuantos > 1 ? ' (ahora ' . $cuantos . ')' : ''))
+            ->body('$' . number_format($precio > 0 ? $precio : (float) $s->price, 2) . ' c/u · está en la pestaña Pedido')
+            ->success()->send();
+    }
+
+    /** La presentación de una tarjeta del catálogo (por el enlace producto/ID?t=TALLA). */
+    public static function presentacionDeTarjeta(string $texto): ?\App\Models\ProductSize
+    {
+        if (! preg_match('~/producto/(\d+)(?:\?t=([^\s&]+))?~u', $texto, $mm)) return null;
+        try {
+            $tallas = \App\Models\ProductSize::with('product')->where('product_id', (int) $mm[1])->get();
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if ($tallas->isEmpty()) return null;
+        if (empty($mm[2])) return $tallas->count() === 1 ? $tallas->first() : null;
+
+        $limpio = function (string $t): string {
+            $t = mb_strtolower(trim($t));
+            $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n']);
+            return preg_replace('/\s+/u', ' ', $t);
+        };
+        $buscada = $limpio(urldecode($mm[2]));
+        return $tallas->first(fn ($s) => $limpio((string) $s->size) === $buscada)
+            ?? $tallas->first(fn ($s) => str_starts_with($limpio((string) $s->size), $buscada) || str_starts_with($buscada, $limpio((string) $s->size)));
+    }
+
     public function agregarLinea(): void
     {
         $this->pedLineas[] = ['size_id' => '', 'cantidad' => 1, 'precio' => ''];

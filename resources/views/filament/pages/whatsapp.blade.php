@@ -899,6 +899,15 @@
                             </a>
                         @endif
 
+                        {{-- ➕ Tarjeta del catálogo (producto/ID?t=TALLA): al pedido con
+                             presentación, talla y precio, sin escribirlos (Wil). --}}
+                        @if($m->direccion === 'saliente' && preg_match('~/producto/\d+~', (string) $m->texto) && preg_match('/precio:/iu', (string) $m->texto))
+                            <button type="button" class="wa-procesar" style="background:#1d4ed8"
+                                    wire:click="tarjetaAlPedido({{ $m->id }})" wire:loading.attr="disabled">
+                                ➕ Al pedido
+                            </button>
+                        @endif
+
                         {{-- Si el mensaje parece una orden de envío, se puede
                              procesar sin salir de acá. --}}
                         @if(\App\Services\Etiquetado::pareceOrden($m->texto))
