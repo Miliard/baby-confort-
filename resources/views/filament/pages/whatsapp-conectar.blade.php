@@ -74,4 +74,99 @@
     </div>
 </div>
 
+
+<div class="wc-caja" style="margin-top:18px">
+    <b style="font-size:15px">🔌 Volver a conectar el teléfono (código QR)</b>
+    <ol class="wc-pasos">
+        <li>Tocá el botón azul. Se abre una ventana de Meta: entrá con tu Facebook del negocio.</li>
+        <li>Elegí la empresa <b>Baby Confort</b> y, cuando lo pida, el número <b>+503 6860 1764</b>.</li>
+        <li>Cuando aparezca el <b>código QR</b>, en el teléfono: WhatsApp Business → Ajustes →
+            Aplicaciones y servicios comerciales → <b>Tu empresa → Añadir empresa → Conectar</b>, y escaneálo.</li>
+        <li>Esperá a que la ventana se cierre sola y diga "Conectado".</li>
+    </ol>
+    <div class="wc-aviso wc-mal" style="margin-top:10px">
+        Si en algún momento te pide <b>verificar por SMS</b> o "registrar el número de nuevo", <b>no sigas</b>:
+        eso se lleva el número del teléfono. Cerrá la ventana y avisame.
+    </div>
+    @if($this->listoParaConectar())
+        <button type="button" id="wcBoton"
+                style="background:#1d4ed8;color:#fff;border:none;border-radius:11px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;margin-top:8px">
+            Volver a conectar con QR
+        </button>
+        <div id="wcEstado" style="margin-top:12px;font-size:13.5px;min-height:20px"></div>
+    @else
+        <div class="wc-aviso wc-mal">Falta configuración (identificador de la app, del ajuste o la clave secreta).</div>
+    @endif
+</div>
+
+@if($this->listoParaConectar())
+<script>
+(function () {
+    var APP_ID = '{{ $this->appId() }}', CONFIG_ID = '{{ $this->configId() }}';
+    var DESTINO = '{{ route('whatsapp.conectar') }}', CSRF = '{{ csrf_token() }}';
+    var boton = document.getElementById('wcBoton'), estado = document.getElementById('wcEstado');
+    var sesion = null;
+    function decir(t, c) { estado.textContent = t; estado.style.color = c || '#94a3b8'; }
+
+    window.fbAsyncInit = function () { FB.init({ appId: APP_ID, autoLogAppEvents: true, xfbml: true, version: 'v21.0' }); };
+    (function (d, s, id) {
+        if (d.getElementById(id)) return;
+        var js = d.createElement(s); js.id = id; js.src = 'https://connect.facebook.net/es_LA/sdk.js';
+        d.body.appendChild(js);
+    }(document, 'script', 'facebook-jssdk'));
+
+    window.addEventListener('message', function (e) {
+        if (!e.origin || e.origin.indexOf('facebook.com') === -1) return;
+        var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+        if (!d || d.type !== 'WA_EMBEDDED_SIGNUP') return;
+        if (d.event === 'FINISH' || d.event === 'FINISH_ONLY_WABA' || d.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
+            sesion = d.data || null;
+        } else if (d.event === 'CANCEL') {
+            decir('Cerraste la ventana antes de terminar. No se guardó nada.', '#b45309');
+        } else if (d.event === 'ERROR') {
+            decir('Meta devolvió un error: ' + ((d.data && d.data.error_message) || 'desconocido'), '#b91c1c');
+        }
+    });
+
+    boton.addEventListener('click', function () {
+        if (typeof FB === 'undefined') { decir('Todavía está cargando lo de Meta. Esperá unos segundos y probá otra vez.', '#b45309'); return; }
+        sesion = null;
+        decir('Abriendo la ventana de Meta…');
+        FB.login(function (r) {
+            var codigo = r && r.authResponse && r.authResponse.code;
+            if (!codigo) { decir('No se completó la conexión. Si cerraste la ventana, probá de nuevo.', '#b45309'); return; }
+            // Meta a veces avisa la cuenta un instante después del código.
+            setTimeout(function () {
+                if (!sesion || !sesion.waba_id) { decir('Meta no devolvió la cuenta. Probá de nuevo y llegá hasta el final.', '#b45309'); return; }
+                guardar(codigo, sesion.waba_id, sesion.phone_number_id || '');
+            }, 1200);
+        }, {
+            config_id: CONFIG_ID,
+            response_type: 'code',
+            override_default_response_type: true,
+            extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
+        });
+    });
+
+    function guardar(codigo, wabaId, phoneId) {
+        decir('Guardando la conexión…'); boton.disabled = true;
+        fetch(DESTINO, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            body: JSON.stringify({ code: codigo, waba_id: wabaId, phone_number_id: phoneId })
+        })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, c: j }; }); })
+        .then(function (r) {
+            boton.disabled = false;
+            if (!r.ok || !r.c.ok) { decir(r.c.error || 'No se pudo guardar la conexión.', '#b91c1c'); return; }
+            if (r.c.aviso) { decir(r.c.aviso, '#b45309'); return; }
+            decir('✅ Conectado: ' + (r.c.numero || 'listo') + '. Recargando…', '#15803d');
+            setTimeout(function () { location.reload(); }, 1600);
+        })
+        .catch(function () { boton.disabled = false; decir('Se cortó la conexión con el servidor. Probá de nuevo.', '#b91c1c'); });
+    }
+})();
+</script>
+@endif
+
 </x-filament-panels::page>

@@ -170,4 +170,24 @@ class WhatsappConectar extends Page
         $this->tono = $tono;
         $this->mensaje = $texto;
     }
+
+    // ── 🔌 Volver a conectar con el código QR (Coexistencia) ─────────────────
+    // Cuando la app WhatsApp Business del teléfono se desconecta del panel
+    // ("Tu empresa" queda vacío y Meta contesta #133010), se vuelve a enlazar
+    // con el registro insertado de Meta en modo app de WhatsApp Business: la
+    // ventana muestra un QR y se escanea con "Conectar" en el teléfono.
+    public function appId(): string
+    {
+        return (string) config('whatsapp.app_id');
+    }
+
+    public function configId(): string
+    {
+        return (string) config('whatsapp.config_id');
+    }
+
+    public function listoParaConectar(): bool
+    {
+        return filled($this->appId()) && filled($this->configId()) && filled(config('whatsapp.app_secret'));
+    }
 }
