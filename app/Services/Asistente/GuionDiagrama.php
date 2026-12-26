@@ -132,6 +132,7 @@ trait GuionDiagrama
     private function dg(string $texto, ?string $boton, bool $primero): void
     {
         $f = $this->f;
+        $this->dgTextoIa = $texto;
         $paso = (string) ($f->dato('dpaso') ?: 'talla');
         $n = Entender::normalizar($texto);
         $hola = $primero ? '¡Hola! 😊 ' : '';
@@ -757,7 +758,113 @@ trait GuionDiagrama
      */
     private function dgNoEntendi(string $paso, string $repetir): void
     {
-        $this->pasarAWil('no entendió (' . $paso . ')', false);
+        $motivo = 'no entendió (' . $paso . ')';
+        if (! $this->dgRutaIaUsada && ($r = $this->dgRutaIa($paso)) !== null) {
+            if ($r === true) return;              // la IA escogió un camino y se siguió
+            $motivo .= ' · ' . $r;                // lo que dijo la IA, para que lo veas
+        }
+        $this->pasarAWil($motivo, false);
+    }
+
+    /** El texto que se está atendiendo (para el enrutador de la IA). */
+    private string $dgTextoIa = '';
+    /** Una sola consulta por mensaje (si el camino tampoco entiende, va a Wil). */
+    private bool $dgRutaIaUsada = false;
+
+    /**
+     * 🔀 La IA escoge el camino del diagrama (Wil): NO le escribe al cliente;
+     * solo dice "es un peso", "es la opción 2", "es el municipio Ilopango",
+     * "es la pregunta frecuente 5"… El dato se valida acá y se sigue por la
+     * rama de siempre, con sus textos fijos.
+     * Devuelve true (se siguió un camino), un texto (no se siguió: por qué)
+     * o null (la IA está apagada o no contestó).
+     */
+    private function dgRutaIa(string $paso): bool|string|null
+    {
+        $this->dgRutaIaUsada = true;
+        $modo = \App\Services\SombraElegir::modoRuta();
+        if ($modo === 'off' || trim($this->dgTextoIa) === '') return null;
+        $f = $this->f;
+
+        // Pasos de la orden (datos, teléfono, orden): ahí no se improvisa.
+        $navegando = in_array($paso, ['talla', 'peso', 'unidad', 'sugerencia', 'opciones', 'muni_envio', 'municipio', 'depto', 'envio', 'cantidad_item'], true);
+        if (! $navegando) return null;
+
+        $faqs = [];
+        foreach ((array) config('asistente.respuestas', []) as $i => $x) {
+            $t = (string) ($x['texto'] ?? '');
+            if ($t === '' || str_contains($t, '{envio}') || str_contains($t, '{promos}')) continue;
+            $faqs[$i] = implode(' / ', array_slice((array) ($x['palabras'] ?? []), 0, 3)) . ' → ' . $t;
+        }
+        $tallas = array_map('strval', (array) config('asistente.tallas', []));
+
+        $j = \App\Services\SombraElegir::ruta($this->conv, $paso, $faqs, $tallas);
+        if ($j === null) return 'la IA no contestó';
+        $ruta = (string) $j['ruta'];
+        $dicho = 'IA: ' . $ruta . (($j['motivo'] ?? '') !== '' ? ' (' . mb_substr((string) $j['motivo'], 0, 60) . ')' : '');
+        if ($modo === 'sombra') return $dicho . ' [sombra]';
+
+        $viendo = in_array($paso, ['talla', 'peso', 'unidad', 'sugerencia', 'opciones', 'muni_envio'], true) && ! (array) $f->dato('carrito', []);
+
+        switch ($ruta) {
+            case 'talla':
+                $t = mb_strtoupper(trim((string) ($j['talla'] ?? '')));
+                if (! $viendo || ! in_array($t, array_map('mb_strtoupper', $tallas), true)) return $dicho . ' [no se pudo]';
+                $f->quitar('volver_a', 'pend_texto');
+                $f->poner('dpaso', 'talla');
+                $this->dgConTalla($t, '');
+                return true;
+
+            case 'peso':
+                $v = (float) ($j['valor'] ?? 0);
+                $u = str_starts_with(mb_strtolower((string) ($j['unidad'] ?? '')), 'k') ? 'kilos' : 'libras';
+                $p = ($v > 0 && $v <= 150) ? Entender::peso(rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.') . ' ' . $u) : null;
+                if (! $viendo || ! $p) return $dicho . ' [no se pudo]';
+                $f->quitar('volver_a', 'pend_texto');
+                $f->poner('dpaso', 'peso');
+                $this->dgConPeso($p, '');
+                return true;
+
+            case 'opcion':
+                $n = (int) ($j['numero'] ?? 0);
+                if ($paso !== 'opciones' || $n < 1 || $n > 12) return $dicho . ' [no se pudo]';
+                $this->dgOpciones('opción ' . $n);
+                return true;
+
+            case 'municipio':
+                $mu = trim((string) ($j['municipio'] ?? ''));
+                if ($mu === '' || ! Municipios::buscarEn($mu)) return $dicho . ' [municipio no encontrado]';
+                if ($paso === 'municipio') { $this->dgMunicipio($mu); return true; }
+                if ($paso !== 'muni_envio') {
+                    if (! in_array($paso, ['talla', 'peso', 'unidad', 'sugerencia', 'opciones', 'cantidad_item'], true)) return $dicho . ' [no se pudo]';
+                    $f->poner('volver_a', $paso);
+                }
+                $this->dgMuniEnvio($mu);
+                return true;
+
+            case 'envio':
+                if ($f->dato('municipio') || ! in_array($paso, ['talla', 'peso', 'unidad', 'sugerencia', 'opciones', 'cantidad_item'], true)) return $dicho . ' [ya tiene municipio]';
+                $f->poner('volver_a', $paso);
+                $this->dgDecir('📦 Para cotizarle el costo del envío, ¿nos podría comentar de qué municipio nos escribe? 😊', 'muni_envio');
+                return true;
+
+            case 'fecha':
+                $this->dgFechaEntrega('pregunta el día de entrega (lo vio la IA)', $paso, '');
+                return true;
+
+            case 'faq':
+                $i = $j['numero'] ?? null;
+                if (! is_numeric($i) || ! isset($faqs[(int) $i])) return $dicho . ' [pregunta no encontrada]';
+                $txt = (string) (((array) config('asistente.respuestas', []))[(int) $i]['texto'] ?? '');
+                $this->dgDecir($this->rellenar($txt), $paso);
+                return true;
+
+            case 'cortesia':
+                // Solo agradece / dice ok: no se le contesta ni se te pasa.
+                $f->paso = 'diagrama · cortesía (IA)';
+                return true;
+        }
+        return $dicho;   // 'wil'
     }
 
     // ════════════════════════════════════════════════════════════════════════

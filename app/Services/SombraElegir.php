@@ -113,6 +113,82 @@ class SombraElegir
         return [$int, $porQue];
     }
 
+    /**
+     * RUTA_IA: 'decide' (por defecto: la IA escoge el camino del diagrama
+     * cuando las reglas no entienden), 'sombra' (solo anota qué camino habría
+     * tomado; el chat pasa a Wil como siempre) u 'off'.
+     */
+    public static function modoRuta(): string
+    {
+        if (static::modo() === 'off') return 'off';
+        $m = strtolower(trim((string) env('RUTA_IA', 'decide')));
+        return in_array($m, ['decide', 'sombra', 'off'], true) ? $m : 'decide';
+    }
+
+    /**
+     * 🔀 "No entendió": la IA NO contesta al cliente. Solo dice por cuál camino
+     * del diagrama seguir (y el dato que hace falta: talla, peso, número de
+     * opción, municipio, número de pregunta frecuente). El algoritmo valida
+     * ese dato y manda SUS textos fijos. Devuelve ['ruta' => ..., ...] o null.
+     */
+    public static function ruta(WaConversacion $conv, string $paso, array $faqs, array $tallas): ?array
+    {
+        $id = (int) $conv->id;
+        $msgs = WaMensaje::where('conversacion_id', $id)->orderByDesc('id')->limit(14)
+            ->get(['direccion', 'tipo', 'texto'])->reverse()->values();
+        $chat = $msgs->map(function ($m) {
+            $t = trim((string) $m->texto);
+            if ($t === '') $t = '[' . ($m->tipo ?: 'adjunto') . ']';
+            return ($m->direccion === 'saliente' ? 'Tienda' : 'Cliente') . ': ' . mb_substr($t, 0, 350);
+        })->implode("\n");
+        $ultimo = trim((string) optional($msgs->where('direccion', 'entrante')->last())->texto);
+
+        $listaFaq = '';
+        foreach ($faqs as $i => $txt) $listaFaq .= "  {$i}: " . mb_substr($txt, 0, 110) . "\n";
+
+        $sistema = "Sos el enrutador de un asistente automático de una tienda de pañales por WhatsApp en El Salvador. "
+            . "El asistente no entendió el último mensaje del cliente. Vos NO le escribís al cliente: solo elegís qué camino seguir; "
+            . "el asistente manda sus propios textos.\n"
+            . "Paso en que va la plática: {$paso}.\n"
+            . "Caminos (elegí uno):\n"
+            . "- talla: dice o confirma una talla. Dato \"talla\" exactamente una de: " . implode(', ', $tallas) . ".\n"
+            . "- peso: dice cuánto pesa el bebé. Datos \"valor\" (número) y \"unidad\" (\"libras\" o \"kilos\").\n"
+            . "- opcion: escoge una de las opciones numeradas que la tienda le mostró. Dato \"numero\".\n"
+            . "- municipio: dice de qué municipio es. Dato \"municipio\" (nombre, sin el departamento).\n"
+            . "- envio: pregunta cuánto cuesta el envío o si hacen envíos, sin decir de dónde es.\n"
+            . "- fecha: pregunta cuándo le llega o pide un día de entrega.\n"
+            . "- faq: es una de estas preguntas frecuentes. Dato \"numero\":\n{$listaFaq}"
+            . "- cortesia: solo agradece, saluda, dice ok/gracias/luego aviso, o manda un emoji, sin pedir nada.\n"
+            . "- wil: cualquier otra cosa (salud o alergias, rebajas, horario, varios productos, reclamo, pedido ya hecho, "
+            . "algo que no está en la lista, o si dudás). Dato \"motivo\" (máximo 10 palabras).\n"
+            . "Solo elegí talla/peso/opcion/municipio si el dato lo dice el cliente claramente. Ante la duda: wil.\n"
+            . "Contestá SOLO un JSON, por ejemplo {\"ruta\":\"peso\",\"valor\":22,\"unidad\":\"libras\",\"por_que\":\"dice que pesa 22 libras\"}.";
+
+        $base = ['chat' => $id, 'tel' => WaConversacion::telefonoCorto((string) $conv->telefono), 'cliente' => mb_substr($ultimo, 0, 200),
+                 'eligio' => 'no entendió (' . $paso . ')', 'pide' => null, 'por_que' => '', 'modo' => 'ruta'];
+        try {
+            $r = IA::claude([
+                'model'      => (string) env('ANTHROPIC_MODEL_SOMBRA', 'claude-haiku-5-5'),
+                'max_tokens' => 200,
+                'system'     => $sistema,
+                'messages'   => [['role' => 'user', 'content' => "Chat (lo último abajo):\n" . $chat]],
+            ], 8);
+        } catch (\Throwable $e) {
+            static::guardar($base + ['por_que' => 'sin respuesta']);
+            return null;
+        }
+        $texto = $r->successful() ? IA::textoClaude($r) : '';
+        $j = null;
+        if (preg_match('/\{.*\}/s', $texto, $m)) $j = json_decode($m[0], true);
+        $ok = is_array($j) && in_array($j['ruta'] ?? null, ['talla', 'peso', 'opcion', 'municipio', 'envio', 'fecha', 'faq', 'cortesia', 'wil'], true);
+        $dato = $ok ? trim((string) ($j['talla'] ?? $j['municipio'] ?? (isset($j['valor']) ? $j['valor'] . ' ' . ($j['unidad'] ?? '') : '') ?: ($j['numero'] ?? $j['motivo'] ?? ''))) : '';
+        static::guardar(array_merge($base, [
+            'por_que' => $ok ? mb_substr($j['ruta'] . ($dato !== '' ? ' [' . $dato . ']' : '') . ': ' . trim((string) ($j['por_que'] ?? '')), 0, 250)
+                             : ($r->successful() ? 'respuesta rara' : 'error ' . $r->status()),
+        ]));
+        return $ok ? $j : null;
+    }
+
     /** Lo llama el asistente justo cuando da por elegida una presentación. */
     public static function anotar(WaConversacion $conv, string $eligio): void
     {
