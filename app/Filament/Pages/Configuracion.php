@@ -73,4 +73,70 @@ class Configuracion extends Page implements HasForms
         Setting::put('telegram_chat', trim($data['telegram_chat'] ?? ''));
         Notification::make()->title('Configuración guardada')->success()->send();
     }
+
+    // ── 🩺 WhatsApp: ¿por qué no salen los mensajes? ─────────────────────────
+    /** Lo que contestó Meta al revisar el número (sin el token). */
+    public ?array $diagWa = null;
+    /** PIN de 6 dígitos de verificación en dos pasos: lo escribe el dueño. */
+    public string $pinWa = '';
+
+    /**
+     * Le pregunta a Meta cómo está el número con el que manda el panel:
+     * estado, plataforma (CLOUD_API = conectado a la API), nombre, calidad.
+     * "Account not registered" (#133010) = el número no está registrado en la
+     * API aunque en WhatsApp Manager diga "Conectado".
+     */
+    public function diagnosticarWa(): void
+    {
+        $api = \App\Services\WhatsappApi::class;
+        if (! $api::configurado()) {
+            $this->diagWa = ['error' => 'No hay token o identificador del número guardados.'];
+            return;
+        }
+        try {
+            $r = \Illuminate\Support\Facades\Http::withToken($api::token())->timeout(15)
+                ->get('https://graph.facebook.com/' . config('whatsapp.version', 'v21.0') . '/' . $api::phoneId(), [
+                    'fields' => 'display_phone_number,verified_name,status,platform_type,code_verification_status,quality_rating,name_status,messaging_limit_tier,is_official_business_account,throughput',
+                ]);
+            $this->diagWa = ['phone_id' => $api::phoneId(), 'http' => $r->status()] + ((array) $r->json());
+        } catch (\Throwable $e) {
+            $this->diagWa = ['error' => mb_substr($e->getMessage(), 0, 200)];
+        }
+    }
+
+    /**
+     * Registra de nuevo el número en la API (lo que arregla el #133010). Pide
+     * el PIN de verificación en dos pasos: si el número no tenía, este queda
+     * como el PIN nuevo.
+     */
+    public function registrarWa(): void
+    {
+        $pin = preg_replace('/\D/', '', $this->pinWa);
+        if (strlen($pin) !== 6) {
+            Notification::make()->title('El PIN son 6 números')->warning()->send();
+            return;
+        }
+        $api = \App\Services\WhatsappApi::class;
+        try {
+            $r = \Illuminate\Support\Facades\Http::withToken($api::token())->timeout(20)
+                ->post('https://graph.facebook.com/' . config('whatsapp.version', 'v21.0') . '/' . $api::phoneId() . '/register', [
+                    'messaging_product' => 'whatsapp',
+                    'pin' => $pin,
+                ]);
+        } catch (\Throwable $e) {
+            Notification::make()->title('Meta no contestó')->body(mb_substr($e->getMessage(), 0, 200))->danger()->send();
+            return;
+        } finally {
+            $this->pinWa = '';
+        }
+        if ($r->successful() && ($r->json('success') === true)) {
+            Notification::make()->title('✅ Número registrado de nuevo')->body('Probá mandar un mensaje en el panel.')->success()->persistent()->send();
+        } else {
+            $e = (array) $r->json('error');
+            Notification::make()->title('No se pudo registrar')
+                ->body('(#' . ($e['code'] ?? $r->status()) . ') ' . ($e['error_user_msg'] ?? $e['message'] ?? 'sin detalle'))
+                ->danger()->persistent()->send();
+        }
+        $this->diagnosticarWa();
+    }
 }
