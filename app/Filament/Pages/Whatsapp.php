@@ -4281,12 +4281,16 @@ class Whatsapp extends Page
         if ($iProd === null) return false;
 
         // "✅ Producto(s): " vacío o con algo escrito en el mismo renglón: lo
-        // escrito baja a su propio renglón.
-        if (preg_match('/^(.*?(?:producto\(s\)|productos|producto|su pedido)\*?\s*:?\*?)\s*(\S.*)$/iu', $r[$iProd], $mp)) {
-            $r[$iProd] = rtrim($mp[1]);
-            array_splice($r, $iProd + 1, 0, ['• ' . ltrim($mp[2], "•· ")]);
-            if ($iEnvio !== null && $iEnvio > $iProd) $iEnvio++;
-            if ($iTotal !== null && $iTotal > $iProd) $iTotal++;
+        // escrito baja a su propio renglón. (La etiqueta entera, con "(s)" y
+        // los dos puntos: antes se partía en "• (s)" y "• :".)
+        if (preg_match('/^.*?(?:producto\(s\)|productos|su pedido|producto)(?![\p{L}(])\*?\s*[:：]?\*?/iu', $r[$iProd], $mp)) {
+            $resto = trim(substr($r[$iProd], strlen($mp[0])));
+            if ($resto !== '' && preg_match('/[\p{L}\p{N}]/u', $resto)) {
+                $r[$iProd] = rtrim($mp[0]);
+                array_splice($r, $iProd + 1, 0, ['• ' . ltrim($resto, "•· ")]);
+                if ($iEnvio !== null && $iEnvio > $iProd) $iEnvio++;
+                if ($iTotal !== null && $iTotal > $iProd) $iTotal++;
+            }
         }
 
         // Renglones de producto: de "Producto(s):" hasta el envío / total / ━━.
@@ -4299,7 +4303,7 @@ class Whatsapp extends Page
             $sinAst = str_replace('*', '', $r[$i]);
             if (! $ya && mb_stripos($sinAst, $desc) !== false && preg_match('/^\s*•\s*(\d+)\s/u', $sinAst, $mc)) {
                 $n = (int) $mc[1] + 1;
-                $r[$i] = '• ' . $n . ' ' . $desc . ' — ' . $dinero($unit * $n);
+                $r[$i] = '• ' . $n . ' ' . $desc . ' — ' . $dinero($unit) . ' c/u (' . $dinero($unit * $n) . ')';
                 $ya = true;
             }
         }
@@ -4318,9 +4322,13 @@ class Whatsapp extends Page
         }
         $envio = $iEnvio !== null && preg_match('/\$\s*(\d+(?:[.,]\d{1,2})?)/u', $r[$iEnvio], $me) ? (float) str_replace(',', '.', $me[1]) : 0.0;
         if ($iTotal !== null) {
-            $r[$iTotal] = preg_match('/\$/u', $r[$iTotal])
-                ? preg_replace('/\$\s*[\d.,]*/u', $dinero($suma + $envio), $r[$iTotal], 1)
-                : rtrim($r[$iTotal]) . ' ' . $dinero($suma + $envio);
+            $nuevoTotal = $dinero($suma + $envio);
+            // Todo lo que va después de "Total a pagar:" se cambia por el total
+            // nuevo (con callback: "$56.50" como reemplazo se leía "$5" = grupo 5
+            // y quedaba ".50 .50"). Se respeta el * del final si es negrita.
+            $r[$iTotal] = preg_match('/^(.*?total[^:：]*[:：]\*?\s*)(.*?)\s*$/iu', $r[$iTotal], $mt)
+                ? $mt[1] . $nuevoTotal . (str_ends_with($mt[2], '*') ? '*' : '')
+                : rtrim($r[$iTotal]) . ' ' . $nuevoTotal;
         }
 
         $this->texto = implode("\n", $r);
