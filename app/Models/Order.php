@@ -196,40 +196,55 @@ class Order extends Model
         return '$' . (abs($f - round($f)) < 0.001 ? (string) (int) round($f) : number_format($f, 2, '.', ''));
     }
 
-    // Mensaje de "Orden de Envío" para WhatsApp (el que le llega al negocio).
+    /**
+     * La "Orden de Envío" con el MISMO formato que la que manda Wil desde el
+     * chat (📦 *ORDEN DE ENVÍO* 🚚 · 👤 Nombre · 📱 Teléfono · 📍 Municipio ·
+     * 🏠 Dirección · 🛍️ SU PEDIDO · 🚚 Envío · 💰 TOTAL A PAGAR). Así el
+     * pedido de la página llega listo, por WhatsApp y por Telegram, sin
+     * tener que acomodarlo.
+     */
     public function mensajeWhatsApp(): string
     {
-        $t  = "\u{1F4E6} Orden de Env\u{00ED}o: \u{1F69A}\n\n";
-        $t .= "\u{2705} Nombre completo:\n{$this->customer_name}\n\n";
-        $t .= "\u{2705} Direcci\u{00F3}n exacta:\n";
-        $t .= "Municipio: {$this->municipio}\n";
-        $t .= "{$this->address}\n\n";
-        $t .= "\u{2705} Producto(s):\n";
-        // Un renglón por producto, fácil de leer de un vistazo (Wil):
-        //   • 1 × Cinta Jumbo — talla S — $23
-        //   • 1 × Bolsas para leche materna — 180 ml (6 oz) — $6
-        // Sin los paréntesis largos del nombre ni "TALLA: ÚNICO".
+        $municipio = trim((string) $this->municipio);
+        try {
+            $M = \App\Services\Municipios::class;
+            $antes = trim(explode(',', $municipio)[0]);
+            if ($antes !== '' && ! str_contains($municipio, ',') && $M::existe($antes)) {
+                $bueno = $M::nombreBueno($antes) ?: $antes;
+                $depto = $M::departamentoSeguro($bueno);
+                $municipio = $bueno . ($depto ? ', ' . $depto : '');
+            }
+        } catch (\Throwable $e) {
+        }
+        $dinero = fn ($n) => '$' . number_format((float) $n, 2, '.', '');
+
+        $out = ["\u{1F4E6} *ORDEN DE ENV\u{00CD}O* \u{1F69A}", ''];
+        $out[] = "\u{1F464} *Nombre:* " . trim((string) $this->customer_name);
+        if (trim((string) $this->phone) !== '') $out[] = "\u{1F4F1} *Tel\u{00E9}fono:* " . trim((string) $this->phone);
+        if ($municipio !== '') $out[] = "\u{1F4CD} *Municipio:* " . $municipio;
+        $out[] = "\u{1F3E0} *Direcci\u{00F3}n:* " . trim(preg_replace('/\s*\R\s*/u', ', ', (string) $this->address));
+        $out[] = '';
+        $out[] = '━━━━━━━━━━━━━━';
+        $out[] = "\u{1F6CD}\u{FE0F} *SU PEDIDO*";
         foreach (($this->items ?? []) as $it) {
             $nombre = self::nombreCorto((string) ($it['producto'] ?? ''));
             $talla  = self::tallaCorta((string) ($it['talla'] ?? ''));
-            $cant   = (int) ($it['cantidad'] ?? 1);
-
-            $linea = "\u{2022} {$cant} \u{00D7} {$nombre}" . ($talla !== '' ? " \u{2014} {$talla}" : '')
-                . " \u{2014} " . $this->mnyWa($it['precio'] ?? 0);
-            if ($cant > 1) {
-                $linea .= " c/u (" . $this->mnyWa($it['subtotal'] ?? 0) . ")";
-            }
-            $t .= $linea . "\n";
+            $cant   = max(1, (int) ($it['cantidad'] ?? 1));
+            $sub    = (float) ($it['subtotal'] ?? ((float) ($it['precio'] ?? 0) * $cant));
+            $out[] = "\u{2022} *{$cant} {$nombre}" . ($talla !== '' ? ' ' . $talla : '') . "* \u{2014} *" . $dinero($sub) . '*';
         }
         if ($this->descuento > 0) {
-            $t .= "\n\u{1F3AB} Cup\u{00F3}n {$this->cupon}: -$" . number_format($this->descuento, 2, '.', '');
+            $out[] = "\u{1F3AB} Cup\u{00F3}n {$this->cupon}: -" . $dinero($this->descuento);
         }
-        $t .= "\n\u{2705} Costo de env\u{00ED}o: $" . number_format($this->shipping, 2, '.', '') . "\n\n";
+        $out[] = '━━━━━━━━━━━━━━';
+        $out[] = '';
+        $out[] = "\u{1F69A} Env\u{00ED}o: " . $dinero($this->shipping);
         $pago = self::PAGOS[$this->payment] ?? $this->payment;
-        $t .= "\u{1F4B3} Forma de pago: {$pago}\n\n";
-        $t .= "\u{1F4B0} Total a pagar: $" . number_format($this->total, 2, '.', '') . "\n\n";
-        $t .= "\u{2728} \u{00A1}Gracias por tu preferencia! Tu pedido estar\u{00E1} en camino muy pronto.";
-        return $t;
+        if (trim((string) $pago) !== '') $out[] = "\u{1F4B3} Forma de pago: {$pago}";
+        $out[] = "\u{1F4B0} *TOTAL A PAGAR: " . $dinero($this->total) . '*';
+        $out[] = '';
+        $out[] = "\u{2728} \u{00A1}Gracias por tu preferencia! Tu pedido estar\u{00E1} en camino muy pronto.";
+        return implode("\n", $out);
     }
 
     public function whatsappUrl(): string
@@ -237,29 +252,11 @@ class Order extends Model
         return 'https://wa.me/' . config('babyconfort.whatsapp') . '?text=' . rawurlencode($this->mensajeWhatsApp());
     }
 
-    // Mensaje corto para la alerta de Telegram al negocio.
+    // Aviso corto de Telegram; la orden va en un segundo mensaje, lista para copiar.
     public function mensajeTelegram(): string
     {
-        $lineas = collect($this->items ?? [])->map(function ($it) {
-            $talla = trim((string) ($it['talla'] ?? ''));
-            return "\u{2022} " . ($it['cantidad'] ?? '') . "x " . self::nombreSinTallas((string) ($it['producto'] ?? ''))
-                . ($talla !== '' && $talla !== '-' ? "\n   \u{27A1} TALLA: " . mb_strtoupper($talla) : '')
-                . " - $" . number_format($it['subtotal'] ?? 0, 2);
-        })->implode("\n");
-
-        $pago = self::PAGOS[$this->payment] ?? $this->payment;
-        $desc = $this->descuento > 0
-            ? "\n\u{1F3AB} Cup\u{00F3}n {$this->cupon}: -$" . number_format($this->descuento, 2)
-            : '';
-
-        return "\u{1F6D2} NUEVO PEDIDO #{$this->id}\n\n"
-            . "\u{1F464} {$this->customer_name}\n"
-            . "\u{1F4DE} {$this->phone}\n"
-            . "\u{1F4CD} {$this->municipio}\n{$this->address}\n\n"
-            . "{$lineas}{$desc}\n"
-            . "\u{1F69A} Env\u{00ED}o: $" . number_format($this->shipping, 2) . "\n"
-            . "\u{1F4B3} {$pago}\n"
-            . "\u{1F4B0} TOTAL: $" . number_format($this->total, 2);
+        return "\u{1F6D2} NUEVO PEDIDO #{$this->id} de la p\u{00E1}gina \u{00B7} {$this->phone}\n"
+            . "\u{1F447} La orden de abajo ya va con el formato de siempre: copiala y pegala en el chat.";
     }
 
     // Envía una alerta a Telegram si están configurados el token y el chat.
@@ -273,6 +270,10 @@ class Order extends Model
             Http::timeout(6)->get("https://api.telegram.org/bot{$token}/sendMessage", [
                 'chat_id' => $chat,
                 'text'    => $this->mensajeTelegram(),
+            ]);
+            Http::timeout(6)->get("https://api.telegram.org/bot{$token}/sendMessage", [
+                'chat_id' => $chat,
+                'text'    => $this->mensajeWhatsApp(),
             ]);
         } catch (\Throwable $e) {
             // No interrumpir el pedido si Telegram falla.
