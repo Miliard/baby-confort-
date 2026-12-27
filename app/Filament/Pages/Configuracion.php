@@ -99,6 +99,21 @@ class Configuracion extends Page implements HasForms
                     'fields' => 'display_phone_number,verified_name,status,platform_type,code_verification_status,quality_rating,name_status,messaging_limit_tier,is_official_business_account,throughput',
                 ]);
             $this->diagWa = ['phone_id' => $api::phoneId(), 'http' => $r->status()] + ((array) $r->json());
+            // A qué cuenta (WABA) pertenece y qué apps reciben sus mensajes:
+            // si la nuestra no está en la lista, los mensajes no entran al panel.
+            $v = config('whatsapp.version', 'v21.0');
+            $waba = $api::wabaId() ?: config('whatsapp.waba_id');
+            if ($waba) {
+                $w = \Illuminate\Support\Facades\Http::withToken($api::token())->timeout(15)
+                    ->get('https://graph.facebook.com/' . $v . '/' . $waba, ['fields' => 'id,name,currency,owner_business_info,ownership_type']);
+                $this->diagWa['waba'] = ['id' => $waba, 'http' => $w->status()] + ((array) $w->json());
+                $sa = \Illuminate\Support\Facades\Http::withToken($api::token())->timeout(15)
+                    ->get('https://graph.facebook.com/' . $v . '/' . $waba . '/subscribed_apps');
+                $this->diagWa['apps_que_reciben'] = ['http' => $sa->status()] + ((array) $sa->json());
+                $nums = \Illuminate\Support\Facades\Http::withToken($api::token())->timeout(15)
+                    ->get('https://graph.facebook.com/' . $v . '/' . $waba . '/phone_numbers', ['fields' => 'id,display_phone_number,platform_type,status']);
+                $this->diagWa['numeros_de_la_cuenta'] = ['http' => $nums->status()] + ((array) $nums->json());
+            }
         } catch (\Throwable $e) {
             $this->diagWa = ['error' => mb_substr($e->getMessage(), 0, 200)];
         }
