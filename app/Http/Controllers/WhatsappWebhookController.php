@@ -484,8 +484,27 @@ class WhatsappWebhookController extends Controller
             Log::warning('WhatsApp: media saliente ' . $mensaje->id . ': ' . $ex->getMessage());
         }
 
+        // La hora REAL en que salió del teléfono, la que manda Meta. Al
+        // reconectar, Meta manda de golpe todo lo que se escribió mientras el
+        // panel estuvo caído: sin esto quedaba todo con la hora de llegada y
+        // esos chats saltaban arriba de la lista.
+        $cuando = isset($e['timestamp']) && is_numeric($e['timestamp'])
+            ? \Illuminate\Support\Carbon::createFromTimestamp((int) $e['timestamp'])
+            : null;
+        $atrasado = $cuando && $cuando->lt(now()->subMinutes(2));
+
+        if ($atrasado) {
+            $mensaje->timestamps = false;
+            $mensaje->forceFill(['created_at' => $cuando, 'updated_at' => $cuando])->saveQuietly();
+        }
+
+        // Si llega atrasado y el chat ya tiene algo más nuevo, no se toca el
+        // último mensaje ni el orden de la lista.
+        if ($atrasado && $conv->ultimo_mensaje_at && $conv->ultimo_mensaje_at->gte($cuando)) return;
+
         // Salió del teléfono: cuenta como respondido.
         $conv->anotarUltimo((string) ($texto ?: '[' . $tipo . ']'), true, 'entregado');
+        if ($atrasado) $conv->ultimo_mensaje_at = $cuando;
         $conv->archivada = false;
         $conv->save();
     }
