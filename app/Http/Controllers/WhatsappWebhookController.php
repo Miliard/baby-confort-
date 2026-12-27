@@ -150,9 +150,11 @@ class WhatsappWebhookController extends Controller
     {
         if (($aviso['object'] ?? '') !== 'whatsapp_business_account') return false;
 
-        $waba  = (string) config('whatsapp.waba_id');
+        // Puede venir más de una, separadas por coma: Meta ahora parte la cuenta
+        // en "WhatsApp account" y "Messaging account", con números distintos.
+        $wabas = array_values(array_filter(array_map('trim', explode(',', (string) config('whatsapp.waba_id')))));
         $phone = (string) config('whatsapp.phone_id');
-        if ($waba === '' || $phone === '') {
+        if (! $wabas || $phone === '') {
             Log::error('WhatsApp (Dualhook): faltan WHATSAPP_WABA_ID o WHATSAPP_PHONE_ID en Railway.');
             return false;
         }
@@ -160,7 +162,7 @@ class WhatsappWebhookController extends Controller
         $conNumero = ['messages', 'smb_message_echoes', 'history', 'smb_app_state_sync'];
 
         foreach ((array) ($aviso['entry'] ?? []) as $entrada) {
-            if ((string) ($entrada['id'] ?? '') !== $waba) return false;
+            if (! in_array((string) ($entrada['id'] ?? ''), $wabas, true)) return false;
 
             foreach ((array) ($entrada['changes'] ?? []) as $cambio) {
                 if (! in_array($cambio['field'] ?? null, $conNumero, true)) continue;

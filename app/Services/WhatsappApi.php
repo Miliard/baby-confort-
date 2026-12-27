@@ -81,7 +81,8 @@ class WhatsappApi
     /** Identificador de la cuenta de WhatsApp Business (no del número). */
     public static function wabaId(): ?string
     {
-        if (static::esDualhook()) return config('whatsapp.waba_id') ?: null;
+        // En Railway pueden ir dos separadas por coma: se usa la primera.
+        if (static::esDualhook()) return trim(explode(',', (string) config('whatsapp.waba_id'))[0]) ?: null;
 
         return static::guardado('whatsapp_waba_id');
     }
