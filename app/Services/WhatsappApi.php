@@ -58,20 +58,38 @@ class WhatsappApi
         static::$guardadas = [];
     }
 
+    /** ¿El número está conectado por Dualhook? (ver config/whatsapp.php) */
+    public static function esDualhook(): bool
+    {
+        return config('whatsapp.proveedor') === 'dualhook';
+    }
+
     public static function token(): ?string
     {
+        if (static::esDualhook()) return config('whatsapp.dualhook_key') ?: null;
+
         return static::guardado('whatsapp_token') ?: (config('whatsapp.token') ?: null);
     }
 
     public static function phoneId(): ?string
     {
+        if (static::esDualhook()) return config('whatsapp.phone_id') ?: null;
+
         return static::guardado('whatsapp_phone_id') ?: (config('whatsapp.phone_id') ?: null);
     }
 
     /** Identificador de la cuenta de WhatsApp Business (no del número). */
     public static function wabaId(): ?string
     {
+        if (static::esDualhook()) return config('whatsapp.waba_id') ?: null;
+
         return static::guardado('whatsapp_waba_id');
+    }
+
+    /** A dónde se mandan las peticiones: Meta directo o Dualhook. */
+    private static function base(): string
+    {
+        return static::esDualhook() ? 'https://api.dualhook.com' : 'https://graph.facebook.com';
     }
 
     /** El número tal como lo muestra Meta, solo para enseñarlo en pantalla. */
@@ -82,6 +100,9 @@ class WhatsappApi
 
     private static function version(): string
     {
+        // Dualhook solo acepta exactamente la v25.0.
+        if (static::esDualhook()) return 'v25.0';
+
         return config('whatsapp.version', 'v21.0');
     }
 
@@ -113,7 +134,7 @@ class WhatsappApi
 
     private static function url(string $recurso = 'messages'): string
     {
-        return 'https://graph.facebook.com/' . static::version() . '/' . static::phoneId() . '/' . $recurso;
+        return static::base() . '/' . static::version() . '/' . static::phoneId() . '/' . $recurso;
     }
 
     /**
@@ -573,9 +594,13 @@ class WhatsappApi
 
         try {
             $info = Http::withToken(static::token())->timeout(20)
-                ->get('https://graph.facebook.com/' . static::version() . '/' . $mediaId);
+                ->get(static::base() . '/' . static::version() . '/' . $mediaId);
 
-            $url = $info->json('url');
+            // Con Dualhook el archivo se baja por su propia ruta /content (la
+            // dirección temporal de Meta no se entrega).
+            $url = static::esDualhook()
+                ? static::base() . '/' . static::version() . '/' . $mediaId . '/content'
+                : $info->json('url');
             if (! $url) return null;
 
             $archivo = Http::withToken(static::token())->timeout(40)->get($url);

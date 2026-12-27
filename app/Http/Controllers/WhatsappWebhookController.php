@@ -41,7 +41,20 @@ class WhatsappWebhookController extends Controller
     /** Todo lo que pasa después entra por acá. */
     public function recibir(Request $request)
     {
+        // Dualhook sin las variables puestas todavía: se contesta 503 para que
+        // Meta lo vuelva a mandar más tarde en vez de perder el mensaje.
+        if (WhatsappApi::esDualhook() && (blank(config('whatsapp.waba_id')) || blank(config('whatsapp.phone_id')))) {
+            Log::error('WhatsApp (Dualhook): faltan WHATSAPP_WABA_ID o WHATSAPP_PHONE_ID; aviso rechazado con 503 para reintento.');
+            return response()->json(['ok' => false], 503);
+        }
+
         if (! $this->firmaValida($request)) {
+            if (WhatsappApi::esDualhook()) {
+                Log::warning('WhatsApp (Dualhook): aviso de otra cuenta o número.', [
+                    'waba'  => $request->input('entry.0.id'),
+                    'phone' => $request->input('entry.0.changes.0.value.metadata.phone_number_id'),
+                ]);
+            }
             Log::warning('WhatsApp: llegó un webhook con firma inválida.');
             return response()->json(['ok' => true]);   // 200 igual: no dar pistas
         }
@@ -110,6 +123,12 @@ class WhatsappWebhookController extends Controller
      */
     private function firmaValida(Request $request): bool
     {
+        // Con Dualhook la firma viene con la clave de SU app (no la tenemos):
+        // en vez de eso se comprueba que el aviso sea de nuestra cuenta y número.
+        if (WhatsappApi::esDualhook()) {
+            return $this->esDeNuestraCuenta($request->all());
+        }
+
         $secreto = config('whatsapp.app_secret');
         if (blank($secreto)) return true;
 
@@ -119,6 +138,38 @@ class WhatsappWebhookController extends Controller
         $calculada = 'sha256=' . hash_hmac('sha256', $request->getContent(), $secreto);
 
         return hash_equals($calculada, $firma);
+    }
+
+    /**
+     * Modo Dualhook: el aviso tiene que ser de NUESTRA cuenta de WhatsApp
+     * (entry.id) y, en los avisos de mensajes, de NUESTRO número
+     * (metadata.phone_number_id). Los avisos de administración que reenvía
+     * Dualhook no traen número: con la cuenta basta.
+     */
+    private function esDeNuestraCuenta(array $aviso): bool
+    {
+        if (($aviso['object'] ?? '') !== 'whatsapp_business_account') return false;
+
+        $waba  = (string) config('whatsapp.waba_id');
+        $phone = (string) config('whatsapp.phone_id');
+        if ($waba === '' || $phone === '') {
+            Log::error('WhatsApp (Dualhook): faltan WHATSAPP_WABA_ID o WHATSAPP_PHONE_ID en Railway.');
+            return false;
+        }
+
+        $conNumero = ['messages', 'smb_message_echoes', 'history', 'smb_app_state_sync'];
+
+        foreach ((array) ($aviso['entry'] ?? []) as $entrada) {
+            if ((string) ($entrada['id'] ?? '') !== $waba) return false;
+
+            foreach ((array) ($entrada['changes'] ?? []) as $cambio) {
+                if (! in_array($cambio['field'] ?? null, $conNumero, true)) continue;
+
+                if ((string) ($cambio['value']['metadata']['phone_number_id'] ?? '') !== $phone) return false;
+            }
+        }
+
+        return ! empty($aviso['entry']);
     }
 
     /** Guarda un mensaje que mandó el cliente. */

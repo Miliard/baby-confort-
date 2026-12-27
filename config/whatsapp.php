@@ -31,6 +31,20 @@ return [
     // Versión de la API de Meta contra la que hablamos.
     'version' => env('WHATSAPP_VERSION', 'v21.0'),
 
+    // ─── Proveedor ────────────────────────────────────────────────────────────
+    // 'meta'     → hablamos directo con Meta con nuestro propio token (como antes).
+    // 'dualhook' → el número está conectado por Dualhook (coexistencia):
+    //    · los mensajes ENTRAN directo de Meta a nuestro webhook, pero firmados
+    //      con la clave de la app de Dualhook, así que no se revisa la firma sino
+    //      que el aviso traiga NUESTRA cuenta (WHATSAPP_WABA_ID) y NUESTRO número
+    //      (WHATSAPP_PHONE_ID);
+    //    · los mensajes SALEN por api.dualhook.com con la llave dh_live_ (va en
+    //      DUALHOOK_API_KEY, en Railway, nunca en el código).
+    // En modo dualhook mandan las variables de Railway, no lo guardado por el
+    // botón "Conectar mi WhatsApp" (eso es de la conexión vieja).
+    'proveedor'    => env('WHATSAPP_PROVEEDOR', 'meta'),
+    'dualhook_key' => env('DUALHOOK_API_KEY'),
+
     // ─── Para el botón de conexión (registro insertado de Meta) ───────────────
     // Identificador público de la aplicación. No es secreto: viaja en el
     // JavaScript de la página, es lo normal.
