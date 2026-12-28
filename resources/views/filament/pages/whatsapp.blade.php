@@ -182,9 +182,10 @@
                 @php
                     $etqPedido = $etqs->first(fn ($x) => ($x->rol ?? null) === 'pedido')
                         ?? $etqs->first(fn ($x) => mb_strtolower(trim((string) $x->nombre)) === 'pedidos');
+                    // 📍 San Miguel, a la par de Pedidos (Wil). Abajo ya no se repite.
+                    $etqSanMiguel = $etqs->first(fn ($x) => str_contains(mb_strtolower(trim((string) $x->nombre)), 'san miguel'));
                 @endphp
-                @if($etqPedido)
-                    @php $e = $etqPedido; @endphp
+                @foreach(array_filter([$etqPedido, $etqSanMiguel]) as $e)
                     <button type="button" wire:click="filtrarPor({{ $e->id }})"
                             wire:key="filtro-{{ $e->id }}"
                             class="wa-fil {{ $filtroEtiqueta === $e->id ? 'on' : '' }}"
@@ -195,7 +196,7 @@
                             <span class="wa-fil-n">{{ $cuentas[$e->id] }}</span>
                         @endif
                     </button>
-                @endif
+                @endforeach
                 <button type="button" wire:click="alternarSinLeer"
                         class="wa-fil {{ $soloSinLeer ? 'on' : '' }}" style="--c:#e5695f"
                         aria-pressed="{{ $soloSinLeer ? 'true' : 'false' }}">
@@ -306,6 +307,7 @@
 
                 @foreach($etqs as $e)
                     @continue($etqPedido && $e->id === $etqPedido->id)
+                    @continue($etqSanMiguel && $e->id === $etqSanMiguel->id)
                     <button type="button" wire:click="filtrarPor({{ $e->id }})"
                             wire:key="filtro-{{ $e->id }}"
                             class="wa-fil {{ $filtroEtiqueta === $e->id ? 'on' : '' }}"
