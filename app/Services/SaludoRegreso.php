@@ -13,6 +13,8 @@ use App\Models\WaMensaje;
  *   (siempre la pregunta; nunca "en un momento le atendemos": el cliente se iba)
  *
  * Solo si:
+ *  - es SOLO un saludo ("Hola", "Buenas tardes"); si ya dijo lo que quiere, nada;
+ *  - pasados 5 s (SALUDO_REGRESO_ESPERA) no escribió nada más ni contestó nadie;
  *  - el asistente NO tomó el mensaje (si lo toma, contesta él);
  *  - es el primer mensaje después de un rato (6 h sin nada en el chat);
  *  - no es un "gracias", "ok", reacción ni sticker;
@@ -49,9 +51,18 @@ class SaludoRegreso
         // Cadena o enlace raro (spam): nada.
         if (preg_match('/https?:\/\//i', $t) && ! preg_match('/baby-?confort/i', $t)) return;
 
+        // Solo un saludo de verdad ("Hola", "Buenas tardes"). Si ya dijo lo que
+        // quiere ("quiero el mismo pedido XL pero una talla menos"), el "¿Cómo le
+        // podemos servir?" sobra y suena a que no lo leímos (Wil): no se manda.
+        $nS0 = \App\Services\Asistente\Entender::normalizar($t);
+        if ($tipo !== 'text' || ! preg_match('/^(hola+|ola|buen(o|a)?s?( dias| tardes| noches)?|buenas|buen dia|que tal|hola buen(o|a)s?( dias| tardes| noches)?|hola que tal|saludos|disculpe|hola disculpe)(\s+(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|que tal|como esta|como estan|bendiciones|disculpe))*\s*$/', $nS0)) return;
+
         try {
-            // El mensaje anterior del chat (de quien sea): tiene que haber pasado un rato.
+            // El mensaje anterior del chat (de quien sea): tiene que haber pasado
+            // un rato. Lo que el cliente escribió en el último minuto (un "Hola"
+            // y enseguida "Buenas tardes") cuenta como el mismo arranque.
             $anterior = WaMensaje::where('conversacion_id', $conv->id)->where('id', '<', $mensaje->id)
+                ->where(fn ($q) => $q->where('direccion', '!=', 'entrante')->orWhere('created_at', '<', now()->subMinute()))
                 ->orderByDesc('id')->first(['id', 'created_at']);
             if (! $anterior) return;   // cliente nuevo: lo atiende el asistente (o la bienvenida)
             $horas = (int) env('SALUDO_REGRESO_HORAS', 6);
@@ -79,9 +90,20 @@ class SaludoRegreso
         // cliente se vaya del chat; "¿cómo le podemos servir?" lo deja
         // escribiendo lo que ocupa, y cuando alguien entra ya está dicho.
         $cuerpo = self::HOLA;
+        $msgId  = $mensaje->id;
 
-        app()->terminating(function () use ($conv, $cuerpo) {
+        app()->terminating(function () use ($conv, $cuerpo, $msgId) {
             try {
+                // Primero se espera a que termine de escribir (5 s). Si mandó
+                // algo más ("Hola" → "quiero el mismo pedido"), decide ese
+                // mensaje: si ya dice lo que quiere, no se saluda.
+                sleep((int) env('SALUDO_REGRESO_ESPERA', 5));
+                if (WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'entrante')
+                    ->where('id', '>', $msgId)->exists()) return;
+                // Mientras tanto contestó alguien del equipo: tampoco.
+                if (WaMensaje::where('conversacion_id', $conv->id)->where('direccion', 'saliente')
+                    ->where('id', '>', $msgId)->exists()) return;
+
                 \App\Models\WaMensaje::$noMarcarLeido = true;
                 try { WhatsappApi::enviarTexto($conv, $cuerpo, null, true); } finally { \App\Models\WaMensaje::$noMarcarLeido = false; }
             } catch (\Throwable $e) {
