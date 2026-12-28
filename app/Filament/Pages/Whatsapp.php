@@ -3350,9 +3350,54 @@ class Whatsapp extends Page
         }
     }
 
+    /**
+     * 📋 "En resumen:" al final del catálogo, para que el cliente compare sin
+     * subir a ver cada foto:
+     *   • Calzoncito Magic · talla L · 40 u · *$17.00*
+     *   • Cinta Jumbo · talla L · 80 u · *$23.00* · 🎁 3 por $25.00
+     * Solo si se mandaron dos o más presentaciones (con una sola, sobra).
+     */
+    private function mandarResumenCatalogo(WaConversacion $conv, $filas): void
+    {
+        $filas = collect($filas)->filter(fn ($s) => $s && $s->product)->values();
+        if ($filas->count() < 2) return;
+
+        $l = [];
+        foreach ($filas as $s) {
+            $nom = (string) $s->product->name;
+            $nom = preg_replace('/\s*📌.*$|\s*\(.*$/u', '', $nom);                 // sin "📌 Tipo Cinta (…)"
+            $nom = trim(preg_replace('/[^\p{L}\p{N}\s.\-]/u', '', $nom));          // sin emojis
+            $nom = trim(preg_replace('/^(pa[ñn]ales|pañal)\s+/iu', '', $nom));
+            $nom = trim(preg_replace('/\s+para\s+beb[eé]s\b/iu', '', $nom));
+            if ($nom === '') $nom = 'Pañales';
+
+            $l[] = '• ' . $nom . ' · talla ' . trim((string) $s->size)
+                . ((int) ($s->unidades ?? 0) > 0 ? ' · ' . (int) $s->unidades . ' u' : '')
+                . ' · *$' . number_format((float) $s->price, 2) . '*'
+                . (($s->combo_qty > 0 && $s->combo_price > 0) ? ' · 🎁 ' . (int) $s->combo_qty . ' por $' . number_format((float) $s->combo_price, 2) : '');
+        }
+
+        try {
+            WhatsappApi::enviarTexto($conv, "📋 *En resumen:*\n" . implode("\n", $l), auth()->id());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Resumen del catálogo: ' . $e->getMessage());
+        }
+    }
+
     /** Al terminar la barra: el aviso de cuántos salieron, y se cierra el catálogo. */
     public function catalogoTerminar(int $mandados, int $fallados, int $sinFoto = 0, string $talla = ''): void
     {
+        // 📋 Al final, el resumen de las presentaciones que se mandaron (Wil).
+        if ($mandados > 0 && ($conv = $this->conversacion())) {
+            try {
+                $filas = \App\Models\ProductSize::with('product')->whereIn('id', (array) $this->elegidas)->get()
+                    ->sortBy(fn ($s) => $s->product->orden ?? 0);
+                $this->mandarResumenCatalogo($conv, $filas);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Resumen del catálogo: ' . $e->getMessage());
+            }
+        }
+
         if ($fallados > 0) {
             Notification::make()
                 ->title("Se mandaron {$mandados}, fallaron {$fallados}")
@@ -3433,6 +3478,8 @@ class Whatsapp extends Page
 
         // Sin mensaje de cierre con el enlace de la talla: cada foto ya lleva
         // el enlace de su producto, así que sería un tercer enlace repetido.
+        // Sí el 📋 resumen (Wil), si fueron dos o más presentaciones.
+        if ($mandados > 0) $this->mandarResumenCatalogo($conv, $filas);
 
         if ($fallados > 0) {
             Notification::make()
