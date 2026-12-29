@@ -770,6 +770,10 @@ class FotosAlChat
 
         if ((float) $foto->cobrar > 0) {
             $t .= '*A pagar al recibir:* $' . number_format((float) $foto->cobrar, 2) . "\n";
+        } elseif (! empty(((array) $foto->lectura)['pagado'])) {
+            // Marcado con 💳 Ya pagó (transferencia). Una guía "sin cobro" a
+            // secas NO dice esto: ese cliente todavía puede deber.
+            $t .= "*Pago:* Ya est\u{E1} cancelado \u{2705}\n";
         }
 
         $t .= "\n*Segu\u{ED} tu paquete ac\u{E1}:*\n" . $foto->enlaceRastreo();

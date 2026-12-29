@@ -3351,6 +3351,44 @@ class Whatsapp extends Page
     }
 
     /**
+     * 💳 "Ya pagó" (transferencia): las fotos de etiqueta de este número que
+     * todavía no salieron quedan con cobro $0, y el mensaje dice "Pago: Ya
+     * está cancelado ✅" en vez de "A pagar al recibir". La guía en Express
+     * se corrige allá (esto no la toca).
+     */
+    public function marcarYaPago(): void
+    {
+        $conv = $this->conversacion();
+        if (! $conv) return;
+        $d = substr(preg_replace('/\D/', '', (string) $conv->telefono), -8);
+        if (strlen($d) < 8) return;
+
+        try {
+            $fotos = \App\Models\GuiaFoto::whereNull('chat_enviada_at')
+                ->where('created_at', '>=', now()->subDays(10))
+                ->whereRaw("REPLACE(REPLACE(REPLACE(COALESCE(telefono,''),' ',''),'-',''),'+','') LIKE ?", ['%' . $d])
+                ->get();
+            foreach ($fotos as $f) {
+                $l = (array) $f->lectura;
+                $l['pagado'] = true;
+                $f->cobrar = 0;
+                $f->lectura = $l;
+                $f->save();
+            }
+            $n = $fotos->count();
+        } catch (\Throwable $e) {
+            Notification::make()->title('No se pudo marcar')->body($e->getMessage())->danger()->send();
+            return;
+        }
+
+        Notification::make()
+            ->title($n ? "💳 Listo: {$n} " . ($n === 1 ? 'foto de etiqueta' : 'fotos de etiqueta') . ' sin cobro' : 'Todavía no hay foto de etiqueta de este número')
+            ->body($n ? 'Al mandar las fotos, la suya dirá «Pago: Ya está cancelado ✅».'
+                      : 'Subí la foto de su etiqueta y volvé a tocar 💳 Ya pagó antes de mandar las fotos.')
+            ->{$n ? 'success' : 'warning'}()->duration(8000)->send();
+    }
+
+    /**
      * 📋 "En resumen:" al final del catálogo, para que el cliente compare sin
      * subir a ver cada foto:
      *   • Calzoncito Magic · talla L · 40 u · *$17.00*

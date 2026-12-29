@@ -600,6 +600,11 @@
                             @else
                                 · <span class="wa-eti wa-eti-mal">Ventana cerrada</span>
                             @endif
+                            {{-- 💳 Pagó por transferencia: la foto de su etiqueta sale
+                                 con "Ya está cancelado ✅" en vez del monto. --}}
+                            · <button type="button" class="wa-alias-btn" wire:click="marcarYaPago"
+                                      wire:confirm="¿Este cliente ya pagó (transferencia)? La foto de su etiqueta va a decir «Ya está cancelado» en vez del monto a cobrar."
+                                      title="Ya pagó por transferencia: la foto de la etiqueta sale sin monto a cobrar">💳 Ya pagó</button>
                         @endif
                     </div>
                 </div>
