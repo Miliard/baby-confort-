@@ -3351,6 +3351,53 @@ class Whatsapp extends Page
     }
 
     /**
+     * 📦 Cómo van los paquetes de Express, para la cabecera del chat: cuántos
+     * siguen en bodega, cuántos van en ruta, cuántos se entregaron hoy y si hay
+     * incidencias. Sale de las guías de los últimos 30 días (lo mismo que la
+     * página de Seguimiento Express). Se guarda un minuto para no recalcular en
+     * cada clic, y si los datos tienen más de 10 min se le pide a Express lo
+     * nuevo DESPUÉS de dibujar (no frena la pantalla).
+     */
+    public function resumenEnvios(): array
+    {
+        try {
+            if (\App\Services\ExpressApi::configurada()) {
+                app()->terminating(fn () => \App\Services\ExpressApi::sincronizarSiHaceFalta(10));
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return \Illuminate\Support\Facades\Cache::remember('wa:resumen-envios', 60, function () {
+            $r = ['bodega' => 0, 'ruta' => 0, 'hoy' => 0, 'incid' => 0, 'cuando' => null];
+            if (! \App\Models\GuiaEstado::hayTabla()) return $r;
+            try {
+                $tz = 'America/El_Salvador';
+                $hoy = now($tz)->toDateString();
+                $estados = \App\Models\GuiaEstado::where('updated_at', '>=', now()->subDays(30))
+                    ->whereNotNull('estado')
+                    ->whereNotIn('estado', ['CANCELLED', 'CANCELED', 'DELETED', 'RETURNED'])
+                    ->get(['estado', 'etapa', 'entregado_at']);
+                foreach ($estados as $e) {
+                    $st = strtoupper((string) $e->estado);
+                    if ((int) $e->etapa >= 4) {
+                        if ($e->entregado_at && $e->entregado_at->copy()->setTimezone($tz)->toDateString() === $hoy) $r['hoy']++;
+                    } elseif (in_array($st, ['INCIDENT', 'FAILED'], true)) {
+                        $r['incid']++;
+                    } elseif (in_array($st, ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ON_ROUTE'], true)) {
+                        $r['ruta']++;
+                    } else {
+                        $r['bodega']++;   // creadas, por recolectar, recolectadas, asignadas, en bodega
+                    }
+                }
+                $u = \App\Models\Setting::get('express_api_ultima');
+                $r['cuando'] = $u ? \Illuminate\Support\Carbon::parse($u)->diffForHumans(null, true) : null;
+            } catch (\Throwable $e) {
+            }
+            return $r;
+        });
+    }
+
+    /**
      * 💳 "Ya pagó" (transferencia): las fotos de etiqueta de este número que
      * todavía no salieron quedan con cobro $0, y el mensaje dice "Pago: Ya
      * está cancelado ✅" en vez de "A pagar al recibir". La guía en Express

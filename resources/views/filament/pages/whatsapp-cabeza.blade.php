@@ -334,6 +334,16 @@
              cursor:pointer;border-bottom:1px solid rgba(120,140,170,.14);display:block}
     .wa-item:hover{background:rgba(120,140,170,.10)}
     .wa-item.on{background:rgba(74,163,223,.14)}
+    /* 📦 Resumen de paquetes en la cabecera del chat */
+    .wa-envios{display:flex;gap:6px;align-items:center;flex-wrap:wrap;text-decoration:none;margin:0 6px}
+    .wa-env{font-size:12px;font-weight:600;padding:4px 9px;border-radius:999px;white-space:nowrap;
+            border:1px solid rgba(120,140,170,.3);color:var(--wa-suave)}
+    .wa-env b{color:inherit;font-size:13px}
+    .wa-env.b{color:#d4a017;border-color:rgba(212,160,23,.5)}
+    .wa-env.r{color:#4aa3df;border-color:rgba(74,163,223,.5)}
+    .wa-env.e{color:#2e9e6b;border-color:rgba(46,158,107,.5)}
+    .wa-env.i{color:#e5695f;border-color:rgba(229,105,95,.6)}
+    .wa-envios:hover .wa-env{filter:brightness(1.2)}
     /* 📌 Chat fijado: franja amarilla a la izquierda y fondo apenas amarillo (Wil). */
     .wa-item.fijo{box-shadow:inset 5px 0 0 #facc15;background:rgba(250,204,21,.08)}
     .wa-item.fijo:hover{background:rgba(250,204,21,.14)}
