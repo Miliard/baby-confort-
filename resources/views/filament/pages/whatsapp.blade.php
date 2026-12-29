@@ -375,7 +375,7 @@
                      role="button" tabindex="0"
                      x-on:keydown.enter.prevent="$wire.abrir({{ $c->id }})"
                      x-on:keydown.space.prevent="$wire.abrir({{ $c->id }})"
-                     class="wa-item {{ $abierta === $c->id ? 'on' : '' }}">
+                     class="wa-item {{ $abierta === $c->id ? 'on' : '' }} {{ $c->fijada() ? 'fijo' : '' }}">
 
                     @if($modoSeleccion)
                         <input type="checkbox" class="wa-selchk" tabindex="-1" aria-label="Seleccionar el chat de {{ $c->titulo() }}"

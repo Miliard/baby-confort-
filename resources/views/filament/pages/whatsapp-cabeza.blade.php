@@ -334,6 +334,10 @@
              cursor:pointer;border-bottom:1px solid rgba(120,140,170,.14);display:block}
     .wa-item:hover{background:rgba(120,140,170,.10)}
     .wa-item.on{background:rgba(74,163,223,.14)}
+    /* 📌 Chat fijado: franja amarilla a la izquierda y fondo apenas amarillo (Wil). */
+    .wa-item.fijo{box-shadow:inset 5px 0 0 #facc15;background:rgba(250,204,21,.08)}
+    .wa-item.fijo:hover{background:rgba(250,204,21,.14)}
+    .wa-item.fijo.on{background:rgba(74,163,223,.16)}
     /* Tipografía un punto más grande, como la de Wasapi: base de 15 px.
        Buena parte de la sensación de "se ve chiquito" estaba acá. */
     .wa-nom{font-weight:700;font-size:15px;display:flex;gap:7px;align-items:center}
