@@ -55,6 +55,68 @@ class SeguimientoExpress extends Page
         }
     }
 
+    /** Resultado de "🖨️ Probar etiqueta" (qué ofrece Express para imprimir). */
+    public ?array $pruebaEtiqueta = null;
+
+    /**
+     * 🖨️ ¿Express entrega la etiqueta (PDF) por la API? Toma la guía más
+     * reciente y: 1) mira qué campos de la orden parecen etiqueta/PDF/enlace,
+     * 2) prueba las rutas típicas de etiqueta y anota qué devuelve cada una
+     * (código y tipo de archivo). No guarda ni imprime nada; no muestra la key.
+     */
+    public function probarEtiqueta(): void
+    {
+        $r = ['guia' => null, 'campos' => [], 'rutas' => [], 'error' => null];
+
+        try {
+            if (! \App\Services\ExpressApi::configurada()) throw new \RuntimeException('Falta TNT_API_KEY en Railway.');
+
+            $e = GuiaEstado::whereNotNull('express_id')->orderByDesc('id')->first();
+            if (! $e) throw new \RuntimeException('Todavía no hay guías con número interno de Express. Tocá 🔄 Actualizar ahora primero.');
+            $id = (int) $e->express_id;
+            $r['guia'] = $e->guia . ' (orden ' . $id . ')';
+
+            // 1) La orden: campos que suenan a etiqueta, PDF o enlace.
+            $o = \App\Services\ExpressApi::llamar('GET', 'orders/' . $id);
+            $orden = $o['json']['data']['order'] ?? $o['json']['data'] ?? $o['json']['order'] ?? $o['json'] ?? [];
+            $buscar = function ($v, $ruta = '') use (&$buscar, &$r) {
+                if (! is_array($v)) return;
+                foreach ($v as $k => $x) {
+                    $p = $ruta === '' ? (string) $k : $ruta . '.' . $k;
+                    if (is_array($x)) { $buscar($x, $p); continue; }
+                    if (preg_match('/label|etiqueta|pdf|print|guide|waybill|document|url|link|file/i', (string) $k)) {
+                        $r['campos'][$p] = is_string($x) ? mb_substr($x, 0, 160) : $x;
+                    }
+                }
+            };
+            $buscar(is_array($orden) ? $orden : []);
+            $r['campos']['(respuesta de la orden)'] = 'HTTP ' . $o['status'];
+
+            // 2) Rutas típicas de etiqueta.
+            $modo = (string) Setting::get('tnt_api_modo', 'bearer');
+            $base = \App\Services\ExpressApi::base();
+            foreach (["orders/$id/label", "orders/$id/labels", "orders/$id/pdf", "orders/$id/print",
+                      "orders/$id/guide", "orders/$id/waybill", "orders/$id/document", "labels/$id",
+                      "orders/$id/label?format=pdf", "orders/$id/label?size=4x6"] as $ruta) {
+                try {
+                    $res = \Illuminate\Support\Facades\Http::timeout(20)
+                        ->withHeaders(\App\Services\ExpressApi::cabeceras($modo))
+                        ->get($base . '/' . $ruta);
+                    $tipo = (string) $res->header('Content-Type');
+                    $r['rutas'][$ruta] = 'HTTP ' . $res->status() . ' · ' . ($tipo ?: 'sin tipo')
+                        . ' · ' . strlen($res->body()) . ' bytes'
+                        . (str_contains($tipo, 'json') ? ' · ' . mb_substr(preg_replace('/\s+/', ' ', $res->body()), 0, 160) : '');
+                } catch (\Throwable $ex) {
+                    $r['rutas'][$ruta] = 'error: ' . mb_substr($ex->getMessage(), 0, 120);
+                }
+            }
+        } catch (\Throwable $ex) {
+            $r['error'] = $ex->getMessage();
+        }
+
+        $this->pruebaEtiqueta = $r;
+    }
+
     /**
      * Tarjetas iguales a las del Panel de Control de Express: cada estado en
      * su tarjeta (no juntados) y "Entregadas" solo las de HOY.

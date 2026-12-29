@@ -16,7 +16,22 @@
                     </x-filament::button>
                     <span class="text-sm text-gray-500 dark:text-gray-400">Última consulta: <b class="text-gray-950 dark:text-white">{{ $ultimaApi ?? 'todavía ninguna' }}</b></span>
                     <a href="{{ route('express.prueba') }}" target="_blank" class="text-xs text-gray-400 hover:underline">prueba técnica ↗</a>
+                    <x-filament::button color="gray" size="sm" wire:click="probarEtiqueta" wire:loading.attr="disabled">
+                        <span wire:loading.remove wire:target="probarEtiqueta">🖨️ Probar etiqueta</span>
+                        <span wire:loading wire:target="probarEtiqueta">Preguntando a Express…</span>
+                    </x-filament::button>
                 </div>
+                @if($this->pruebaEtiqueta)
+                    @php $pe = $this->pruebaEtiqueta; @endphp
+                    <div class="mt-3 text-xs font-mono rounded-lg p-3 bg-gray-50 dark:bg-gray-900" id="prueba-etiqueta">
+                        <div class="font-bold">🖨️ Prueba de etiqueta · guía {{ $pe['guia'] ?? '—' }}</div>
+                        @if($pe['error'])<div class="text-red-500">{{ $pe['error'] }}</div>@endif
+                        <div class="mt-2 font-bold">Campos de la orden:</div>
+                        @forelse($pe['campos'] as $k => $v)<div>{{ $k }} = {{ is_scalar($v) || $v === null ? var_export($v, true) : json_encode($v) }}</div>@empty<div>(ninguno)</div>@endforelse
+                        <div class="mt-2 font-bold">Rutas probadas:</div>
+                        @foreach($pe['rutas'] as $k => $v)<div>{{ $k }} → {{ $v }}</div>@endforeach
+                    </div>
+                @endif
             @else
                 <p class="text-sm text-gray-600 dark:text-gray-300">Falta la variable <b>TNT_API_KEY</b> en Railway.</p>
             @endif
