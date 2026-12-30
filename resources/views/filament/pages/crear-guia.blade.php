@@ -254,8 +254,70 @@
                             'border-warning-300 dark:border-warning-500/50' => ! $rep && ! $conMal && $avisos,
                             'border-primary-300 dark:border-primary-500/50' => $loop->first && ! $rep && ! $conMal && ! $avisos,
                             'border-gray-200 dark:border-white/10'          => ! $loop->first && ! $rep && ! $conMal && ! $avisos,
-                        ])>
-                            <div class="min-w-0 flex-1">
+                        ]) x-data="{ menu: false }">
+
+                            {{-- 👆 Tocar la tarjeta abre una ventana con botones grandes
+                                 (Wil: los íconos chiquitos no se atinan en el teléfono). --}}
+                            <template x-teleport="body">
+                                <div x-show="menu" x-cloak x-transition.opacity
+                                     class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center"
+                                     x-on:click.self="menu = false" x-on:keydown.escape.window="menu = false">
+                                    <div class="w-full max-w-sm rounded-2xl bg-white p-4 shadow-xl dark:bg-gray-900">
+                                        <div class="mb-1 text-lg font-bold text-gray-950 dark:text-white">{{ $g['tel_legible'] ?? $g['telefono'] }}</div>
+                                        <div class="mb-1 text-sm text-gray-600 dark:text-gray-300">{{ $g['nombre'] }}</div>
+                                        <div class="mb-4 text-xs text-gray-500 dark:text-gray-400">
+                                            {{ $g['municipio'] }} · {{ $g['descripcion'] }}
+                                            @if(! empty($g['guia'])) · Guía <b>{{ $g['guia'] }}</b>@endif
+                                        </div>
+
+                                        <div class="grid gap-2">
+                                            <button type="button"
+                                                class="w-full rounded-xl px-4 py-3 text-left text-base font-semibold text-white {{ ($g['enviado'] ?? false) ? 'bg-success-600' : 'bg-danger-600' }}"
+                                                data-msg="{{ \App\Models\GuiaBorrador::mensajeCliente($g) }}"
+                                                x-on:click="bcCopiarGuia($el, {{ $g['id'] ?? 0 }}, $wire); menu = false">
+                                                {{ ($g['enviado'] ?? false) ? '✅ Enlace ya enviado · copiar otra vez' : '📋 Copiar mensaje para el cliente' }}
+                                            </button>
+
+                                            @if(! empty($g['express_id']))
+                                                <a href="{{ route('etiquetas.pdf', ['id' => $g['express_id'], 'marcar' => 1]) }}" target="_blank"
+                                                   x-on:click="{{ ($g['impresa'] ?? false) ? "if (! confirm('Esta etiqueta ya se imprimió. ¿Imprimirla otra vez?')) { \$event.preventDefault(); return; } " : '' }}menu = false"
+                                                   class="block w-full rounded-xl px-4 py-3 text-base font-semibold {{ ($g['impresa'] ?? false) ? 'bg-amber-600 text-white' : 'bg-gray-800 text-white dark:bg-gray-700' }}">
+                                                    {{ ($g['impresa'] ?? false) ? '🔁 Reimprimir etiqueta (ya impresa)' : '🖨️ Imprimir etiqueta' }}
+                                                </a>
+                                            @else
+                                                <div class="w-full rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">
+                                                    🖨️ La etiqueta estará lista cuando la guía esté creada en Express.
+                                                </div>
+                                            @endif
+
+                                            @if($urlChat = $this->chatUrl($g['telefono'] ?? null))
+                                                <a href="{{ $urlChat }}" x-on:click="menu = false"
+                                                   class="block w-full rounded-xl bg-success-600 px-4 py-3 text-base font-semibold text-white">
+                                                    💬 Ir al chat del cliente
+                                                </a>
+                                            @endif
+
+                                            <button type="button" wire:click="editar({{ $g['id'] ?? 0 }})" x-on:click="menu = false"
+                                                class="w-full rounded-xl bg-warning-500 px-4 py-3 text-left text-base font-semibold text-white">
+                                                ✏️ Corregir la guía
+                                            </button>
+
+                                            <button type="button" wire:click="quitar({{ $g['id'] ?? 0 }})"
+                                                wire:confirm="¿Quitar esta guía de la lista?" x-on:click="menu = false"
+                                                class="w-full rounded-xl border border-danger-400 px-4 py-3 text-left text-base font-semibold text-danger-600 dark:text-danger-400">
+                                                🗑️ Quitar de la lista
+                                            </button>
+
+                                            <button type="button" x-on:click="menu = false"
+                                                class="mt-1 w-full rounded-xl px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                                                Cerrar
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <div class="min-w-0 flex-1 cursor-pointer" x-on:click="menu = true" title="Tocar para ver las opciones">
                                 {{-- El teléfono arriba y en grande: es el dato con
                                      el que se busca una guía, se cruza con el chat
                                      y se rastrea el paquete. El nombre sirve para
