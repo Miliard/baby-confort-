@@ -279,10 +279,13 @@
                                             </button>
 
                                             @if(! empty($g['express_id']))
-                                                <a href="{{ route('etiquetas.pdf', ['id' => $g['express_id'], 'marcar' => 1]) }}" target="_blank"
+                                                {{-- En el celular se DESCARGA (para abrirla en Print Label);
+                                                     en la computadora se abre para imprimir. --}}
+                                                @php $esCel = (bool) preg_match('/Android|iPhone|iPad|Mobile/i', (string) request()->header('User-Agent')); @endphp
+                                                <a href="{{ route('etiquetas.pdf', array_filter(['id' => $g['express_id'], 'marcar' => 1, 'descargar' => $esCel ? 1 : null])) }}" @unless($esCel) target="_blank" @endunless
                                                    x-on:click="{{ ($g['impresa'] ?? false) ? "if (! confirm('Esta etiqueta ya se imprimió. ¿Imprimirla otra vez?')) { \$event.preventDefault(); return; } " : '' }}menu = false"
                                                    class="block w-full rounded-xl px-4 py-3 text-base font-semibold {{ ($g['impresa'] ?? false) ? 'bg-amber-600 text-white' : 'bg-gray-800 text-white dark:bg-gray-700' }}">
-                                                    {{ ($g['impresa'] ?? false) ? '🔁 Reimprimir etiqueta (ya impresa)' : '🖨️ Imprimir etiqueta' }}
+                                                    {{ ($g['impresa'] ?? false) ? ($esCel ? '🔁 Descargar etiqueta otra vez (ya impresa)' : '🔁 Reimprimir etiqueta (ya impresa)') : ($esCel ? '⬇️ Descargar etiqueta para imprimir' : '🖨️ Imprimir etiqueta') }}
                                                 </a>
                                             @else
                                                 <div class="w-full rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-500 dark:bg-white/5 dark:text-gray-400">
