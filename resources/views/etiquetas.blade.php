@@ -30,6 +30,7 @@
     <h1>🖨️ Etiquetas del {{ $dia->toDateString() === $hoy ? 'día de hoy' : $dia->locale('es')->isoFormat('dddd D [de] MMMM') }} <span style="font-size:13px;color:#9ca3af">({{ $filas->count() }})</span></h1>
     <button class="prin" id="btnSel">🖨️ Imprimir marcadas</button>
     <button id="btnNuevas">🖨️ Imprimir las que no he impreso</button>
+    <button class="prin" id="btnTira" style="background:#2563eb;border-color:#2563eb">⬇️ Descargar en UN solo PDF</button>
     <button id="btnTodas">☑ Marcar todas</button>
     {{-- 📅 Un solo día: el de hoy, salvo que elijás otro. --}}
     <form method="get" style="margin:0;display:flex;gap:6px;align-items:center">
@@ -70,6 +71,7 @@
 </table>
 @endif
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 (function () {
     const base = @json(url('/express/etiqueta'));
@@ -135,6 +137,47 @@
     document.getElementById('btnNuevas').addEventListener('click', () =>
         imprimirVarias([...document.querySelectorAll('tr[data-id]')].filter(tr => tr.dataset.impresa !== '1').map(tr => tr.dataset.id)));
     document.querySelectorAll('a[data-baja]').forEach(a => a.addEventListener('click', () => anotar(a.dataset.baja)));
+    // ⬇️ Un solo PDF con todas las etiquetas (una por página, 4x6), para
+    // abrirlo UNA vez en la app de la impresora. Si hay marcadas, solo esas;
+    // si no, las que faltan por imprimir del día; si ya están todas, todas.
+    document.getElementById('btnTira').addEventListener('click', async () => {
+        let ids = [...document.querySelectorAll('.sel:checked')].map(c => c.value);
+        if (!ids.length) ids = [...document.querySelectorAll('tr[data-id]')].filter(tr => tr.dataset.impresa !== '1').map(tr => tr.dataset.id);
+        if (!ids.length) {
+            if (!confirm('Todas las de este día ya están impresas. ¿Descargarlas todas otra vez en un solo PDF?')) return;
+            ids = [...document.querySelectorAll('tr[data-id]')].map(tr => tr.dataset.id);
+        }
+        if (!ids.length) { estado.textContent = 'No hay guías este día.'; return; }
+        if (!window.PDFLib) { estado.textContent = '⚠️ No cargó el armador de PDF. Recargá la página.'; return; }
+
+        document.querySelectorAll('button').forEach(b => b.disabled = true);
+        try {
+            const junto = await PDFLib.PDFDocument.create();
+            let malas = 0;
+            for (let i = 0; i < ids.length; i++) {
+                estado.textContent = '⬇️ Juntando ' + (i + 1) + ' de ' + ids.length + '…';
+                try {
+                    const r = await fetch(base + '/' + ids[i] + '?marcar=1', {credentials: 'same-origin'});
+                    if (!r.ok) { malas++; continue; }
+                    const doc = await PDFLib.PDFDocument.load(await r.arrayBuffer());
+                    const pags = await junto.copyPages(doc, doc.getPageIndices());
+                    pags.forEach(p => junto.addPage(p));
+                    anotar(ids[i]);
+                } catch (e) { malas++; }
+            }
+            if (!junto.getPageCount()) { estado.textContent = '⚠️ Express no entregó ninguna etiqueta. Probá en un momento.'; return; }
+            const bytes = await junto.save();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
+            a.download = 'etiquetas-' + @json($dia->toDateString()) + '.pdf';
+            document.body.appendChild(a); a.click(); a.remove();
+            estado.textContent = '✅ Listo: ' + junto.getPageCount() + ' etiquetas en un solo PDF'
+                + (malas ? ' · ⚠️ ' + malas + ' no se pudieron bajar (quedan sin marcar)' : '');
+        } finally {
+            document.querySelectorAll('button').forEach(b => b.disabled = false);
+        }
+    });
+
     document.getElementById('btnTodas').addEventListener('click', () => {
         const cs = [...document.querySelectorAll('.sel')];
         const todas = cs.every(c => c.checked);
