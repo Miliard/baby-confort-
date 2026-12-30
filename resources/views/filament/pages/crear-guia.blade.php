@@ -318,6 +318,8 @@
                             </template>
 
                             <div class="min-w-0 flex-1 cursor-pointer" x-on:click="menu = true" title="Tocar para ver las opciones">
+                                {{-- En el teléfono: aviso de que se toca para ver opciones. --}}
+                                <div class="mb-1 flex justify-end sm:hidden"><span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-white/10 dark:text-gray-300">Tocar para opciones ›</span></div>
                                 {{-- El teléfono arriba y en grande: es el dato con
                                      el que se busca una guía, se cruza con el chat
                                      y se rastrea el paquete. El nombre sirve para
@@ -396,7 +398,9 @@
                                 @endif
                             </div>
 
-                            <div class="flex flex-none items-center gap-1.5">
+                            {{-- En el teléfono no se muestran (se atinaban mal): todo
+                                 está en la ventana que se abre al tocar la tarjeta. --}}
+                            <div class="hidden flex-none items-center gap-1.5 sm:flex">
                                 {{-- Mensaje listo para el cliente: se puede mandar YA, sin esperar el PDF.
                                      Rojo = falta mandarlo · Verde = ya enviado. --}}
                                 {{-- El mensaje viaja en un atributo, NO en el estado de Alpine.
