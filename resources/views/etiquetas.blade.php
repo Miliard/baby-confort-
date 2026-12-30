@@ -166,6 +166,18 @@
                 } catch (e) { malas++; }
             }
             if (!junto.getPageCount()) { estado.textContent = '⚠️ Express no entregó ninguna etiqueta. Probá en un momento.'; return; }
+
+            // 🔢 Numeradas abajo a la izquierda ("3 / 14"), con un fondito
+            // blanco para que se lea encima de lo que tenga la etiqueta.
+            const letra = await junto.embedFont(PDFLib.StandardFonts.HelveticaBold);
+            const total = junto.getPageCount();
+            junto.getPages().forEach((pg, i) => {
+                const txt = (i + 1) + ' / ' + total;
+                const tam = 10;
+                const ancho = letra.widthOfTextAtSize(txt, tam);
+                pg.drawRectangle({x: 4, y: 4, width: ancho + 8, height: tam + 6, color: PDFLib.rgb(1, 1, 1)});
+                pg.drawText(txt, {x: 8, y: 7, size: tam, font: letra, color: PDFLib.rgb(0, 0, 0)});
+            });
             const bytes = await junto.save();
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
