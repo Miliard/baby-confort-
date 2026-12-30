@@ -46,7 +46,10 @@ class EtiquetaController extends Controller
 
         return response(base64_decode($pdf), 200, [
             'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="etiqueta-' . ($guia ?: $id) . '.pdf"',
+            // ?descargar=1: baja el archivo (para abrirlo desde la app de la
+            // impresora en el celular); si no, se abre en el visor.
+            'Content-Disposition' => (request()->boolean('descargar') ? 'attachment' : 'inline')
+                . '; filename="etiqueta-' . ($guia ?: $id) . '.pdf"',
             'Cache-Control'       => 'private, max-age=600',
         ]);
     }

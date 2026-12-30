@@ -21,6 +21,7 @@
     .vacio{padding:40px;text-align:center;color:#9ca3af}
     .ayuda{font-size:12px;color:#9ca3af;padding:10px 18px}
     a{color:#60a5fa}
+    a.baja{font-size:20px;margin-left:8px;text-decoration:none}
 </style>
 </head>
 <body>
@@ -59,7 +60,8 @@
             <td>{{ $f['estado'] }}</td>
             <td>{{ $f['creada']?->format('d/m g:i A') }}</td>
             <td><button type="button" class="uno" data-id="{{ $f['id'] }}">🖨️</button>
-                <a href="{{ route('etiquetas.pdf', $f['id']) }}" target="_blank" title="Ver el PDF">👁</a></td>
+                <a href="{{ route('etiquetas.pdf', $f['id']) }}" target="_blank" title="Ver el PDF">👁</a>
+                <a href="{{ route('etiquetas.pdf', ['id' => $f['id'], 'descargar' => 1]) }}" class="baja" title="Descargar el PDF (para la app de la impresora)">⬇️</a></td>
         </tr>
     @endforeach
     </tbody>
