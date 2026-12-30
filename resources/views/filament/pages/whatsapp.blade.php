@@ -610,16 +610,8 @@
                 </div>
                 @endif
 
-                {{-- 📦 Cómo van los paquetes (Wil): bodega · ruta · entregados hoy.
-                     Tocarlo abre Seguimiento Express con la lista completa. --}}
-                @php $env = $this->resumenEnvios(); @endphp
-                <a href="{{ \App\Filament\Pages\SeguimientoExpress::getUrl() }}" target="_blank" class="wa-envios"
-                   title="Paquetes de Express de los últimos 30 días{{ $env['cuando'] ? ' · actualizado hace ' . $env['cuando'] : '' }}. Tocá para ver la lista.">
-                    <span class="wa-env b">🏬 Bodega <b>{{ $env['bodega'] }}</b></span>
-                    <span class="wa-env r">🚚 En ruta <b>{{ $env['ruta'] }}</b></span>
-                    <span class="wa-env e">✅ Entregados hoy <b>{{ $env['hoy'] }}</b></span>
-                    @if($env['incid'] > 0)<span class="wa-env i">⚠️ Incidencias <b>{{ $env['incid'] }}</b></span>@endif
-                </a>
+                {{-- (El resumen 📦 de paquetes se quitó: Wil, 29/12. resumenEnvios()
+                     sigue en Whatsapp.php por si se vuelve a poner.) --}}
 
                 {{-- El chat se toma solo al contestar, así que no hay botones
                      para eso. Pero el aviso de que ya lo está atendiendo otro
