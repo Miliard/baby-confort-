@@ -27,16 +27,16 @@
 </head>
 <body>
 <div class="top">
-    <h1>🖨️ Etiquetas de Express</h1>
+    <h1>🖨️ Etiquetas del {{ $dia->toDateString() === $hoy ? 'día de hoy' : $dia->locale('es')->isoFormat('dddd D [de] MMMM') }} <span style="font-size:13px;color:#9ca3af">({{ $filas->count() }})</span></h1>
     <button class="prin" id="btnSel">🖨️ Imprimir marcadas</button>
     <button id="btnNuevas">🖨️ Imprimir las que no he impreso</button>
     <button id="btnTodas">☑ Marcar todas</button>
-    <form method="get" style="margin:0">
-        <select name="dias" onchange="this.form.submit()">
-            @foreach([1 => 'Hoy y ayer', 3 => 'Últimos 3 días', 7 => 'Últimos 7 días'] as $d => $txt)
-                <option value="{{ $d }}" @selected($dias === $d)>{{ $txt }}</option>
-            @endforeach
-        </select>
+    {{-- 📅 Un solo día: el de hoy, salvo que elijás otro. --}}
+    <form method="get" style="margin:0;display:flex;gap:6px;align-items:center">
+        <a href="?dia={{ $hoy }}" style="text-decoration:none"><button type="button" class="{{ $dia->toDateString() === $hoy ? 'prin' : '' }}">Hoy</button></a>
+        <a href="?dia={{ \Illuminate\Support\Carbon::parse($hoy)->subDay()->toDateString() }}" style="text-decoration:none"><button type="button" class="{{ $dia->toDateString() === \Illuminate\Support\Carbon::parse($hoy)->subDay()->toDateString() ? 'prin' : '' }}">Ayer</button></a>
+        <input type="date" name="dia" value="{{ $dia->toDateString() }}" max="{{ $hoy }}" onchange="this.form.submit()"
+               style="font-size:15px;border-radius:10px;border:1px solid #4b5563;background:#374151;color:#fff;padding:7px 10px">
     </form>
     <span id="estado"></span>
 </div>
@@ -47,10 +47,10 @@
 </div>
 
 @if($filas->isEmpty())
-    <div class="vacio">No hay guías de Express en estos días.</div>
+    <div class="vacio">No hay guías creadas en Express este día (de 12:00 am a 11:59 pm).</div>
 @else
 <table>
-    <thead><tr><th></th><th>Guía</th><th>Cliente</th><th>Cobro</th><th>Estado</th><th>Creada</th><th></th></tr></thead>
+    <thead><tr><th></th><th>Guía</th><th>Cliente</th><th>Cobro</th><th>Estado</th><th>Creada en Express</th><th></th></tr></thead>
     <tbody>
     @foreach($filas as $f)
         <tr data-id="{{ $f['id'] }}" data-impresa="{{ $f['impresa'] ? 1 : 0 }}" class="{{ $f['impresa'] ? 'hecha' : '' }}">
@@ -60,7 +60,7 @@
             <td>{{ $f['cliente'] ?: '—' }}</td>
             <td class="cod">{{ $f['cod'] !== null && $f['cod'] > 0 ? '$' . number_format($f['cod'], 2) : 'sin cobro' }}</td>
             <td>{{ $f['estado'] }}</td>
-            <td>{{ $f['creada']?->format('d/m g:i A') }}</td>
+            <td>{{ $f['creada']?->format('g:i A') }}</td>
             <td><button type="button" class="uno {{ $f['impresa'] ? 're' : '' }}" data-id="{{ $f['id'] }}">{{ $f['impresa'] ? '🔁 Reimprimir' : '🖨️' }}</button>
                 <a href="{{ route('etiquetas.pdf', $f['id']) }}" target="_blank" title="Ver el PDF (no la marca como impresa)">👁</a>
                 <a href="{{ route('etiquetas.pdf', ['id' => $f['id'], 'descargar' => 1, 'marcar' => 1]) }}" class="baja" data-baja="{{ $f['id'] }}" title="Descargar el PDF (para la app de la impresora)">⬇️</a></td>

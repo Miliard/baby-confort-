@@ -93,11 +93,31 @@ class EtiquetaController extends Controller
         $filas = collect();
         $tz = 'America/El_Salvador';
 
+        // 📅 UN solo día del calendario de El Salvador (12:00 am a 11:59 pm),
+        // por la hora en que la guía se CREÓ EN EXPRESS desde el admin. Antes
+        // era "últimos N días" contados hacia atrás desde ahora, y se colaban
+        // guías del día anterior (Wil).
+        try {
+            $dia = \Illuminate\Support\Carbon::parse((string) request('dia', ''), $tz)->startOfDay();
+        } catch (\Throwable $e) {
+            $dia = now($tz)->startOfDay();
+        }
+        if (! request()->filled('dia')) $dia = now($tz)->startOfDay();
+        $desde = $dia->copy()->setTimezone('UTC');
+        $hasta = $dia->copy()->endOfDay()->setTimezone('UTC');
+
         if (GuiaEstado::hayTabla()) {
+            $guiasDelDia = \App\Models\GuiaBorrador::whereNotNull('guia')->where('guia', '!=', '')
+                ->whereBetween('express_at', [$desde, $hasta])
+                ->orderBy('express_at')->get(['guia', 'express_at', 'nombre', 'telefono']);
+            $porGuia = $guiasDelDia->keyBy(fn ($b) => preg_replace('/\D/', '', (string) $b->guia));
+
             $estados = GuiaEstado::whereNotNull('express_id')
-                ->where('created_at', '>=', now()->subDays((int) request('dias', 3)))
+                ->whereIn('guia', $porGuia->keys()->all())
                 ->whereNotIn('estado', ['CANCELLED', 'CANCELED', 'DELETED'])
-                ->orderByDesc('id')->limit(150)->get();
+                ->get()
+                // En el orden en que se crearon (como el lote).
+                ->sortBy(fn ($e) => optional($porGuia->get($e->guia))->express_at)->values();
 
             $nombres = GuiaFoto::whereIn('guia', $estados->pluck('guia')->all())
                 ->orderByDesc('id')->get(['guia', 'nombre', 'telefono'])->unique('guia')->keyBy('guia');
@@ -114,11 +134,16 @@ class EtiquetaController extends Controller
                     'cliente' => $e->nombre ?: ($g ? trim($g->nombre . ($g->telefono ? ' · ' . $g->telefono : '')) : ''),
                     'cod'     => $e->cod !== null ? (float) $e->cod : null,
                     'estado'  => GuiaEstado::traducir($e->estado)[1] ?? $e->estado,
-                    'creada'  => $e->created_at?->copy()->setTimezone($tz),
+                    'creada'  => ($b = $porGuia->get($e->guia)) && $b->express_at
+                        ? \Illuminate\Support\Carbon::parse($b->express_at, 'UTC')->setTimezone($tz) : null,
                 ]);
             }
         }
 
-        return view('etiquetas', ['filas' => $filas, 'dias' => (int) request('dias', 3)]);
+        return view('etiquetas', [
+            'filas' => $filas,
+            'dia'   => $dia,
+            'hoy'   => now($tz)->toDateString(),
+        ]);
     }
 }
