@@ -72,6 +72,7 @@
 @endif
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 (function () {
     const base = @json(url('/express/etiqueta'));
@@ -196,8 +197,23 @@
                     pg.drawImage(logo, {x: tx, y: yb + 5 * ky, width: logo.width * esc, height: alto});
                     tx += logo.width * esc + 10 * kx;
                 }
-                pg.drawText('Baby Confort', {x: tx, y: yb + 30 * ky, size: 22 * ky, font: negrita, color: negro});
-                pg.drawText('WhatsApp 6860-1764', {x: tx, y: yb + 11 * ky, size: 13 * ky, font: normal, color: negro});
+                pg.drawText('Baby Confort', {x: tx, y: yb + 30 * ky, size: 20 * ky, font: negrita, color: negro});
+                pg.drawText('WhatsApp 6860-1764', {x: tx, y: yb + 11 * ky, size: 12 * ky, font: normal, color: negro});
+
+                // 📱 QR a la derecha: abre WhatsApp con el número de la tienda.
+                // Se dibuja cuadrito por cuadrito (vector): sale nítido en la térmica.
+                if (window.qrcode) {
+                    const qr = qrcode(0, 'M');
+                    qr.addData('https://wa.me/50368601764');
+                    qr.make();
+                    const n = qr.getModuleCount();
+                    const lado = (yt - yb) - 6 * ky;
+                    const m = lado / n;
+                    const qx = x1 - 6 * kx - lado, qy = yb + 3 * ky;
+                    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+                        if (qr.isDark(r, c)) pg.drawRectangle({x: qx + c * m, y: qy + (n - 1 - r) * m, width: m, height: m, color: negro});
+                    }
+                }
 
                 // Abajo a la izquierda: el correlativo (solo el número).
                 pg.drawText(String(i + 1), {x: 18 * kx, y: 18 * ky, size: 30 * ky, font: negrita, color: negro});
