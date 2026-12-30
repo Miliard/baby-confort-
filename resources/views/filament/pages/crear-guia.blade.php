@@ -6,6 +6,11 @@
             <x-filament::tabs.item :active="$seccion === 'crear'" wire:click="$set('seccion','crear')" icon="heroicon-m-pencil-square">
                 Crear guía
             </x-filament::tabs.item>
+            {{-- 🖨️ Imprimir etiquetas (Wil): en medio de Crear guía y Fotos.
+                 Abre la lista de guías con 🖨️ / ⬇️ para cada una. --}}
+            <x-filament::tabs.item tag="a" :href="route('etiquetas.lista')" target="_blank" icon="heroicon-m-printer">
+                Imprimir
+            </x-filament::tabs.item>
             <x-filament::tabs.item :active="$seccion === 'fotos'" wire:click="$set('seccion','fotos')" icon="heroicon-m-camera">
                 Fotos
             </x-filament::tabs.item>
