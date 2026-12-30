@@ -167,17 +167,42 @@
             }
             if (!junto.getPageCount()) { estado.textContent = '⚠️ Express no entregó ninguna etiqueta. Probá en un momento.'; return; }
 
-            // 🔢 Numeradas abajo a la izquierda (1, 2, 3…), con un fondito
-            // blanco para que se lea encima de lo que tenga la etiqueta.
-            const letra = await junto.embedFont(PDFLib.StandardFonts.HelveticaBold);
-            const total = junto.getPageCount();
+            // ✏️ Cada etiqueta (4x6 = 288 x 432 puntos), con lo que pidió Wil:
+            //  · ARRIBA: se tapa el recuadro de "XPRESS · Emisor" y va la marca
+            //    de la tienda (logo si existe /logo-etiqueta.png + nombre + WhatsApp).
+            //  · ABAJO A LA IZQUIERDA, adentro del recuadro: el correlativo grande.
+            // Las medidas son proporcionales al tamaño de la página, por si
+            // Express la manda un poco distinta.
+            const negrita = await junto.embedFont(PDFLib.StandardFonts.HelveticaBold);
+            const normal  = await junto.embedFont(PDFLib.StandardFonts.Helvetica);
+            let logo = null;
+            try {
+                const rl = await fetch(@json(asset('logo-etiqueta.png')), {cache: 'no-store'});
+                if (rl.ok) logo = await junto.embedPng(await rl.arrayBuffer());
+            } catch (e) {}
+            const negro = PDFLib.rgb(0, 0, 0), blanco = PDFLib.rgb(1, 1, 1);
+
             junto.getPages().forEach((pg, i) => {
-                const txt = String(i + 1);   // solo el correlativo (Wil)
-                const tam = 10;
-                const ancho = letra.widthOfTextAtSize(txt, tam);
-                pg.drawRectangle({x: 4, y: 4, width: ancho + 8, height: tam + 6, color: PDFLib.rgb(1, 1, 1)});
-                pg.drawText(txt, {x: 8, y: 7, size: tam, font: letra, color: PDFLib.rgb(0, 0, 0)});
+                const W = pg.getWidth(), H = pg.getHeight();
+                const kx = W / 288, ky = H / 432;
+
+                // Arriba: blanco sobre el recuadro (deja el borde de afuera).
+                const x0 = 10 * kx, x1 = 278 * kx, yb = 368 * ky, yt = 424 * ky;
+                pg.drawRectangle({x: x0, y: yb, width: x1 - x0, height: yt - yb, color: blanco});
+                let tx = x0 + 8 * kx;
+                if (logo) {
+                    const alto = (yt - yb) - 10 * ky;
+                    const esc = alto / logo.height;
+                    pg.drawImage(logo, {x: tx, y: yb + 5 * ky, width: logo.width * esc, height: alto});
+                    tx += logo.width * esc + 10 * kx;
+                }
+                pg.drawText('Baby Confort', {x: tx, y: yb + 30 * ky, size: 22 * ky, font: negrita, color: negro});
+                pg.drawText('WhatsApp 6860-1764', {x: tx, y: yb + 11 * ky, size: 13 * ky, font: normal, color: negro});
+
+                // Abajo a la izquierda: el correlativo (solo el número).
+                pg.drawText(String(i + 1), {x: 18 * kx, y: 18 * ky, size: 30 * ky, font: negrita, color: negro});
             });
+
             const bytes = await junto.save();
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
