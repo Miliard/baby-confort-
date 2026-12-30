@@ -358,6 +358,15 @@
                                         label="Abrir el chat de este cliente" />
                                 @endif
 
+                                {{-- 🖨️ Etiqueta de esta guía (ya creada en Express). Verde = ya
+                                     se imprimió; gris = todavía no. Abre el PDF y queda marcada. --}}
+                                @if(! empty($g['express_id']))
+                                    <x-filament::icon-button tag="a" target="_blank"
+                                        :href="route('etiquetas.pdf', ['id' => $g['express_id'], 'marcar' => 1])"
+                                        icon="heroicon-m-printer" :color="($g['impresa'] ?? false) ? 'success' : 'gray'" size="sm"
+                                        :label="($g['impresa'] ?? false) ? 'Etiqueta ya impresa — tocar para reimprimir' : 'Imprimir la etiqueta de esta guía'" />
+                                @endif
+
                                 <x-filament::icon-button
                                     icon="heroicon-m-pencil-square" color="warning" size="sm"
                                     wire:click="editar({{ $g['id'] ?? 0 }})" label="Corregir esta guía" />

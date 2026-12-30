@@ -21,6 +21,37 @@ use Illuminate\Support\Facades\Http;
  */
 class EtiquetaController extends Controller
 {
+    /**
+     * Cuáles ya se imprimieron (express_id => cuándo). Se guarda en el
+     * servidor, no en cada teléfono: así el celular y la computadora ven lo
+     * mismo. Se queda con lo de los últimos 20 días.
+     */
+    public static function impresas(): array
+    {
+        $m = json_decode((string) \App\Models\Setting::get('etiquetas_impresas', '{}'), true);
+        return is_array($m) ? $m : [];
+    }
+
+    public static function marcarImpresa(int $id): void
+    {
+        try {
+            $m = static::impresas();
+            $m[(string) $id] = now()->timestamp;
+            $limite = now()->subDays(20)->timestamp;
+            $m = array_filter($m, fn ($t) => (int) $t >= $limite);
+            \App\Models\Setting::put('etiquetas_impresas', json_encode($m));
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /** El número interno de Express de una guía (para el botón 🖨️ de Crear guías). */
+    public static function idDeGuia(?string $guia): ?int
+    {
+        if (blank($guia) || ! GuiaEstado::hayTabla()) return null;
+        $id = GuiaEstado::where('guia', preg_replace('/\D/', '', (string) $guia))->value('express_id');
+        return $id ? (int) $id : null;
+    }
+
     public function pdf(int $id)
     {
         abort_unless(ExpressApi::configurada(), 503, 'Falta TNT_API_KEY en Railway.');
@@ -43,6 +74,9 @@ class EtiquetaController extends Controller
         }
 
         $guia = (string) GuiaEstado::where('express_id', $id)->value('guia');
+
+        // ?marcar=1 viene de los botones 🖨️ / ⬇️: queda como impresa.
+        if (request()->boolean('marcar')) static::marcarImpresa($id);
 
         return response(base64_decode($pdf), 200, [
             'Content-Type'        => 'application/pdf',
@@ -68,9 +102,13 @@ class EtiquetaController extends Controller
             $nombres = GuiaFoto::whereIn('guia', $estados->pluck('guia')->all())
                 ->orderByDesc('id')->get(['guia', 'nombre', 'telefono'])->unique('guia')->keyBy('guia');
 
+            $impresas = static::impresas();
+
             foreach ($estados as $e) {
                 $g = $nombres->get($e->guia);
+                $imp = $impresas[(string) $e->express_id] ?? null;
                 $filas->push([
+                    'impresa' => $imp ? \Illuminate\Support\Carbon::createFromTimestamp((int) $imp)->setTimezone($tz) : null,
                     'id'      => (int) $e->express_id,
                     'guia'    => $e->guia,
                     'cliente' => $e->nombre ?: ($g ? trim($g->nombre . ($g->telefono ? ' · ' . $g->telefono : '')) : ''),

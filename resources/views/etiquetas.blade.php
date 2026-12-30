@@ -15,8 +15,9 @@
     table{width:100%;border-collapse:collapse}
     td,th{padding:10px 12px;border-bottom:1px solid #374151;text-align:left;font-size:14px}
     th{color:#9ca3af;font-weight:600;font-size:12px;text-transform:uppercase}
-    tr.hecha td{opacity:.55}
-    tr.hecha td.ok::after{content:" ✅ impresa";color:#22c55e;font-size:12px}
+    tr.hecha td{opacity:.6}
+    .imp{display:block;color:#22c55e;font-size:12px;font-weight:600}
+    button.re{background:#92400e;border-color:#b45309}
     .cod{color:#fbbf24;font-weight:700}
     .vacio{padding:40px;text-align:center;color:#9ca3af}
     .ayuda{font-size:12px;color:#9ca3af;padding:10px 18px}
@@ -41,8 +42,8 @@
 </div>
 
 <div class="ayuda">
-    Se imprime directo desde aquí, sin descargar nada. Si Chrome está configurado para imprimir sin preguntar,
-    salen todas seguidas en la impresora predeterminada; si no, en cada una tocás <b>Imprimir</b>.
+    Cada etiqueta que imprimís o descargás queda marcada <b>✅ Impresa</b> (con la hora), en el celular y en la computadora por igual.
+    <b>"Imprimir las que no he impreso"</b> se salta las ya impresas. Si una salió mal o se arruinó, tocá <b>🔁 Reimprimir</b> en esa fila.
 </div>
 
 @if($filas->isEmpty())
@@ -52,16 +53,17 @@
     <thead><tr><th></th><th>Guía</th><th>Cliente</th><th>Cobro</th><th>Estado</th><th>Creada</th><th></th></tr></thead>
     <tbody>
     @foreach($filas as $f)
-        <tr data-id="{{ $f['id'] }}">
+        <tr data-id="{{ $f['id'] }}" data-impresa="{{ $f['impresa'] ? 1 : 0 }}" class="{{ $f['impresa'] ? 'hecha' : '' }}">
             <td><input type="checkbox" class="sel" value="{{ $f['id'] }}"></td>
-            <td class="ok"><b>{{ $f['guia'] }}</b></td>
+            <td class="ok"><b>{{ $f['guia'] }}</b>
+                <span class="imp" data-imp>{{ $f['impresa'] ? '✅ Impresa ' . $f['impresa']->format('d/m g:i A') : '' }}</span></td>
             <td>{{ $f['cliente'] ?: '—' }}</td>
             <td class="cod">{{ $f['cod'] !== null && $f['cod'] > 0 ? '$' . number_format($f['cod'], 2) : 'sin cobro' }}</td>
             <td>{{ $f['estado'] }}</td>
             <td>{{ $f['creada']?->format('d/m g:i A') }}</td>
-            <td><button type="button" class="uno" data-id="{{ $f['id'] }}">🖨️</button>
-                <a href="{{ route('etiquetas.pdf', $f['id']) }}" target="_blank" title="Ver el PDF">👁</a>
-                <a href="{{ route('etiquetas.pdf', ['id' => $f['id'], 'descargar' => 1]) }}" class="baja" title="Descargar el PDF (para la app de la impresora)">⬇️</a></td>
+            <td><button type="button" class="uno {{ $f['impresa'] ? 're' : '' }}" data-id="{{ $f['id'] }}">{{ $f['impresa'] ? '🔁 Reimprimir' : '🖨️' }}</button>
+                <a href="{{ route('etiquetas.pdf', $f['id']) }}" target="_blank" title="Ver el PDF (no la marca como impresa)">👁</a>
+                <a href="{{ route('etiquetas.pdf', ['id' => $f['id'], 'descargar' => 1, 'marcar' => 1]) }}" class="baja" data-baja="{{ $f['id'] }}" title="Descargar el PDF (para la app de la impresora)">⬇️</a></td>
         </tr>
     @endforeach
     </tbody>
@@ -71,14 +73,21 @@
 <script>
 (function () {
     const base = @json(url('/express/etiqueta'));
-    const clave = 'bc-etiquetas-impresas';
-    const leer = () => { try { return JSON.parse(localStorage.getItem(clave) || '{}'); } catch (e) { return {}; } };
-    const anotar = (id) => { try { const m = leer(); m[id] = Date.now(); localStorage.setItem(clave, JSON.stringify(m)); } catch (e) {} };
     const estado = document.getElementById('estado');
 
-    function pintar() {
-        const m = leer();
-        document.querySelectorAll('tr[data-id]').forEach(tr => tr.classList.toggle('hecha', !!m[tr.dataset.id]));
+    // Marca la fila como impresa en pantalla (el servidor ya la anotó al
+    // entregar el PDF con ?marcar=1).
+    function anotar(id) {
+        const tr = document.querySelector('tr[data-id="' + id + '"]');
+        if (!tr) return;
+        const ahora = new Date();
+        tr.dataset.impresa = '1';
+        tr.classList.add('hecha');
+        const s = tr.querySelector('[data-imp]');
+        if (s) s.textContent = '✅ Impresa ' + ahora.toLocaleDateString('es-SV', {day: '2-digit', month: '2-digit'})
+            + ' ' + ahora.toLocaleTimeString('es-SV', {hour: 'numeric', minute: '2-digit'});
+        const b = tr.querySelector('button.uno');
+        if (b) { b.textContent = '🔁 Reimprimir'; b.classList.add('re'); }
     }
 
     // Una etiqueta: se carga el PDF en un marco escondido y se imprime ahí mismo.
@@ -86,9 +95,9 @@
         return new Promise((ok) => {
             const f = document.createElement('iframe');
             f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
-            f.src = base + '/' + id;
+            f.src = base + '/' + id + '?marcar=1';
             let listo = false;
-            const fin = () => { if (listo) return; listo = true; anotar(id); pintar(); setTimeout(() => { f.remove(); ok(); }, 1500); };
+            const fin = () => { if (listo) return; listo = true; anotar(id); setTimeout(() => { f.remove(); ok(); }, 1500); };
             f.onload = () => {
                 setTimeout(() => {
                     try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(f.src, '_blank'); }
@@ -112,19 +121,25 @@
         document.querySelectorAll('button').forEach(b => b.disabled = false);
     }
 
-    document.querySelectorAll('button.uno').forEach(b => b.addEventListener('click', () => imprimirVarias([b.dataset.id])));
+    document.querySelectorAll('button.uno').forEach(b => b.addEventListener('click', () => {
+        const tr = b.closest('tr');
+        // Ya impresa: se pregunta, para no sacarla dos veces sin querer.
+        if (tr && tr.dataset.impresa === '1') {
+            const cuando = (tr.querySelector('[data-imp]') || {}).textContent || 'ya impresa';
+            if (!confirm(cuando.trim() + '.\n¿Imprimirla otra vez (salió mal o se arruinó)?')) return;
+        }
+        imprimirVarias([b.dataset.id]);
+    }));
     document.getElementById('btnSel').addEventListener('click', () =>
         imprimirVarias([...document.querySelectorAll('.sel:checked')].map(c => c.value)));
-    document.getElementById('btnNuevas').addEventListener('click', () => {
-        const m = leer();
-        imprimirVarias([...document.querySelectorAll('tr[data-id]')].map(tr => tr.dataset.id).filter(id => !m[id]));
-    });
+    document.getElementById('btnNuevas').addEventListener('click', () =>
+        imprimirVarias([...document.querySelectorAll('tr[data-id]')].filter(tr => tr.dataset.impresa !== '1').map(tr => tr.dataset.id)));
+    document.querySelectorAll('a[data-baja]').forEach(a => a.addEventListener('click', () => anotar(a.dataset.baja)));
     document.getElementById('btnTodas').addEventListener('click', () => {
         const cs = [...document.querySelectorAll('.sel')];
         const todas = cs.every(c => c.checked);
         cs.forEach(c => c.checked = !todas);
     });
-    pintar();
 })();
 </script>
 </body>

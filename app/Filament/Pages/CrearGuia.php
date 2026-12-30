@@ -833,11 +833,21 @@ class CrearGuia extends Page implements HasForms
     /** Vuelve a leer la lista desde la base. */
     public function recargarLista(): void
     {
+        // 🖨️ Para el botón de imprimir de cada guía: su número en Express y si
+        // ya se imprimió (lo mismo que ve la página de etiquetas).
+        $impresas = \App\Http\Controllers\EtiquetaController::impresas();
+
         $this->lista = \App\Models\GuiaBorrador::lista()
-            ->map(fn ($g) => $g->aFila() + [
-                'id'      => $g->id,
-                'enviado' => $g->yaEnviado(),
-            ])
+            ->map(function ($g) use ($impresas) {
+                $exp = filled($g->guia) ? \App\Http\Controllers\EtiquetaController::idDeGuia($g->guia) : null;
+                return $g->aFila() + [
+                    'id'         => $g->id,
+                    'enviado'    => $g->yaEnviado(),
+                    'guia'       => $g->guia,
+                    'express_id' => $exp,
+                    'impresa'    => $exp && isset($impresas[(string) $exp]),
+                ];
+            })
             ->all();
     }
 
