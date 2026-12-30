@@ -175,6 +175,7 @@
             // Express la manda un poco distinta.
             const negrita = await junto.embedFont(PDFLib.StandardFonts.HelveticaBold);
             const normal  = await junto.embedFont(PDFLib.StandardFonts.Helvetica);
+            const marca   = await junto.embedFont(PDFLib.StandardFonts.HelveticaBoldOblique);   // gruesa e inclinada, al estilo XPRESS
             let logo = null;
             try {
                 const rl = await fetch(@json(asset('logo-etiqueta.png')), {cache: 'no-store'});
@@ -189,15 +190,28 @@
                 // Arriba: blanco sobre el recuadro (deja el borde de afuera).
                 const x0 = 10 * kx, x1 = 278 * kx, yb = 368 * ky, yt = 424 * ky;
                 pg.drawRectangle({x: x0, y: yb, width: x1 - x0, height: yt - yb, color: blanco});
-                let tx = x0 + 8 * kx;
+                // 🐨 Koala sencillo, dibujado con formas (sale nítido en la térmica).
+                // Si existe /logo-etiqueta.png, se usa esa imagen en su lugar.
+                let tx;
                 if (logo) {
                     const alto = (yt - yb) - 10 * ky;
                     const esc = alto / logo.height;
-                    pg.drawImage(logo, {x: tx, y: yb + 5 * ky, width: logo.width * esc, height: alto});
-                    tx += logo.width * esc + 10 * kx;
+                    pg.drawImage(logo, {x: x0 + 8 * kx, y: yb + 5 * ky, width: logo.width * esc, height: alto});
+                    tx = x0 + 8 * kx + logo.width * esc + 10 * kx;
+                } else {
+                    const cx = x0 + 32 * kx, cy = yb + 26 * ky, s = ky;
+                    const C = (x, y, rx, ry, estilo) => pg.drawEllipse(Object.assign({x: cx + x * s, y: cy + y * s, xScale: rx * s, yScale: ry * s}, estilo));
+                    C(-15, 8, 9, 9, {color: negro}); C(15, 8, 9, 9, {color: negro});           // orejas
+                    C(-15, 8, 5.5, 5.5, {color: blanco}); C(15, 8, 5.5, 5.5, {color: blanco});
+                    C(0, 0, 14, 12.5, {color: blanco, borderColor: negro, borderWidth: 2.2 * s}); // cabeza
+                    C(-6, 2, 1.8, 1.8, {color: negro}); C(6, 2, 1.8, 1.8, {color: negro});      // ojos
+                    C(0, -3, 4, 5.5, {color: negro});                                          // nariz
+                    tx = x0 + 62 * kx;
                 }
-                pg.drawText('Baby Confort', {x: tx, y: yb + 30 * ky, size: 20 * ky, font: negrita, color: negro});
-                pg.drawText('WhatsApp 6860-1764', {x: tx, y: yb + 11 * ky, size: 12 * ky, font: normal, color: negro});
+                const nombre = 'BABY CONFORT', tam = 21 * ky;
+                pg.drawText(nombre, {x: tx, y: yb + 26 * ky, size: tam, font: marca, color: negro});
+                pg.drawRectangle({x: tx, y: yb + 21 * ky, width: marca.widthOfTextAtSize(nombre, tam), height: 1.6 * ky, color: negro});
+                pg.drawText('WhatsApp 6860-1764', {x: tx, y: yb + 8 * ky, size: 11 * ky, font: normal, color: negro});
 
                 // (Sin QR propio: Wil, 30/12. El único QR es el de Express,
                 //  para que el repartidor no escanee el equivocado.)
