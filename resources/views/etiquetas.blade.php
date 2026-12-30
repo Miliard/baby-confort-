@@ -97,7 +97,6 @@
         return new Promise((ok) => {
             const f = document.createElement('iframe');
             f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
-            f.src = base + '/' + id + '?marcar=1';
             let listo = false;
             const fin = () => { if (listo) return; listo = true; anotar(id); setTimeout(() => { f.remove(); ok(); }, 1500); };
             f.onload = () => {
@@ -107,8 +106,12 @@
                     setTimeout(fin, 1200);
                 }, 700);
             };
-            setTimeout(fin, 25000);   // por si Express no contesta
-            document.body.appendChild(f);
+            setTimeout(fin, 30000);   // por si Express no contesta
+            // Con el diseño de la tienda (logo arriba), igual que al descargar.
+            armarPdf([id], null, false).then(bytes => {
+                f.src = bytes ? URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'})) : base + '/' + id + '?marcar=1';
+                document.body.appendChild(f);
+            });
         });
     }
 
@@ -136,7 +139,6 @@
         imprimirVarias([...document.querySelectorAll('.sel:checked')].map(c => c.value)));
     document.getElementById('btnNuevas').addEventListener('click', () =>
         imprimirVarias([...document.querySelectorAll('tr[data-id]')].filter(tr => tr.dataset.impresa !== '1').map(tr => tr.dataset.id)));
-    document.querySelectorAll('a[data-baja]').forEach(a => a.addEventListener('click', () => anotar(a.dataset.baja)));
     // ⬇️ Un solo PDF con todas las etiquetas (una por página, 4x6), para
     // abrirlo UNA vez en la app de la impresora. Si hay marcadas, solo esas;
     // si no, las que faltan por imprimir del día; si ya están todas, todas.
@@ -148,8 +150,13 @@
             ids = [...document.querySelectorAll('tr[data-id]')].map(tr => tr.dataset.id);
         }
         if (!ids.length) { estado.textContent = 'No hay guías este día.'; return; }
-        if (!window.PDFLib) { estado.textContent = '⚠️ No cargó el armador de PDF. Recargá la página.'; return; }
+        await armarPdf(ids, 'etiquetas-' + @json($dia->toDateString()) + '.pdf', true);
+    });
 
+    // ✏️ Arma el PDF con el diseño de la tienda (logo arriba + correlativo).
+    // Lo usan el botón del lote, el ⬇️ de cada fila y el enlace ?solo=ID.
+    async function armarPdf(ids, nombreArchivo, numerar) {
+        if (!window.PDFLib) { estado.textContent = '⚠️ No cargó el armador de PDF. Recargá la página.'; return; }
         document.querySelectorAll('button').forEach(b => b.disabled = true);
         try {
             const junto = await PDFLib.PDFDocument.create();
@@ -221,20 +228,35 @@
                 //  para que el repartidor no escanee el equivocado.)
 
                 // Abajo a la izquierda: el correlativo (solo el número).
-                pg.drawText(String(i + 1), {x: 18 * kx, y: 18 * ky, size: 30 * ky, font: negrita, color: negro});
+                if (numerar) pg.drawText(String(i + 1), {x: 18 * kx, y: 18 * ky, size: 30 * ky, font: negrita, color: negro});
             });
 
             const bytes = await junto.save();
+            if (nombreArchivo === null) return bytes;   // para imprimir directo (🖨️)
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
-            a.download = 'etiquetas-' + @json($dia->toDateString()) + '.pdf';
+            a.download = nombreArchivo;
             document.body.appendChild(a); a.click(); a.remove();
             estado.textContent = '✅ Listo: ' + junto.getPageCount() + ' etiquetas en un solo PDF'
                 + (malas ? ' · ⚠️ ' + malas + ' no se pudieron bajar (quedan sin marcar)' : '');
         } finally {
             document.querySelectorAll('button').forEach(b => b.disabled = false);
         }
-    });
+    }
+
+    // ⬇️ de cada fila: también con el diseño (sin número, es una sola).
+    document.querySelectorAll('a[data-baja]').forEach(a => a.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const tr = a.closest('tr');
+        const g = tr ? (tr.querySelector('td.ok b') || {}).textContent : a.dataset.baja;
+        armarPdf([a.dataset.baja], 'etiqueta-' + (g || a.dataset.baja).trim() + '.pdf', false);
+    }));
+
+    // ?solo=ID (desde Crear guías): baja esa etiqueta con el diseño, sola.
+    const solo = new URLSearchParams(location.search).get('solo');
+    if (solo && /^\d+$/.test(solo)) {
+        window.addEventListener('load', () => armarPdf([solo], 'etiqueta-' + solo + '.pdf', false));
+    }
 
     document.getElementById('btnTodas').addEventListener('click', () => {
         const cs = [...document.querySelectorAll('.sel')];
