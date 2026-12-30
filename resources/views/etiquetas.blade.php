@@ -27,7 +27,7 @@
 </head>
 <body>
 <div class="top">
-    <h1>🖨️ Etiquetas del {{ $dia->toDateString() === $hoy ? 'día de hoy' : $dia->locale('es')->isoFormat('dddd D [de] MMMM') }} <span style="font-size:13px;color:#9ca3af">({{ $filas->count() }})</span></h1>
+    <h1 data-version="3">🖨️ Etiquetas del {{ $dia->toDateString() === $hoy ? 'día de hoy' : $dia->locale('es')->isoFormat('dddd D [de] MMMM') }} <span style="font-size:13px;color:#9ca3af">({{ $filas->count() }})</span></h1>
     <button class="prin" id="btnSel">🖨️ Imprimir marcadas</button>
     <button id="btnNuevas">🖨️ Imprimir las que no he impreso</button>
     <button class="prin" id="btnTira" style="background:#2563eb;border-color:#2563eb">⬇️ Descargar en UN solo PDF</button>
@@ -74,7 +74,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 (function () {
-    const base = @json(url('/express/etiqueta'));
+    const base = '/express/etiqueta';   // relativa: sirve con o sin "www"
     const estado = document.getElementById('estado');
 
     // Marca la fila como impresa en pantalla (el servidor ya la anotó al
@@ -185,9 +185,10 @@
             const marca   = await junto.embedFont(PDFLib.StandardFonts.HelveticaBoldOblique);   // gruesa e inclinada, al estilo XPRESS
             let logo = null;
             try {
-                const rl = await fetch(@json(asset('logo-etiqueta.png')), {cache: 'no-store'});
+                const rl = await fetch('/logo-etiqueta.png?v=2', {cache: 'no-store'});
                 if (rl.ok) logo = await junto.embedPng(await rl.arrayBuffer());
             } catch (e) {}
+            if (!logo) console.warn('Etiquetas: no cargó /logo-etiqueta.png');
             const negro = PDFLib.rgb(0, 0, 0), blanco = PDFLib.rgb(1, 1, 1);
 
             junto.getPages().forEach((pg, i) => {
@@ -238,6 +239,7 @@
             a.download = nombreArchivo;
             document.body.appendChild(a); a.click(); a.remove();
             estado.textContent = '✅ Listo: ' + junto.getPageCount() + ' etiquetas en un solo PDF'
+                + (logo ? '' : ' · ⚠️ sin logo (recargá la página)')
                 + (malas ? ' · ⚠️ ' + malas + ' no se pudieron bajar (quedan sin marcar)' : '');
         } finally {
             document.querySelectorAll('button').forEach(b => b.disabled = false);
