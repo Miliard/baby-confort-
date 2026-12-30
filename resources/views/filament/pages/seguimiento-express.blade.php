@@ -16,6 +16,9 @@
                     </x-filament::button>
                     <span class="text-sm text-gray-500 dark:text-gray-400">Última consulta: <b class="text-gray-950 dark:text-white">{{ $ultimaApi ?? 'todavía ninguna' }}</b></span>
                     <a href="{{ route('express.prueba') }}" target="_blank" class="text-xs text-gray-400 hover:underline">prueba técnica ↗</a>
+                    <x-filament::button tag="a" href="{{ route('etiquetas.lista') }}" target="_blank" color="success" icon="heroicon-m-printer">
+                        🖨️ Imprimir etiquetas
+                    </x-filament::button>
                     <x-filament::button color="gray" size="sm" wire:click="probarEtiqueta" wire:loading.attr="disabled">
                         <span wire:loading.remove wire:target="probarEtiqueta">🖨️ Probar etiqueta</span>
                         <span wire:loading wire:target="probarEtiqueta">Preguntando a Express…</span>

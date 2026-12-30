@@ -203,6 +203,10 @@ Route::middleware('auth')->group(function () {
 
     // Prueba de la API oficial de Express (muestra la forma de las respuestas, datos tapados).
     Route::get('/express/prueba-api', [\App\Http\Controllers\ExpressPuenteController::class, 'pruebaApi'])->name('express.prueba');
+
+    // 🖨️ Etiquetas de Express: imprimir desde el admin sin entrar a Express.
+    Route::get('/express/etiquetas', [\App\Http\Controllers\EtiquetaController::class, 'lista'])->name('etiquetas.lista');
+    Route::get('/express/etiqueta/{id}', [\App\Http\Controllers\EtiquetaController::class, 'pdf'])->whereNumber('id')->name('etiquetas.pdf');
     Route::delete('/fotos-paquete/{foto}', [\App\Http\Controllers\GuiaFotoController::class, 'eliminar'])->name('fotos.eliminar');
 });
 
