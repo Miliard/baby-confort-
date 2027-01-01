@@ -928,6 +928,20 @@ trait GuionDiagrama
         // 2 años" sí es la edad (se toma la menor).
         // "4.7 años", "4/7", "del 4 7": la talla 4 a 7 (no "7 años" de edad).
         if (preg_match('/\b4\s*[.\/]\s*7\b|\b(del?|la|talla|especial)\s+4\s+7\b/', $n)) return null;
+        // "¿Mayores de 7 años?", "más de 7", "de 8 en adelante", "7 para arriba"
+        // (7350 8787): es MÁS de esa edad. Antes se leía "7 años" y se le
+        // recomendaba la 4 a 7; para mayor de 7 va la 8 a 14 (Wil, 1/1/2027).
+        $nums = '(\d{1,2}|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once)';
+        $pal  = ['un' => 1, 'una' => 1, 'dos' => 2, 'tres' => 3, 'cuatro' => 4, 'cinco' => 5, 'seis' => 6, 'siete' => 7, 'ocho' => 8, 'nueve' => 9, 'diez' => 10, 'once' => 11];
+        if (! preg_match('/\b(libras?|lbs?|kilos?|kg|meses|mes)\b/', $n)
+            && (preg_match('/\b(mayor(es)?|mas|arriba|encima|despues)\s+de\s+(los\s+)?' . $nums . '(\s*(ano|anos|anio|anios|anitos?))?\b/', $n, $mm)
+                || preg_match('/\b(de\s+)?' . $nums . '\s*(ano|anos|anio|anios)?\s*(en adelante|para arriba|pa arriba|pa\' arriba|o mas|y mas)\b/', $n, $mm2))) {
+            $v = isset($mm) && $mm ? $mm[4] : $mm2[2];
+            $anos = $pal[$v] ?? (int) $v;
+            // "de 8 en adelante" ya es esa edad; "mayor de 7" es 7 + 1.
+            $mas = isset($mm) && $mm ? 1 : 0;
+            if ($anos >= 1 && $anos <= 14) return ($anos + $mas) * 12;
+        }
         if (preg_match('/\b(\d+)\s*(a|-)\s*\d+\s*anos\b/', $n, $r)) {
             if ((int) $r[1] >= 4) return null;
             return (int) $r[1] * 12;
