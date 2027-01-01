@@ -2977,7 +2977,14 @@ class Asistente
                 // "Si lleva más, me dice cuántos" es una pregunta: acá el
                 // asistente ya se despide y lo seguís vos.
                 $txt = trim((string) preg_replace('/\n?\(por 1 paquete; si lleva más, me dice cuántos\)/u', '', $txt));
-                $cierre = trim((string) config('asistente.confirmar_envio', '¿Le parece bien para enviárselo? 😊'));
+                // Wil (1/1/2027): el cierre según el momento. Si ya eligió: "Si
+                // desea que se lo enviemos, me ayuda con su nombre y dirección";
+                // si todavía no, la pregunta de la opción o de la talla.
+                $cierre = $this->dgCierreEnvio();
+                $cfg = trim((string) config('asistente.confirmar_envio', ''));
+                if (str_starts_with($cierre, 'Si desea') && $cfg !== '' && ! str_contains(mb_strtolower($cfg), 'le parece bien')) {
+                    $cierre = $cfg;   // si la cambiaste en Railway, manda la tuya
+                }
                 $todo = trim($txt . ($txt !== '' && $cierre !== '' ? "\n\n" : '') . $cierre);
                 if ($todo !== '' && $this->conv->ventanaAbierta()) $this->texto($todo);
                 // Todavía NO es tuyo: se espera a que conteste que sí (Wil: muchas

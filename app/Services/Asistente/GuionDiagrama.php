@@ -404,11 +404,11 @@ trait GuionDiagrama
             }
             $f->poner('envio', (float) \App\Models\Setting::envio());
             $f->poner('envio_dicho', true);
-            $this->texto(trim($hola . $this->rellenar($faq)));
-            if ($paso !== 'talla') return;   // ya está eligiendo: solo eso
-            // Sigue con la talla solo si la dijo, si es el primer mensaje o si
-            // contesta al aviso; si no, la leyenda y nada más.
-            if (! $this->dgTallas($texto) && ! Entender::peso($texto) && $f->dato('tallas_vistas')) return;
+            // Si sigue con la talla (la dijo, o es el primer mensaje), la
+            // pregunta la hace ese paso; si no, la leyenda lleva su cierre.
+            $sigue = $paso === 'talla' && ($this->dgTallas($texto) || Entender::peso($texto) || ! $f->dato('tallas_vistas'));
+            $this->texto(trim($hola . ($sigue ? $this->rellenar($faq) : $this->dgLeyendaConCierre($this->rellenar($faq)))));
+            if (! $sigue) return;
             $hola = '';
         }
 
@@ -426,7 +426,8 @@ trait GuionDiagrama
                 foreach ((array) config('asistente.respuestas', []) as $r) {
                     if (str_contains((string) ($r['texto'] ?? ''), '{envio}')) { $faqEnvio = (string) $r['texto']; break; }
                 }
-                if ($faqEnvio !== '') $this->texto(trim($hola . $this->rellenar($faqEnvio)));
+                $sigue = $paso === 'talla' && ($this->dgTallas($texto) || Entender::peso($texto) || ! $f->dato('tallas_vistas'));
+                if ($faqEnvio !== '') $this->texto(trim($hola . ($sigue ? $this->rellenar($faqEnvio) : $this->dgLeyendaConCierre($this->rellenar($faqEnvio)))));
                 $hola = '';
             }
             if ($paso !== 'talla') { $f->poner('dpaso', $paso); return; }
@@ -444,9 +445,9 @@ trait GuionDiagrama
             }
             $f->poner('envio', (float) \App\Models\Setting::envio());
             $f->poner('envio_dicho', true);
-            $this->texto(trim($hola . $this->rellenar($faq)));
-            if ($paso !== 'talla') return;
-            if (! $this->dgTallas($texto) && ! Entender::peso($texto) && $f->dato('tallas_vistas')) return;
+            $sigue = $paso === 'talla' && ($this->dgTallas($texto) || Entender::peso($texto) || ! $f->dato('tallas_vistas'));
+            $this->texto(trim($hola . ($sigue ? $this->rellenar($faq) : $this->dgLeyendaConCierre($this->rellenar($faq)))));
+            if (! $sigue) return;
             $hola = '';
         }
 
@@ -1076,6 +1077,7 @@ trait GuionDiagrama
                 }
             }
             if (in_array($paso, ['talla', 'peso'], true)) $msg .= "\n\n" . $pregunta;
+            elseif (str_contains($msg, 'barato')) $msg = $this->dgLeyendaConCierre($msg);   // la leyenda, con su cierre
             $this->texto($msg);
             return true;
         }
@@ -2005,6 +2007,33 @@ trait GuionDiagrama
         }
         ksort($elegidos);
         return $lista->only(array_slice(array_keys($elegidos), 0, max($max, count($vistos))))->values();
+    }
+
+    /**
+     * 🚚 Cómo termina la leyenda del envío (Wil, 1/1/2027). Antes terminaba en
+     * "Hasta su casa o lugar de trabajo" sin pregunta, y el cliente no sabía
+     * qué seguía: 108 chats de diciembre se quedaron ahí.
+     *  · Ya eligió qué llevar      → "Si desea que se lo enviemos, me ayuda con su nombre y dirección 😊"
+     *  · Ya vio las opciones       → "¿Cuál de las opciones desea que le enviemos? 😊"
+     *  · Todavía no dijo talla     → "¿Qué talla usa su bebé o cuánto pesa? …"
+     *    (no se le piden datos sin saber qué quiere ni si lo tenemos)
+     */
+    private function dgCierreEnvio(): string
+    {
+        $f = $this->f;
+        if ((array) $f->dato('carrito', []) || $f->dato('elegido')) {
+            return 'Si desea que se lo enviemos, me ayuda con su nombre y dirección 😊';
+        }
+        if ((array) $f->dato('fotos_enviadas', [])) {
+            return '¿Cuál de las opciones desea que le enviemos? 😊';
+        }
+        return '¿Qué talla usa su bebé o cuánto pesa? Así le digo qué presentaciones tenemos disponibles 😊';
+    }
+
+    /** La leyenda del envío + su cierre. */
+    private function dgLeyendaConCierre(string $leyenda): string
+    {
+        return trim($leyenda) . "\n\n" . $this->dgCierreEnvio();
     }
 
     /** Al chat le pone la etiqueta de pedido (pestaña Pedidos). */
@@ -4315,7 +4344,9 @@ trait GuionDiagrama
             if (str_contains((string) ($r['texto'] ?? ''), '{envio}')) { $leyenda = $this->rellenar((string) $r['texto']); break; }
         }
         if ($leyenda === '') $leyenda = '🚚 Envío: $' . number_format((float) $f->dato('envio'), 2) . ', hasta su casa o lugar de trabajo.';
-        $this->dgDecir($leyenda, $volver);
+        // Con su cierre, salvo que enseguida vayan las fotos de la talla que pidió.
+        $vanFotos = $volver === 'talla' && ($this->dgTallas($pend) || Entender::peso($pend));
+        $this->dgDecir($vanFotos ? $leyenda : $this->dgLeyendaConCierre($leyenda), $volver);
 
         // Vino de un "este quiero" sin decir cuál: ya tiene el envío; lo demás
         // (cuál opción, datos y la orden) lo hacés vos.

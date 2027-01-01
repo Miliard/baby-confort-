@@ -49,7 +49,8 @@ return [
     'solo_asesorar_cierre' => env('ASISTENTE_CIERRE', 'Solo me ayuda con su nombre y dirección exacta para prepararle el envío 😊'),
     // Después del precio del envío se le PREGUNTA (Wil): "En un momento le
     // atiendo" daba por hecho que aceptó el envío sin que dijera que sí.
-    'confirmar_envio' => env('ASISTENTE_CONFIRMAR_ENVIO', '¿Le parece bien para enviárselo? 😊'),
+    // (1/1/2027) Wil: "Si desea que se lo enviemos, me ayuda con su nombre y dirección".
+    'confirmar_envio' => env('ASISTENTE_CONFIRMAR_ENVIO', 'Si desea que se lo enviemos, me ayuda con su nombre y dirección 😊'),
 
     /*
     | Etapa 1 del envío (con solo_asesorar): al cliente NUEVO se le pregunta el
