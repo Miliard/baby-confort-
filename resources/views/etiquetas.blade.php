@@ -232,7 +232,20 @@
                 if (numerar) pg.drawText(String(i + 1), {x: 18 * kx, y: 18 * ky, size: 30 * ky, font: negrita, color: negro});
             });
 
-            const bytes = await junto.save();
+            // 📏 Margen de seguridad (Wil: la impresora se comía la línea de
+            // abajo y las esquinas). Cada etiqueta se achica un poco y se sube:
+            // queda más espacio abajo y a los lados, y el borde sale completo.
+            const ESCALA = 0.93, ARRIBA = 6;   // ARRIBA = puntos de margen arriba
+            const final = await PDFLib.PDFDocument.create();
+            for (const pg of junto.getPages()) {
+                const W = pg.getWidth(), H = pg.getHeight();
+                const emb = await final.embedPage(pg);
+                const nueva = final.addPage([W, H]);
+                const w = W * ESCALA, h = H * ESCALA;
+                nueva.drawPage(emb, {x: (W - w) / 2, y: H - h - ARRIBA, width: w, height: h});
+            }
+
+            const bytes = await final.save();
             if (nombreArchivo === null) return bytes;   // para imprimir directo (🖨️)
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
