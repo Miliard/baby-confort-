@@ -233,9 +233,9 @@
             });
 
             // 📏 Margen de seguridad (Wil: la impresora se comía la línea de
-            // abajo y las esquinas). Cada etiqueta se achica un poco y se sube:
-            // queda más espacio abajo y a los lados, y el borde sale completo.
-            const ESCALA = 0.93, ARRIBA = 6;   // ARRIBA = puntos de margen arriba
+            // ARRIBA y al papel le sobraba abajo). Cada etiqueta se achica un
+            // poco y se BAJA: más margen arriba, menos abajo.
+            const ESCALA = 0.93, ARRIBA = 20;   // ARRIBA = puntos de margen arriba (~7 mm); abajo quedan ~3.5 mm
             const final = await PDFLib.PDFDocument.create();
             for (const pg of junto.getPages()) {
                 const W = pg.getWidth(), H = pg.getHeight();
